@@ -61,6 +61,16 @@ reference. The following differences define 3.0.
    No sentinel, extra withdrawal fields, SRC3 extension or panel is legal.
    Sum accepted bottom flux over all OFEs once using the existing areas.
    Exclude lateral and tile water. Never derive recharge from withdrawals.
+
+   **Terminal OFE, deepest cell.** Include its accepted restrictive-layer
+   flux in that sum, even when supplied by upstream lateral flow. Compete
+   downward and lateral losses on the actual cell before handoff. Preserve
+   undrained storage. Only the lateral flux crossing the final face (all
+   depths) goes to the channel. Never sum internal lateral crossings into
+   outlet water, add a downstream soil column or drain the last cell twice.
+   Verify [the cell split](../../src/continuous/water_tests.rs) and require
+   a wet terminal bottom on the unequal-area GW5 writer fixture.
+
 4. Remove state ID 300 (`linear_reservoir_groundwater_storage_m3`) from
    both registry and snapshots. Retain the other 25 IDs in 2.2 order,
    with their existing dimensions and representations. No zero placeholder.

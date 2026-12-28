@@ -212,6 +212,13 @@ in metres times their areas in m². Preserve the existing area convention.
 Exclude lateral transfers, tile flow and water rejected at the lower
 boundary. Calendar padding carries zero flux and advances no state.
 
+This includes the bottom of the last OFE. D6 calculates both losses
+there even without a downslope neighbor. Retain the accepted downward
+flux, including any contribution from lateral runon, and send the
+surviving lateral export directly to the reach. The resulting recharge
+is available before serialization. Baseflow is the later release from
+groundwater storage. Only historical 2.x calculates that release on the hill.
+
 Replace the legacy groundwater withdrawals in this payload. Never infer
 recharge by adding baseflow and seepage because storage also changes.
 Validate the layout, hill IDs, dates, units and complete coverage at the
@@ -454,9 +461,9 @@ the archived channel soil restriction in an isolated diagnostic. Separate
 the effect of removing that restriction in a paired replay. At fixed T,
 capacity and regional recession, compare f = 0, 0.5 and 1. Track spill
 and channel recycling before interpreting changes in sediment. These are
-sensitivity contrasts for the investigation only. If the location test shows no
-consequential response, investigate the R3 source balance before building
-more groundwater machinery.
+sensitivity contrasts for the investigation only. Use the location test to diagnose
+R3 and intake sensitivity. Its sediment response alone cannot decide
+whether groundwater should resurface locally or at the outlet.
 
 | Evidence | Decision it can support |
 |---|---|

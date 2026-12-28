@@ -132,3 +132,72 @@ fn d6_uses_older_measured_soil_footer_for_lateral_conductivity() {
         10. * f64::from(l.frost_k) * 3600. * f64::from(l.dz) * 0.5_f64.atan().sin() / 20.;
     assert!(expected > 0. && (batch.rates[0].horizontal - expected).abs() < expected * 1e-6);
 }
+
+#[test]
+fn d6_terminal_bottom_drains_before_lateral_handoff() {
+    use super::d6;
+
+    for bed_k_mm_h in [0., 0.01, 14.2] {
+        let profile = parse_soil(
+            &format!("7778\nprobe\n1 1\n'Soil' 'SIL' 1 .16 .75 5282180 .015 3.5\n1600 1.38 32.4 1 .239 .081 14.2 14 .25 12.5 0\n1 10000 {bed_k_mm_h}\n"),
+            Default::default()).unwrap();
+        let mut column = Column::new(&profile, 0, true).unwrap();
+        let last = column.layers.len() - 1;
+        for l in &mut column.layers {
+            l.st = f64::from(l.fc);
+        }
+        let bottom = &mut column.layers[last];
+        bottom.st += f64::from(bottom.ul - bottom.fc) / 2.;
+        let mut batch = |area| column.drainage_batch(0., area, 0.5, 20.);
+        let mut terminal = batch(100.);
+        d6::sweep(std::slice::from_mut(&mut terminal));
+
+        // Adding an initially dry receiver changes only the destination.
+        let mut receiver = batch(200.);
+        receiver.state.fill(0.);
+        let mut pair = [batch(100.), receiver];
+        d6::sweep(&mut pair);
+        assert_eq!(terminal.state, pair[0].state);
+        assert_eq!(terminal.deep, pair[0].deep);
+        assert_eq!(terminal.lateral(), pair[0].lateral());
+        assert!(terminal.lateral() > 0.);
+        assert!((pair[1].state[last] * 2. - terminal.lateral()).abs() < 1e-15);
+
+        // Also put the donor inside a compatible three-column stencil.
+        // The isolated wet maximum needs no face-gradient correction.
+        let mut stencil = [batch(100.), batch(100.), batch(100.)];
+        stencil[0].state.fill(0.);
+        stencil[2].state.fill(0.);
+        d6::sweep(&mut stencil);
+        assert_eq!(terminal.deep, stencil[1].deep);
+        assert_eq!(terminal.lateral(), stencil[1].lateral());
+
+        // Independent one-hour solution. Only the deepest cell is mobile.
+        let rates = terminal.rates[last];
+        let mobile = terminal.opening[last] - rates.guard;
+        let expected = if mobile / 24. >= rates.vertical {
+            assert!((terminal.state[last] - rates.guard) / 24. >= rates.vertical);
+            rates.vertical
+        } else {
+            let decay = rates.kh + 1. / 24.;
+            mobile * -(-decay).exp_m1() / (24. * decay)
+        };
+        assert_eq!(terminal.deep > 0., bed_k_mm_h > 0.);
+        assert!((terminal.deep - expected).abs() < 1e-15);
+        let debit = terminal.opening[last] - terminal.state[last];
+        assert!((debit - terminal.deep - terminal.lateral()).abs() < 1e-15);
+
+        // Bottom runon from a larger OFE must pass through this same
+        // competition. Only the part that leaves the last face is exported.
+        let mut receiving = batch(100.);
+        receiving.state[last] = rates.guard;
+        let mut line = [batch(200.), receiving];
+        d6::sweep(&mut line);
+        let upstream = 2. * line[0].lateral();
+        let outlet = &line[1];
+        let retained = outlet.state[last] - rates.guard;
+        assert!(retained > 0. && outlet.lateral() > 0.);
+        assert_eq!(outlet.deep > 0., bed_k_mm_h > 0.);
+        assert!((upstream - retained - outlet.deep - outlet.lateral()).abs() < 1e-15);
+    }
+}
