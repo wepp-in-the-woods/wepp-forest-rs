@@ -1,8 +1,8 @@
 # Surface and soil coupling roadmap
 
-27 December 2026 UTC · [D6 handoff](package.md#current-handoff) · [Paired timing evidence](d6_group/README.md) · [Interactive replay](d6/lateral-flow.html#paired) · [Fixed controls](controls.md#development-panel)
+28 December 2026 UTC · [D6 handoff](package.md#current-handoff) · [Paired timing evidence](d6_group/README.md) · [Interactive replay](d6/lateral-flow.html#paired) · [Fixed controls](controls.md#development-panel)
 
-**D6 remains open. U1 reproduced the switch. U2 awaits review before U3.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
+**D6 remains open. U3 awaits review before U4.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
 
 ## What must stay fixed
 
@@ -20,14 +20,14 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 
 ## Execution sequence
 
-**Review the [winter replay](u12/README.md), [ownership and ledger](u12/methods.md#ownership-and-ledger) and [interactive results](d6/lateral-flow.html#winter-clock).** Keep the local distributed release and canopy schedule independent of arrivals. The original wave changed earlier steps within a minute when a later arrival shortened the speed estimate. The fixed-window diagnostic preserved those steps. A real arrival still splits an open step. Decide whether to test that change separately after U3 reproduces the existing distributed calculation. The [first assignment](#first-assignment) remains the acceptance record. U3–U8 have not started.
+**Review the [U3 replay](u3/README.md) and [methods](u3/methods.md).** Preserve the [distributed release and canopy schedule](u12/README.md) independently of arrivals. U3 reproduced the existing wave on recorded soil replies, then isolated its sensitivity to the speed estimate within a minute. Keep the original calculation for U5 parity. Carry the fixed forcing window separately for a causal comparison if approved. The [first assignment](#first-assignment) records the U1–U2 controls. U4–U8 have not started.
 
 | Stage | Start when | Deliver | Decision to advance |
 | --- | --- | --- | --- |
 | U1 · Trace the existing clocks | [Reproduced](u12/README.md#what-changed-first) | Reference manifest, ownership and units table, and an hourly water ledger from release through export. | Reproduce Blackwood 101, a warm and a winter Cedar control, and midnight carry. Identify the first input, state or flux that changes. |
-| U2 · Isolate winter supply | [Review](u12/README.md) | Paired zero and positive inflow tests, a fixed-state replay and a full-history comparison. | Review whether local supply is independent of upstream flow and earlier fluxes are final. Resolve unexplained jumps before U3. |
-| U3 · Resume surface routing | U2 timing review | A resumable distributed wave in scratch, driven first by recorded soil replies. | Splitting at existing hour boundaries preserves accepted steps, storage, intake, departures and transit. Retrying a rejected step leaves no committed changes. |
-| U4 · Connect soil and surface | U3 passes and the physical mapping checks below pass | A causal hourly scheduler with the D6 synchronized soil sweep and one volume ledger per interface. | Close every ledger under unequal areas and depths, ice, full receivers and mixed arrivals. No completed-day iteration or duplicate debit. |
+| U2 · Isolate winter supply | [Reproduced](u12/README.md) | Paired zero and positive inflow tests, a fixed-state replay and a full-history comparison. | Review whether local supply is independent of upstream flow and earlier fluxes are final. Resolve unexplained jumps before U3. |
+| U3 · Resume surface routing | [Review](u3/README.md) | A resumable distributed wave in scratch, driven first by recorded soil replies. | Splitting at existing hour boundaries preserves accepted steps, storage, intake, departures and transit. Retrying a rejected step leaves no committed changes. |
+| U4 · Connect soil and surface | Operator review of U3 and the physical mapping checks | A causal hourly scheduler with the D6 synchronized soil sweep and one volume ledger per interface. | Close every ledger under unequal areas and depths, ice, full receivers and mixed arrivals. No completed-day iteration or duplicate debit. |
 | U5 · Reproduce hourly histories | U4 passes the interface cases | Two matched reference comparisons, deterministic repeats, event budgets and a resource profile. | Explain the first difference in each comparison. Review hourly parity and long-profile feasibility before refining time. |
 | U6 · Select exchange spacing | U5 establishes hourly parity | A controlled 3,600, 1,800, 900 and 450 s comparison with soil drainage fixed at 450 s. | Retain hourly exchange unless the error changes an application decision. Record the selected interval and cost. |
 | U7 · Test frost ordering | U6 selects an interval | Paired day-prepared and hourly frost runs with identical surface and soil clocks. | Reconcile energy, phase changes, water and timing. If thermal feedback changes the interval decision, repeat the affected U6 cases. |

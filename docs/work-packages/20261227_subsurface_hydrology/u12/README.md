@@ -2,7 +2,7 @@
 
 27 December 2026 UTC · [Interactive replay](../d6/lateral-flow.html#winter-clock) · [Methods and ownership](methods.md) · [Campaign](../package.md#current-handoff) · [Coupling roadmap](../coupling.md)
 
-**Hold for operator review before U3.** Preserve the distributed winter schedule. Calculate local supply once from the release and canopy stores, before considering arrivals. A second timing issue affects individual surface steps. I recommend keeping the existing wave for the first U3 parity check, then testing the fixed forcing window separately before connecting a new scheduler. The change to the speed bound has only been tested on isolated wave calls.
+**Historical U2 recommendation.** See the [subsequent surface replay](../u3/README.md) for the U3 decision. Preserve the distributed winter schedule. Calculate local supply once from the release and canopy stores, before considering arrivals. A second timing issue affects individual surface steps. I recommend keeping the existing wave for the first U3 parity check, then testing the fixed forcing window separately before connecting a new scheduler. The change to the speed bound has only been tested on isolated wave calls.
 
 ## What changed first
 
@@ -82,4 +82,4 @@ On the Cedar plane, October 27, 1994 delivered 120.6 mm of rain and no surface e
 
 All [18 field layouts](mapping.csv) preserved the original physical cells when reporting shares alone changed. The earlier per-reach mapper moved cells in ten layouts. Reaggregating the original standard histories through exact overlaps changed daily ET volumes by at most 8.53 × 10⁻¹⁴ m³ and soil water by at most 1.37 × 10⁻¹² m³. The [identity tests](contacts.csv) kept distinct real vegetation and soil records on either side of synthetic boundaries. The [970 ↔ 380 mm contact replay](../d6_group/interface.csv) reproduced the archived credit checks byte for byte. Running a new scheduler on mixed management, checking frozen transitions and qualifying reporting consumers remain open.
 
-These are controlled hillslope experiments. They establish the timing mechanism and its numerical consequences. They do not test outlet accuracy, sediment, disturbance response, thermal synchronization or a new production solver. D6 stays open. U3 requires operator review.
+These are controlled hillslope experiments. They establish the timing mechanism and its numerical consequences. They do not test outlet accuracy, sediment, disturbance response, thermal synchronization or a new production solver. D6 stays open. The [U3 replay](../u3/README.md) followed this review.
