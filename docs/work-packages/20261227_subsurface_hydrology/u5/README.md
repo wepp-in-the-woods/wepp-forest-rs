@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [Methods and offline replay](methods.md) · [Live exchanges](../u4/README.md) · [Campaign](../package.md#current-handoff) · [Coupling roadmap](../coupling.md#execution-sequence)
 
-**Hourly parity passed on both paths. Long-profile cost still limits expansion.** I recommend testing exchange spacing on the seven controls with the fixed forcing window throughout U6. Keep the original clock for replay. Before committing to all 75 hills, profile where the long runs spend memory and CPU. U6 awaits operator review.
+**Hourly parity passed on both paths. Performance blocks adoption.** The operator paused runs and requires [original-geometry D6 performance](../controls.md#d6-performance-requirement) before reconsidering U6. The timing study below remains a proposal.
 
 ## Which histories match?
 
@@ -74,4 +74,4 @@ The [Blackwood 581 pilot](pilot.csv) ran the first 366 days on 300 columns over 
 
 The integrated extraction checked 2,635,200 cell-hours and counted 483,614,513 hydraulic advances. Its CPU cost was 15.6% higher in this single comparison. Both integrated drivers retain the day's surface history for downstream consumers. Peak resident memory was already high in the reference. The [process measurements](resources.csv) include instrumentation and concurrent load. They cannot assign the peak to a particular allocation or predict the worst year of a 46-year run.
 
-**Next decision.** Keep hourly exchange as the baseline. For U6 compare 3,600, 1,800, 900 and 450 s on the seven controls with the same forcing window, 450 s drainage and day-prepared frost. Add the same surface step cuts to hourly-feedback controls. Compare volumes, first return and center of volume alongside peaks. Before wider runs, measure retained step counts, arrivals and allocated history bytes by day and consumer on 581. The one-year pilot alone cannot justify full-panel concurrency or adoption.
+**Deferred timing proposal.** Keep hourly exchange as the baseline. For U6 compare 3,600, 1,800, 900 and 450 s on the seven controls with the same forcing window, 450 s drainage and day-prepared frost. Add the same surface step cuts to hourly-feedback controls. Compare volumes, first return and center of volume alongside peaks. Before wider runs, measure retained step counts, arrivals and allocated history bytes by day and consumer on 581. The one-year pilot alone cannot justify full-panel concurrency or adoption.

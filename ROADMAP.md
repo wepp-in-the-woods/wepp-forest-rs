@@ -2,19 +2,17 @@
 
 ## Surface and soil coupling for forest hillslopes
 
-**Branch** `feature/distributed-hillslope-hydrology` · [D6 work package](docs/work-packages/20261227_subsurface_hydrology/package.md) · [U1–U8 sequence](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) · [Fixed controls](docs/work-packages/20261227_subsurface_hydrology/controls.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [D6 handoff](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) · [Performance requirement](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement) · [Coupling sequence](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence)
 
-**Goal** — Establish one causal exchange between distributed surface routing and integrated soil drainage. Preserve historical standard for paired replay.
+**Goal** — Keep watershed runs practical while improving drainage and preserving causal, conservative surface exchange.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · U5 review | Review the [two reference comparisons and long-profile pilot](docs/work-packages/20261227_subsurface_hydrology/u5/README.md). | Decide whether to test exchange spacing on the seven controls with the fixed forcing window. Review long-profile costs before wider runs. |
-| U6 after review | Compare hourly, 30, 15 and 7.5 minute exchanges with drainage fixed at 450 s. Include hourly feedback controls with identical surface cuts. | Separate surface step changes from the effect of earlier feedback on runoff, return time, storage and cost. |
-| U7 after interval selection | Test hourly frost against day-prepared frost. | Reconcile heat and water. Recheck exchange spacing if thermal feedback changes the decision. |
-| Before expanding coverage | Profile memory and CPU by day and consumer on Blackwood 581. | Establish a feasible budget and document any unsupported cases before running the remaining panel. |
-| After qualification · U8 | Review D6 coverage, historical replay and consumer compatibility. | Decide whether to migrate, revise or retain the experiment. |
+| Now · Runs paused | Review a design based on the original D6 OFEs and 2 m surface target. Keep fine grids for diagnosis. | Operator approves a bounded performance comparison. |
+| After approval | Compare the revised design with original-geometry D6 on matched histories, including Blackwood 581. | Match wall time with comparable peak memory and preserve physical checks. Otherwise retain the original design. |
+| U6–U8 blocked | Reconsider exchange spacing, frost ordering and migration only after performance review. | Operator accepts feasibility and identifies a practical reason for finer timing. |
 
-**Stop here** — Review U5 before starting U6. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
+**Stop here** — Keep simulations stopped. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
 
 ## Board rules
 

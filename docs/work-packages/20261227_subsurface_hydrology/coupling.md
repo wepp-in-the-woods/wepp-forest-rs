@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [D6 handoff](package.md#current-handoff) · [Paired timing evidence](d6_group/README.md) · [Interactive replay](d6/lateral-flow.html#paired) · [Fixed controls](controls.md#development-panel)
 
-**D6 remains open. U5 awaits review before U6.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
+**D6 performance hold. Runs are paused and U6–U8 are blocked.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
 
 ## What must stay fixed
 
@@ -20,7 +20,9 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 
 ## Execution sequence
 
-**Review the [U5 matched histories](u5/README.md) and [methods](u5/methods.md).** The [live interface](u4/README.md) retains the original timing rule for replay. For U6 I recommend the fixed forcing window at every exchange interval. Include an hourly run with that same window and preserve controls with matched wave step boundaries. Keep day-prepared frost until U7. The [first assignment](#first-assignment) records the U1–U2 controls. U6–U8 have not started.
+**First recover [original-geometry D6 performance](controls.md#d6-performance-requirement).** The [U5 matched histories](u5/README.md) and [methods](u5/methods.md) establish replay parity. Revisit finer exchanges only if a timing error could affect a practical decision and the operator reopens U6.
+
+**Conditional timing study.** The [live interface](u4/README.md) retains the original timing rule for replay. For U6 I recommend the fixed forcing window at every exchange interval. Include an hourly run with that same window and preserve controls with matched wave step boundaries. Keep day-prepared frost until U7. The [first assignment](#first-assignment) records the U1–U2 controls. U6–U8 have not started.
 
 | Stage | Start when | Deliver | Decision to advance |
 | --- | --- | --- | --- |
@@ -28,8 +30,8 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 | U2 · Isolate winter supply | [Reproduced](u12/README.md) | Paired zero and positive inflow tests, a fixed-state replay and a full-history comparison. | Review whether local supply is independent of upstream flow and earlier fluxes are final. Resolve unexplained jumps before U3. |
 | U3 · Resume surface routing | [Reproduced](u3/README.md) | A resumable distributed wave in scratch, driven first by recorded soil replies. | Splitting at existing hour boundaries preserves accepted steps, storage, intake, departures and transit. Retrying a rejected step leaves no committed changes. |
 | U4 · Connect soil and surface | [Reproduced](u4/README.md) | A causal hourly scheduler with the D6 synchronized soil sweep and one volume ledger per interface. | Close every ledger under unequal areas and depths, ice, full receivers and mixed arrivals. No completed-day iteration or duplicate debit. |
-| U5 · Reproduce hourly histories | [Review](u5/README.md) | Two matched reference comparisons, deterministic repeats, event budgets and a resource profile. | Explain the first difference in each comparison. Review hourly parity and long-profile feasibility before refining time. |
-| U6 · Select exchange spacing | Operator review of U5 | A controlled 3,600, 1,800, 900 and 450 s comparison with soil drainage fixed at 450 s. | Retain hourly exchange unless the error changes an application decision. Record the selected interval and cost. |
+| U5 · Reproduce hourly histories | [Parity passed, cost unacceptable](u5/README.md) | Two matched reference comparisons, deterministic repeats, event budgets and a resource profile. | Explain the first difference in each comparison. Review hourly parity and long-profile feasibility before refining time. |
+| U6 · Select exchange spacing | Performance requirement met and operator authorizes timing study | A controlled 3,600, 1,800, 900 and 450 s comparison with soil drainage fixed at 450 s. | Retain hourly exchange unless the error changes an application decision. Record the selected interval and cost. |
 | U7 · Test frost ordering | U6 selects an interval | Paired day-prepared and hourly frost runs with identical surface and soil clocks. | Reconcile energy, phase changes, water and timing. If thermal feedback changes the interval decision, repeat the affected U6 cases. |
 | U8 · Decide migration | U7 resolves thermal ordering and D6 coverage is documented | A supported-deck matrix, remaining limitations, compatibility plan and adoption recommendation. | Operator decides whether to adopt, revise or retain the candidate in scratch. Production migration is separate work. |
 
@@ -48,7 +50,7 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 - **At U5** first pair the extracted surface with the original soil law against the shipped distributed driver. Then pair the integrated path with the archived D6 distributed calculation on matching decks. Keep changes to forcing, geometry and precision separate. Compare each to its own reference. Standard remains a paired diagnostic throughout.
 - **After the [U5 pilot](u5/README.md#long-profile-cost)** measure where the long profile spends memory and CPU before expanding to the [75-hill D6 development panel](controls.md#development-panel). Prepare the coverage inventory alongside U6–U7. Confirm any changed final configuration on the panel before recommending adoption. Record failures, unsupported decks and untested cases explicitly. The earlier 300 original-geometry runs cannot qualify a new scheduler.
 
-For each stage, link the script and exact replay command, input and output identities, first discrepancy, worst residual, signed drift, CPU time and peak memory. Keep quantitative comparisons in the package. Update the live board with the next unblocked action.
+For each stage, link the script and exact replay command, input and output identities, first discrepancy, worst residual, signed drift, wall time, CPU time and peak memory. Keep quantitative comparisons in the package. Update the live board with the next unblocked action.
 
 ### Winter test matrix
 

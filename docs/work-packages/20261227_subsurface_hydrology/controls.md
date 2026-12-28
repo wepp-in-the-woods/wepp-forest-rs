@@ -26,6 +26,43 @@ D1 establishes what the executable does today and what the earlier experimental 
 - Use the [44 Cedar and 31 Blackwood hills](../20261226_hourly_snowpack/contacts/prepared.csv) before routed runs. Start in January 1980 and finish December 2003 and December 2025 respectively. Compare annual and July–September budgets for calendar years 1982–2002 and 1982–2025. Retain spin-up for state and full-history differences. Include failed runs, first divergence, largest daily difference and total change. Match year, Julian day and OFE or exact area overlap where grids differ.
 - Archive inputs and outputs separately for each stage. Record resource costs, build commands, deterministic repeats and independent checks. Use the [project Python environment](../../python.md) and Cargo. Keep long runs manual and opt-in.
 
+## D6 performance requirement
+
+**Match the wall time of the original-geometry D6 distributed candidate or
+fall back to that design.** Keep peak resident memory comparable so a
+watershed can run many hillslopes concurrently. The [original panel](d6/records.csv)
+uses the source overland flow elements (OFEs) and a 2 m surface target.
+The later 300-column version of Blackwood 581 was already too slow before
+the U-series scheduler.
+
+| Blackwood 581, one worker | Period | Wall s | CPU s | Peak RSS KiB |
+| --- | --- | ---: | ---: | ---: |
+| D6, five source OFEs, inherited 95% rule | 1980–2025 | 75.25 | 74.30 | 90,324 |
+| D6, five source OFEs, competing drainage | 1980–2025 | 78.68 | 78.25 | 93,156 |
+| Refined D6, 300 columns, prior driver | 1980 only | 313.79 | 313.66 | 8,191,204 |
+| U5, 300 columns, integrated scheduler | 1980 only | 362.65 | 362.49 | 8,015,420 |
+
+These are historical measurements. The periods differ, so do not compute a
+speed ratio across the two pairs or extrapolate 1980. The [D6 runner](d6/histories.py)
+and [U5 runner](u5/runs.py) record elapsed, user and system seconds and peak
+RSS on the final `cost` line of each run's `err` file. CPU is user plus system.
+See the [U5 measurements](u5/resources.csv) and [pilot scope](u5/README.md#long-profile-cost).
+
+For a future decision, compare release builds side by side on the same host
+with the same worker count, forcing, outputs and diagnostics. Screen on a
+matched wet period first. Verify parity on complete histories including
+Blackwood 581 and the representative panel before adoption. Repeat close
+results to distinguish run-to-run variation. Report the long wet cases
+separately so a panel average cannot hide a memory or runtime failure.
+
+Start with the source OFEs. Use the management of the corresponding cell
+or the dominant management by covered area where a representative value
+suffices. Document tie handling. Conserve area and water by volume and
+check that meaningful treatment effects survive aggregation. Refine only
+where the change matters to the application and fits the performance
+budget. Keep the 1 m soil and 0.5 m surface experiments as numerical
+references. The fixed-grid regrouping checks below still apply.
+
 ## Numerical and physical checks
 
 | Test | Required evidence |

@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · D1–D4 verified · D5 resolution accepted by operator · D6 open · U1–U4 reproduced · U5 review · adoption on hold · D7 and D8 waived**
+**28 December 2026 UTC · D1–D4 verified · D5 fine-grid reference · D6 performance hold · U1–U5 reproduced · adoption on hold · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -81,7 +81,7 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 Connect the candidate to unchanged infiltration, interception, evaporation, root uptake, frost, snow, surface return, reinfiltration and groundwater. Trace midnight carryover and every handoff to downstream routing. Account explicitly for any unsupported management or drainage paths.
 
-**Exit.** Replay the [development panel](controls.md#development-panel) in both modes. Show process budgets, interannual storage, event hydrographs, reproducibility and cost. Reject unexplained losses, double counting and compensating errors. Freeze the selected calculation and physical regression criteria for adoption. Follow the [layer comparison and report plan](d6/README.md).
+**Exit.** Meet the [D6 performance requirement](controls.md#d6-performance-requirement). Replay the [development panel](controls.md#development-panel) in both modes. Show process budgets, interannual storage, event hydrographs, reproducibility and cost. Reject unexplained losses, double counting and compensating errors. Freeze the selected calculation and physical regression criteria for adoption. Follow the [layer comparison and report plan](d6/README.md).
 
 ### D7 — Evaluate Cedar and Blackwood (waived)
 
@@ -96,6 +96,8 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 **Exit.** Report performance and uncertainty by watershed, failures and computational cost. Recommend retaining, revising or retiring the candidate. Stop for operator review before adoption, changes to defaults, broader calibration or added physical processes.
 
 ## Current handoff
+
+**28 December 2026 UTC · Performance hold.** The operator requires [original-geometry D6 speed](controls.md#d6-performance-requirement) for watershed use. Keep runs stopped. The 1 m soil grid and eight intervals per hour remain a useful research reference. Acceptance of the numerical error did not establish that the implementation could ship. The U5 scheduler and the earlier refined driver both exceed the practical budget on Blackwood 581. The interrupted optimization trials do not establish full-history parity.
 
 **Decision · 27 December 2026 UTC.** The operator selected synchronized integrated D4 as exercised in D5, with 1 m target soil spacing and eight intervals per hour. The operator accepts the measured numerical tradeoff relative to uncertainty in subsurface materials and waived D7 and D8 for adoption. The original refinement screens remain exceeded. Retain those differences, peak reversals and directional groundwater effects as limitations. This judgment does not quantify material uncertainty or demonstrate outlet performance.
 
@@ -119,7 +121,7 @@ The [paired investigation](d6_group/README.md) and [interactive timing test](d6/
 
 **U5 review.** The [paired replays](u5/README.md) and [methods](u5/methods.md) test each distributed calculation against its own original-clock reference. The largest absolute hourly field changes under the fixed window were 0.01075 mm with the shipped soil law and 0.00253 mm in D6. In the 1980 Blackwood 581 pilot, the integrated reference and extraction both exceeded 7 GiB peak resident memory. The adapter used 362 CPU seconds for that year.
 
-**Next decision.** Review U5 before [U6](coupling.md#execution-sequence). I recommend holding the fixed forcing window constant for exchange refinement on the seven main profiles. Keep the original clock as the replay control and retain the current thermal preparation. Profile the long case before expanding the panel. Hold production migration.
+**Next decision.** Review an implementation based on the original OFEs and 2 m surface target. A soil subdivision need not create a new surface or sediment routing domain. If the revised design cannot match the original D6 wall time with comparable memory and pass the physical checks, retain the original design. [U6–U8](coupling.md#execution-sequence) and production migration remain blocked.
 
 ### Evidence behind the decision
 
