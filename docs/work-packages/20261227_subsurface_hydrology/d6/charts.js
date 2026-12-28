@@ -457,22 +457,19 @@ function ledger() {
   });
   const e = series.at(-1);
   $("lawNote").textContent =
-    "Opening " +
-    fixed(w, 1) +
-    " mm · input " +
-    q +
-    " mm/h · grade " +
-    Math.round(s * 100) +
-    "% · kᵥ " +
-    fixed(kv, 3) +
-    "/h · kₕ " +
-    fixed(kh, 3) +
-    "/h";
+    `Step duration ${dt * 60} min · supply ${q} mm/h · grade ${Math.round(s * 100)}% · all amounts below in mm`;
+  $("stepRates").textContent =
+    `Current example at ${Math.round(s * 100)}% grade · kᵥ = ${fixed(kv, 3)}/h · kₕ = ${fixed(kh, 3)}/h`;
+  const drainage = e.v + e.h;
+  $("stepResult").textContent = drainage > 0
+    ? `Of the ${fixed(drainage, 4)} mm that drained, ${fixed(100 * e.v / drainage, 1)}% went down and ${fixed(100 * e.h / drainage, 1)}% went downslope.`
+    : "The water in this cell never exceeded field capacity during the step. Neither path carried water.";
   cards("ledger", [
-    ["Added", fixed(q * dt, 3), "mm"],
-    ["Percolation", fixed(e.v, 3), "mm"],
-    ["Lateral", fixed(e.h, 3), "mm"],
-    ["Closing", fixed(e.end, 3), "mm relative to FC"],
+    ["Start", fixed(w, 4), "relative to field capacity"],
+    ["+ Supply", fixed(q * dt, 4), "water added"],
+    ["− Percolation", fixed(e.v, 4), "down"],
+    ["− Lateral flow", fixed(e.h, 4), "downslope"],
+    ["= End", fixed(e.end, 4), "relative to field capacity"],
   ]);
   chart(
     "lossPlot",
@@ -480,12 +477,19 @@ function ledger() {
     [
       ["Down", values(series, "v")],
       ["Lateral", values(series, "h")],
-      ["Signed stock", values(series, "end")],
+      ["Water relative to field capacity", values(series, "end")],
     ],
     24,
     true,
   );
 }
+$("resetStep").addEventListener("click", () => {
+  for (const id of ["opening", "supply", "grade"]) {
+    $(id).value = $(id).defaultValue;
+  }
+  $("steps").value = $("steps").querySelector("[selected]").value;
+  ledger();
+});
 function equilibrium() {
   table(
     "steady",
@@ -596,9 +600,9 @@ function resolution() {
   );
 }
 const labels = {
-  surface: "Surface export",
+  surface: "Surface runoff",
   lateral: "Lateral export",
-  base: "Groundwater",
+  base: "Groundwater discharge",
   delivery: "Total delivery",
   basal: "Basal leakage",
   et: "Total ET",
@@ -838,7 +842,7 @@ function flood() {
     : "The 380 mm profile filled early. In hours 6–10 lateral drainage freed about 5.64 mm each hour under D6, compared with 5.94 mm under inherited drainage. Less water entered the soil. Extra surface runoff almost cancelled the drop in lateral export.";
   cards("stormTotals", [
     ["Surface runoff", sign(effect.change) + " mm", "D6 minus inherited"],
-    ["Opening liquid", sign(effect.liquid) + " mm", "effect on runoff"],
+    ["Starting soil water", sign(effect.liquid) + " mm", "effect on runoff"],
     ["Other differences", sign(effect.other) + " mm", "effect on runoff"],
     [
       "Total delivery",
@@ -901,7 +905,7 @@ function flood() {
     }),
   );
   $("depthStory").textContent = deep
-    ? "Across 600 mm, inherited drainage sent 2,419.20 mm down and 2,419.18 mm back up. Repeated redistribution left just 0.019 mm net downward. D6 moved 6.33 mm down with no upward return at that contact."
+    ? "At 600 mm depth, inherited drainage sent 2,419.20 mm down and 2,419.18 mm back up. Repeated redistribution left just 0.019 mm net downward. D6 moved 6.33 mm down with no upward return at that contact."
     : "The deepest layer generated 67.58 mm of inherited lateral demand but supplied none of the water. Under D6 that layer supplied 67.58 mm, replenished from above. The upper 100 mm supplied 17.19 mm instead of 97.93 mm.";
 }
 function timings() {
@@ -913,7 +917,7 @@ function timings() {
       "Original D6 · s",
       "Compact D6 · s",
       "Time saved",
-      "Peak RSS · MiB, original → compact",
+      "Peak memory · MiB, original → compact",
     ],
     [
       ["all", "All hills"],
@@ -951,7 +955,7 @@ function field() {
   const pairs = keys(labels);
   table(
     "annual",
-    ["Sample means · mm", "Inherited", "D6", "Difference"],
+    ["Sample means · mm", "Inherited", "D6", "D6 − inherited"],
     pairs.map(([f, label]) => {
       const [x, y] = rows.map((r) => avg(values(r, f)));
       return [label, fixed(x, 3), fixed(y, 3), sign(y - x, 3)];
