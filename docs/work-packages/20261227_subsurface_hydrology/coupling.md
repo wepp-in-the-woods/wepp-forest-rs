@@ -2,7 +2,7 @@
 
 28 December 2026 UTC · [D6 handoff](package.md#current-handoff) · [Paired timing evidence](d6_group/README.md) · [Interactive replay](d6/lateral-flow.html#paired) · [Fixed controls](controls.md#development-panel)
 
-**[Compact D6](d6_speed/README.md) met the performance requirement on source OFEs. [Internal soil volumes](d6_volumes/README.md) exceeded the time budget. U6–U8 remain blocked.** Follow the [execution sequence](#execution-sequence) on `feature/distributed-hillslope-hydrology`. Use the distributed calculation as the foundation. Retain historical standard for paired checks and the experimental whole-day iteration for diagnosis. The operator waived D7 and D8. This roadmap leaves production defaults unchanged.
+**D6 closed on the original OFEs.** The [selected calculation](d6/lateral-flow.html) uses the compact distributed driver, hourly surface exchange and eight soil intervals per hour. [Matched histories](d6_speed/README.md) meet the performance requirement. Standard remains a paired check. U1–U5 supply supporting evidence. U6–U8 are deferred and D7 and D8 are waived. Production migration requires a separate decision.
 
 ## What must stay fixed
 
@@ -36,6 +36,8 @@ Answer them in that order. Do not change the winter schedule, soil clock and fro
 | U8 · Decide migration | U7 resolves thermal ordering and D6 coverage is documented | A supported-deck matrix, remaining limitations, compatibility plan and adoption recommendation. | Operator decides whether to adopt, revise or retain the candidate in scratch. Production migration is separate work. |
 
 ### First assignment
+
+U1 and U2 are complete. These were the original checks.
 
 1. **U1a · Pin the controls.** Verify the [archived field identities](d6_coupled/records.csv) and [paired replay inputs](d6_group/methods.md) before rebuilding. Record the production source revision, D6 scratch source and executable identities, decks, clock settings and output hashes separately. Keep historical standard and the experimental iterative standard run distinct.
 2. **U1b · Reproduce the switch.** Start with the archived January 1–2, 1997 hydrograph. Replay from 1980 to recover the entering state for January 2. Follow the first change through cells 16–18 to the toe. Locate the branch that changes local input allocation and reconcile the daily amount with all 24 bins.

@@ -121,6 +121,19 @@ def tables():
         "uPulses": "pulses",
     }.items():
         d[key] = rows(C / "u12" / (stem + ".csv"))
+    # Use the two uninterrupted source histories per hill for the hydrographs.
+    # The attribution table separately summarizes the opening-state exchanges.
+    flood = C / "d6_bw97"
+    d["floodEvents"] = rows(flood / "event.csv", lambda r: r["trial"] == "nov")
+    d["floodContacts"] = rows(flood / "contacts.csv", lambda r: r["trial"] == "nov")
+    d["floodHours"] = rows(
+        flood / "hourly.csv",
+        lambda r: r["trial"] == "nov" and r["date"] == "1997-01-01",
+    )
+    d["floodEffects"] = rows(flood / "effects.csv")
+    d["timings"] = rows(
+        C / "d6_speed" / "summary.csv", lambda r: r["arm"] in ("base", "fast")
+    )
     for name, data in d.items():
         assert data, name
     return d

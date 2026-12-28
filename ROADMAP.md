@@ -1,18 +1,16 @@
 # Campaign roadmap
 
-## Surface and soil coupling for forest hillslopes
+## Forest hillslope hydrology
 
-**Branch** `feature/distributed-hillslope-hydrology` · [D6 handoff](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) · [Performance requirement](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement) · [Coupling sequence](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence)
+**Branch** `feature/distributed-hillslope-hydrology` · [D6 decision](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) · [Interactive D6 report](docs/work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html)
 
-**Goal** — Keep watershed runs practical while improving drainage and preserving causal, conservative surface exchange.
+**Goal** — Preserve watershed-scale speed and the verified hillslope water balances in any future production integration.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · D6 review | Review [Blackwood 101 and 561](docs/work-packages/20261227_subsurface_hydrology/d6_bw97/README.md) with the [earlier six hills](docs/work-packages/20261227_subsurface_hydrology/d6/closure.csv). Retain compact D6 on source OFEs. | Operator accepts the attribution and decides whether the evidence supports migration planning. |
-| Before adoption | Review flux attribution, cost, unsupported configurations and the effect of source geometry on runoff and ET. | Operator accepts the physical limitations and supported use cases. |
-| U6–U8 blocked | Reconsider exchange spacing, frost ordering and migration only after performance review. | Operator accepts feasibility and identifies a practical reason for finer timing. |
+| Before migration | Decide whether to authorize a production integration plan for compact D6. Use the [supported scope and regression checks](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff). | Operator defines supported applications, historical compatibility and the [performance budget](docs/work-packages/20261227_subsurface_hydrology/controls.md#d6-performance-requirement). |
 
-**Stop here** — Hold new simulations for review. Preserve defaults, Cedar Kcb 0.80, Blackwood Kcb 0.95 and S12 precipitation ×1.20. Hold adoption, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). D7 and D8 remain waived.
+**Stop here** — Hold production changes, new simulations, fitting, fire effects, sediment qualification and [S14–S16](docs/work-packages/20261223_blackwood_snow/package.md). Reopen [U6–U8](docs/work-packages/20261227_subsurface_hydrology/coupling.md#execution-sequence) only for a specific timing or migration question.
 
 ## Board rules
 

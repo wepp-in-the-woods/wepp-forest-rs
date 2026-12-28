@@ -605,6 +605,123 @@ const labels = {
   jas_et: "Summer ET",
   sept_stock: "September stock",
 };
+function flood() {
+  const hill = Number(val("floodHill"));
+  const pair = (rows) =>
+    ["legacy", "candidate"].map((arm) =>
+      rows.filter((r) => r.hill === hill && r.arm === arm),
+    );
+  const [[old], [next]] = pair(D.floodEvents);
+  const [a, b] = pair(D.floodHours);
+  const [before, after] = pair(D.floodContacts);
+  const effect = D.floodEffects.find(
+    (r) => r.hill === hill && r.metric === "surface",
+  );
+  const deep = hill === 101;
+  $("stormStory").textContent = deep
+    ? "The 970 mm profile began the day 11.62 mm drier under D6. All of that extra space was in the upper 400 mm. In hour 7, D6 accepted 15.96 mm while the inherited soil accepted 5.81 mm. By the peak in hour 10 the two intake rates were close again."
+    : "The 380 mm profile filled early. In hours 6–10 lateral drainage freed about 5.64 mm each hour under D6, compared with 5.94 mm under inherited drainage. Less water entered the soil. Extra surface runoff almost cancelled the drop in lateral export.";
+  cards("stormTotals", [
+    ["Surface runoff", sign(effect.change) + " mm", "D6 minus inherited"],
+    ["Opening liquid", sign(effect.liquid) + " mm", "effect on runoff"],
+    ["Other differences", sign(effect.other) + " mm", "effect on runoff"],
+    [
+      "Total delivery",
+      sign(next.delivery - old.delivery) + " mm",
+      "all paths at the toe",
+    ],
+  ]);
+  for (const [id, key] of [
+    ["intakePlot", "intake"],
+    ["directPlot", "direct"],
+  ]) {
+    chart(
+      id,
+      values(a, "hour"),
+      [
+        ["Inherited · mm/h", values(a, key)],
+        ["D6 · mm/h", values(b, key)],
+      ],
+      deep ? 6 : 1,
+      true,
+      30,
+    );
+  }
+  table(
+    "stormBudget",
+    ["1 January", "Inherited", "D6", "Change"],
+    [
+      ["net", "Net supply · mm"],
+      ["intake", "Infiltration · mm"],
+      ["surface", "Surface runoff · mm"],
+      ["lateral", "Lateral export · mm"],
+      ["delivery", "Total delivery · mm"],
+      ["peak", "Hourly peak · mm/h"],
+      ["peak5", "Five-minute direct peak · mm/h"],
+    ].map(([key, title]) => [
+      title,
+      fixed(old[key]),
+      fixed(next[key]),
+      sign(next[key] - old[key]),
+    ]),
+    2,
+  );
+  table(
+    "stormDepth",
+    [
+      "Layer · mm",
+      "Inherited lateral",
+      "D6 lateral",
+      "Inherited down",
+      "D6 down",
+      "Inherited up",
+      "D6 up",
+    ],
+    before.map((r) => {
+      const s = after.find((x) => x.top === r.top && x.bottom === r.bottom);
+      return [
+        r.top + "–" + r.bottom,
+        ...["lateral", "down", "up"].flatMap((k) => [fixed(r[k]), fixed(s[k])]),
+      ];
+    }),
+  );
+  $("depthStory").textContent = deep
+    ? "Across 600 mm, inherited drainage sent 2,419.20 mm down and 2,419.18 mm back up. Repeated redistribution left just 0.019 mm net downward. D6 moved 6.33 mm down with no upward return at that contact."
+    : "The deepest layer generated 67.58 mm of inherited lateral demand but supplied none of the water. Under D6 that layer supplied 67.58 mm, replenished from above. The upper 100 mm supplied 17.19 mm instead of 97.93 mm.";
+}
+function timings() {
+  table(
+    "costTable",
+    [
+      "Distributed histories",
+      "Hills",
+      "Original D6 · s",
+      "Compact D6 · s",
+      "Time saved",
+      "Peak RSS · MiB, original → compact",
+    ],
+    [
+      ["all", "All hills"],
+      ["single", "Single OFE"],
+      ["multi", "Multiple OFEs"],
+      ["cedar", "Cedar"],
+      ["blackwood", "Blackwood"],
+    ].map(([group, title]) => {
+      const [a, b] = ["base", "fast"].map((arm) =>
+        D.timings.find((r) => r.group === group && r.arm === arm),
+      );
+      return [
+        title,
+        a.hills,
+        fixed(a.wall_sum_s),
+        fixed(b.wall_sum_s),
+        fixed(100 * (1 - b.wall_relative), 1) + "%",
+        [a, b].map((r) => fixed(r.rss_max_kib / 1024, 1)).join(" → "),
+      ];
+    }),
+    0,
+  );
+}
 function field() {
   const b = val("fs"),
     m = val("fm"),
@@ -614,12 +731,12 @@ function field() {
     );
   chart("fieldplot", values(rows[0], "year"), [
     ["Inherited · mm", values(rows[0], k)],
-    ["D4 · mm", values(rows[1], k)],
+    ["D6 · mm", values(rows[1], k)],
   ]);
   const pairs = keys(labels);
   table(
     "annual",
-    ["Sample means · mm", "Inherited", "D4", "Difference"],
+    ["Sample means · mm", "Inherited", "D6", "Difference"],
     pairs.map(([f, label]) => {
       const [x, y] = rows.map((r) => avg(values(r, f)));
       return [label, fixed(x, 3), fixed(y, 3), sign(y - x, 3)];
@@ -777,7 +894,7 @@ function layers() {
   const source = val("study") === "source",
     sp = source ? D.selected : D.faceSpace,
     hr = source ? D.timeline : D.faceTime;
-  const names = source ? ["Inherited", "D5"] : ["Equality", "Discharge"],
+  const names = source ? ["Inherited", "D6"] : ["Equality", "Discharge"],
     arms = source ? ["legacy", "candidate"] : ["equal", "flux"];
   const group = (r) => (source ? r.arm : r.grid);
   const locs = uniq(sp.map(locationKey));
@@ -1608,6 +1725,8 @@ function init() {
     equilibrium,
     resolution,
     field,
+    flood,
+    timings,
     tests,
     diagnostic,
     edgeStudy,
@@ -1630,6 +1749,7 @@ for (const [handler, ids] of [
   [equilibrium, "equilibrium"],
   [resolution, "gs axis"],
   [field, "fs fm ff"],
+  [flood, "floodHill"],
   [tests, "testHill testField"],
   [diagnostic, "exchange span shortHill"],
   [grouping, "groupHill groupMode"],
@@ -1671,11 +1791,11 @@ window.addEventListener("resize", () => {
   resize = setTimeout(init, 150);
 });
 function mark() {
-  let a = [...document.querySelectorAll("article")]
+  let a = [...document.querySelectorAll("main > article")]
     .filter((el) => el.getBoundingClientRect().top < 120)
     .at(-1);
   document.querySelectorAll(".rail a").forEach((link) => {
-    const active = link.hash === "#" + (a?.id || "mofe");
+    const active = link.hash === "#" + (a?.id || "field");
     if (active && !link.classList.contains("current")) {
       const row = link.parentElement;
       const offset =
@@ -1687,5 +1807,19 @@ function mark() {
   });
 }
 window.addEventListener("scroll", mark, { passive: true });
+// Preserve links into the earlier experiments and size their graphs on reveal.
+function revealStudy() {
+  const target = $(location.hash.slice(1));
+  if (!target?.closest(".supplement")) return;
+  for (let el = target.parentElement; el; el = el.parentElement)
+    if (el.tagName === "DETAILS") el.open = true;
+  requestAnimationFrame(() => target.scrollIntoView());
+}
+for (const el of document.querySelectorAll(".supplement"))
+  el.addEventListener("toggle", () => {
+    if (el.open) init();
+  });
+window.addEventListener("hashchange", revealStudy);
+revealStudy();
 init();
 mark();

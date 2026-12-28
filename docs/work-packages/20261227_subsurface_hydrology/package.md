@@ -1,10 +1,10 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · D1–D4 verified · D5 fine-grid reference · D6 runtime recovered · U1–U5 reproduced · source geometry retained · adoption on hold · D7 and D8 waived**
+**28 December 2026 UTC · D6 closed · Experimental hillslope calculation selected · Production adoption on hold · D7 and D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
-[Campaign board](../../../ROADMAP.md) · [Snowpack handoff](../20261226_hourly_snowpack/package.md) · [Interflow review](../20261226_hourly_snowpack/interflow/README.md) · [Experimental controls](controls.md)
+[Interactive D6 report](d6/lateral-flow.html) · [Decision and regression checks](#current-handoff) · [Campaign board](../../../ROADMAP.md) · [Snowpack handoff](../20261226_hourly_snowpack/package.md) · [Interflow review](../20261226_hourly_snowpack/interflow/README.md) · [Experimental controls](controls.md)
 
 **Goal.** Develop one conservative calculation of vertical drainage, lateral flow and anisotropy for the hourly soil balance. Can it capture Cedar’s rapid autumn response while retaining summer root-zone water and protecting Blackwood snow and discharge? The candidate must use the same physical rules in both climates.
 
@@ -12,7 +12,7 @@ Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a
 
 [D2 vertical interface](d2/README.md) · [D3 anisotropy and competing fluxes](d3/README.md) · [D4 hourly integration](d4/README.md) · [D5 decision and storage exchange](d5/README.md) · [D5 spatial investigation](d5_spatial/README.md) · [Integrated lateral flux](d5_integrated/README.md) · [Synchronized D5 qualification](d5_sync/README.md) · [D5 resolution sensitivity](d5_sensitivity/README.md) · [Surface thaw](d5_thaw/README.md)
 
-[Matched histories](u5/README.md) · [Live hourly exchange](u4/README.md) · [Surface replay](u3/README.md) · [Next assignment](coupling.md#execution-sequence) · [Adoption decision](#current-handoff) · [Interactive lateral-flow report](d6/lateral-flow.html) · [Regrouping and standard timing](d6_group/README.md) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
+[Matched histories](u5/README.md) · [Live hourly exchange](u4/README.md) · [Surface replay](u3/README.md) · [Coupling studies](coupling.md#execution-sequence) · [Regrouping and standard timing](d6_group/README.md) · [Original hillslopes](d6/README.md) · [Coupled face comparison](d6_coupled/README.md)
 
 Keep experimental code and instrumentation in scratch. Preserve the legacy implementation for matched comparisons. Do not expose process switches, add calibration parameters or change production defaults during this campaign.
 
@@ -79,9 +79,9 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 ### D6 — Couple the candidate to the complete hillslope
 
-Connect the candidate to unchanged infiltration, interception, evaporation, root uptake, frost, snow, surface return, reinfiltration and groundwater. Trace midnight carryover and every handoff to downstream routing. Account explicitly for any unsupported management or drainage paths.
+**Closed.** Retain compact D6 on the original hillslope geometry. The [development panel](controls.md#development-panel) covers 75 hills, two drainage calculations and both hydrology modes. The [interactive report](d6/lateral-flow.html) links annual budgets, storm hydrographs, layer exchanges and the matched performance comparison.
 
-**Exit.** Meet the [D6 performance requirement](controls.md#d6-performance-requirement). Replay the [development panel](controls.md#development-panel) in both modes. Show process budgets, interannual storage, event hydrographs, reproducibility and cost. Reject unexplained losses, double counting and compensating errors. Freeze the selected calculation and physical regression criteria for adoption. Follow the [layer comparison and report plan](d6/README.md).
+**Exit evidence.** The [300 histories](d6/records.csv), [six-hill layer audit](d6/closure.csv), [two Blackwood flood traces](d6_bw97/README.md) and [compact replay](d6_speed/README.md) establish the experimental reference. Keep the [geometry limits](d6_volumes/README.md) with these results. No outlet or sediment qualification follows from this decision.
 
 ### D7 — Evaluate Cedar and Blackwood (waived)
 
@@ -97,17 +97,33 @@ Run the reserved watersheds with unchanged equations, parameter interpretation a
 
 ## Current handoff
 
-**28 December 2026 UTC · [January 1997 flood on Blackwood 101 and 561](d6_bw97/README.md).** The two missing source-grid layer comparisons are complete. On 101, D6 entered January 1 with 11.62 mm less liquid in the upper 400 mm. Its surface export fell 9.86 mm. On shallow 561, D6 reduced lateral export 4.77 mm and increased direct surface runoff 4.54 mm. Bypassing the two 95% overrides on January 1 preserved the archived outputs. Opening liquid exchanges and full-history switch tests are documented in the [replay](d6_bw97/methods.md). Preserve the source geometry caveat for 561.
+**D6 closed on 28 December 2026 UTC.** Retain [compact distributed D6](d6/lateral-flow.html) as the experimental reference. Use one layered soil column per source OFE, a 2 m target for surface strips, hourly exchange and eight synchronized analytical drainage steps per hour. Keep the surveyed bottom and partial final layer, the 200 mm treatment boundary, original winter timing and [surface-only thaw](d5_thaw/README.md) in both histories.
+
+Each layer supplies its own lateral loss. Vertical and lateral drainage share mobile water and respect available receiving space. Transfer volume to overlapping depths downstream and place unmatched deep flow in the receiving bottom layer. Keep the archived coefficient and geometry checks for the integrated correction. At opening, the [analytical cascade](d6_speed/opening.csv) handled all 1,179 layer positions. Standard hydrology provides a sequential paired check.
+
+**What changes.** In the [area-weighted budgets](d6/README.md#what-the-original-histories-establish), Cedar lateral export rose 15.68 mm/year while surface export fell 13.85. Blackwood lateral export rose 14.76 mm/year and ET fell 13.92. On [January 1, 1997](d6/lateral-flow.html#flood), Blackwood 101 began with more available storage and produced 9.86 mm less runoff. Slower drainage on shallow 561 increased runoff by 4.54 mm. Bypassing both 95% overrides on the day left every checked file unchanged.
+
+**Regression checks for any migration**
+
+- Preserve the [input histories and calibration](controls.md#development-panel), including Cedar Kcb 0.80, Blackwood Kcb 0.95 and Blackwood precipitation ×1.20. Check annual and summer ET, September storage, surface, lateral and groundwater delivery separately. Track the two flood hydrographs and actual withdrawals by depth.
+- Reconcile accepted intake, return, vertical fluxes, layer storage, lateral debits and credits, midnight carryover and terminal exports. Retain nonnegative stocks and the [fixed-grid management checks](d6_group/README.md). Verify repeatability and investigate changes to any [archived output](d6_speed/methods.md).
+- Keep the [runtime and memory requirement](controls.md#d6-performance-requirement). Across 75 distributed histories compact D6 matched 825 files and all five water ledgers. Summed elapsed time fell from 2,139.37 to 1,874.76 s and maximum process RSS from 237.2 to 94.6 MiB relative to original D6.
+
+**Scope.** The benchmark excludes water quality, contour and furrow applications. Coarse geometry can mask slope and storage effects on peaks and runoff partitioning. These hills terminate before channel routing. Operator authorization is needed for production migration. Keep [U6–U8](coupling.md#execution-sequence) deferred, D7 and D8 waived, and production defaults unchanged.
+
+### Supporting experiments
+
+The finer grids and scheduler studies below explain the selection. The 1 m soil grid is a numerical reference. The [flood replay](d6_bw97/methods.md) records the crossed opening states and full-history switch tests.
 
 **[D6 internal soil volumes](d6_volumes/README.md).** Retain compact D6 with one soil volume per source OFE. The two-volume experiment exceeded original D6 elapsed time on all four hills. It lowered Blackwood 101’s January 1997 peak from 16.76 to 9.28 mm/h. On Blackwood 561, using the mapped grade in eight volumes increased annual surface runoff by 115.20 mm while total delivery fell by 1.86 mm compared with the same cascade at uniform grade. Reversing the grades removed most of that surface increase. See [methods and replay](d6_volumes/methods.md).
 
-**[D6 performance comparison](d6_speed/README.md).** The compact original driver met the [time and memory requirement](controls.md#d6-performance-requirement) on the 75 original hills. Summed process elapsed time fell 12.4% and maximum RSS fell 60.1%. All 825 files and five water ledgers matched the archived distributed calculation. The compact U4 scheduler also beat the original total but took longer than compact D6 on 74 hills. Retain compact D6 for comparison and the refined grid for diagnosis. See [methods](d6_speed/methods.md) for the matched builds and repeats.
+The [matched performance study](d6_speed/README.md) reports individual hills, repeated comparisons and [build identities](d6_speed/methods.md).
 
 **Physical limitation.** The combined soil and surface grid change moved Blackwood 101’s January 1, 1997 peak from 16.76 to 2.47 mm/h. On the original geometry the equality rule admitted no correction in the first interval. The later discharge treatment changed results on all 22 hills with at least three OFEs. A byte match on source geometry establishes implementation parity only.
 
-**Decision · 27 December 2026 UTC.** The operator selected synchronized integrated D4 as exercised in D5, with 1 m target soil spacing and eight intervals per hour. The operator accepts the measured numerical tradeoff relative to uncertainty in subsurface materials and waived D7 and D8 for adoption. The original refinement screens remain exceeded. Retain those differences, peak reversals and directional groundwater effects as limitations. This judgment does not quantify material uncertainty or demonstrate outlet performance.
+**Earlier D5 reference · 27 December 2026 UTC.** The operator selected synchronized integrated D4 as exercised in D5, with 1 m target soil spacing and eight intervals per hour. The operator accepts the measured numerical tradeoff relative to uncertainty in subsurface materials and waived D7 and D8 for adoption. The original refinement screens remain exceeded. Retain those differences, peak reversals and directional groundwater effects as limitations. This judgment does not quantify material uncertainty or demonstrate outlet performance.
 
-**D6 update.** The operator accepted [surface-only thaw](d5_thaw/README.md) in both experimental histories from January 1980. The original-geometry panel completed 300 runs. These use the source OFEs. At the 1 m target, 11 Blackwood hills exceeded the D5 rate bound at opening. The original long pilots remain paused.
+**D6 update.** The operator accepted [surface-only thaw](d5_thaw/README.md) in both experimental histories from January 1980. The original-geometry panel completed 300 runs. These use the source OFEs. At the 1 m target, 11 Blackwood hills exceeded the D5 rate bound at opening. These results concern the refined grid.
 
 The [variable-coefficient face investigation](d6_face/README.md) extended the integrated correction to 70,349 of 71,485 field positions. Reconstructing discharge preserved constant flow and improved first-hour storage agreement against two finer calculations when the original slope profile was retained. Clock sensitivity increased slightly and the terrain representation affected the ranking. [Methods and replay](d6_face/methods.md) distinguish these results from coupled histories.
 
@@ -127,8 +143,6 @@ The [paired investigation](d6_group/README.md) and [interactive timing test](d6/
 
 **U5 review.** The [paired replays](u5/README.md) and [methods](u5/methods.md) test each distributed calculation against its own original-clock reference. The largest absolute hourly field changes under the fixed window were 0.01075 mm with the shipped soil law and 0.00253 mm in D6. In the 1980 Blackwood 581 pilot, the integrated reference and extraction both exceeded 7 GiB peak resident memory. The adapter used 362 CPU seconds for that year.
 
-**Next decision.** Review the eight source-hill layer comparisons and the runtime and geometry tradeoff before considering migration. Keep compact D6 for experimental comparisons. No additional clock, slope or calibration setting follows from this work. [U6–U8](coupling.md#execution-sequence), production adoption and sediment qualification remain on hold.
-
 ### Evidence behind the decision
 
 **Original D5 screen.** The common candidate used adjacent vertical resistance, parallel horizontal transmissivity, one linear mobile fraction, analytical losses and conservative depth overlap. [D5](d5/README.md) verified management regrouping and the time sweep. With 0.5 m surface strips, Blackwood January 1 surface export fell by 0.616 and then 0.799 mm on successive soil refinements. [Crossed December profiles](d5/swap.csv) localize the sensitivity to antecedent liquid.
@@ -143,4 +157,4 @@ The [consequence study](d5_sensitivity/README.md) retains synchronized integrate
 
 The [surface thaw check](d5_thaw/README.md) reproduces the missed melt with one fine cell. Using only the upper heat path in that state reduces Cedar’s March 2, 1997 runoff difference between clocks from 0.481 to 0.0025 mm at 2 m. At 1 m the February 24, 1999 peak rises from 4.61 to 6.18 mm/h despite a 0.015 mm change in daily runoff. The [annual grid comparison](d5_thaw/annual.md) covers the original 325 profile-years. The corrected histories cover uniform Cedar only.
 
-The [95% conductivity investigation](d5_rule95/README.md) distinguishes timestep sensitivity from rule dependence. The [D6 comparison](d6/README.md#what-the-layer-comparison-must-measure) needs direct layer fluxes under both formulations. Defer implicit integration, new physics, fitting, disturbance and sediment. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md) and Blackwood S14–S16 separate.
+The [95% conductivity investigation](d5_rule95/README.md) distinguishes timestep sensitivity from rule dependence. The [six-hill audit](d6/README.md#what-the-original-histories-establish) and [Blackwood flood traces](d6_bw97/README.md) compare direct layer fluxes under both formulations. Defer implicit integration, new physics, fitting, disturbance and sediment. Keep the [snowpack review](../20261226_hourly_snowpack/n5/README.md) and Blackwood S14–S16 separate.

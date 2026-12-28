@@ -1,12 +1,12 @@
 # D6 · Hillslope integration and the lateral flow report
 
-27 December 2026 UTC · [Decision](../package.md#current-handoff) · [Fixed controls](../controls.md#development-panel) · [D5 implementation](../d5_sync/integration.md)
+27–28 December 2026 UTC · [Interactive D6 report](lateral-flow.html) · [Decision and regression checks](../package.md#current-handoff) · [Fixed controls](../controls.md#development-panel)
 
-**28 December follow-up.** Retain [compact D6](../d6_speed/README.md) on the original OFEs. [Internal soil volumes](../d6_volumes/README.md) exceeded the elapsed time budget. Carry the documented storage and grade sensitivities into the layer analysis.
+**D6 closed.** Retain [compact distributed D6](../d6_speed/README.md) with one layered soil column per original OFE, 2 m target surface strips, hourly exchange and eight synchronized soil steps per hour. Vertical and lateral drainage compete for the same mobile liquid. The donor supplies lateral flow at its own depth. The receiving profile accepts that volume by depth overlap, with deeper water assigned to the bottom layer.
 
-The operator initially selected synchronized, integrated drainage with a **1 m target soil spacing and eight internal intervals per hour** (450 s). Atmospheric forcing and reports stay hourly. D6 is the remaining hillslope check for adoption. The operator waived D7 and D8. Watershed response, transferability, disturbance and sediment remain untested for this calculation.
+The [annual comparison](lateral-flow.html#field) covers 300 complete histories. The [January flood](lateral-flow.html#flood) on Blackwood 101 and 561 completes the eight-hill layer investigation. The [compact replay](lateral-flow.html#performance) preserves all checked files and water balances. Treat peaks and runoff partitioning as sensitive to [within-OFE terrain](../d6_volumes/README.md).
 
-The operator accepted [surface-only thaw](../d5_thaw/README.md) in both experimental histories from the first hour. Preserve the earlier results and attribute the melt effects separately. The 300 original-geometry runs are complete. The [interactive report](lateral-flow.html) includes [coupled discharge trials](../d6_coupled/README.md) on five hills and a separate startup check. The initial synchronized driver exceeded its 0.5 rate bound on 11 Blackwood hills. The [first-hour comparison](../d6_face/README.md) led to a local bound. D6 remains open.
+Both histories include [surface-only thaw](../d5_thaw/README.md) from January 1980. Standard hydrology supplies a paired check. The [1 m grid](../d5_sync/integration.md) and [variable-grade correction](../d6_coupled/README.md) are separate numerical experiments. D7 and D8 were waived. Production integration, watershed validation, disturbance and sediment qualification remain outside this decision.
 
 ## Inputs checked before coupling
 
@@ -66,9 +66,9 @@ src=$(mktemp -d /workdir/scratch/forest-d6.XXXXXXXX)
 
 The screen measures first-hour [rate and eligibility](rates.csv) on the mapped profiles. It does not substitute for full histories. The original Blackwood 21 standard candidate stopped at a volume-to-depth diagnostic. The explicit retry adds half the smallest representable single-precision subnormal depth per converted entry, multiplied by area, only to that assertion. The [retry](standard.py) is the accepted standard record. The earlier [pilot plan](plan.md) and launch scripts pilot.sh, refined.py, paired.py and stencil.py document preliminary runs and are excluded from these tables. The first Blackwood 581 pilot exceeded 9 GB before completion. Leave these pilots paused.
 
-## Remaining qualification
+## Supporting experiments and original analysis design
 
-The [paired standard and management tests](../d6_group/README.md) verify equivalent fixed grids and identify a timing sensitivity in standard hydrology. Review this issue and long-profile costs before extending the variable-grade calculation beyond the five selected hills. Review the [follow-up experiments and decisions](../d6_diagnostic/README.md) and [interactive comparisons](lateral-flow.html#diagnostics) first. The design below records intended coverage, including checks outside this subset.
+The [paired standard and management tests](../d6_group/README.md) verify equivalent fixed grids and identify a timing sensitivity in standard hydrology. The [diagnostic follow-up](../d6_diagnostic/README.md) and [interactive comparisons](lateral-flow.html#diagnostics) describe the refined profiles. The following design records the earlier research questions and their measurement conventions.
 
 ### What the layer comparison must measure
 
@@ -78,9 +78,9 @@ The [inherited routine](../d1/stocks.md) pools lateral demand and can withdraw f
 
 Keep three contrasts separate. The [rule perturbations](../d5_rule95/README.md) isolate the 95% comparisons. Matched inherited versus D5 changes several processes. The full input-to-output history additionally includes changes in soil preparation. Existing [storage differences](../d5_sync/layers.csv) and annual totals alone cannot supply the paired layer fluxes.
 
-## One interactive report after melt resolution
+## Supporting material in the interactive report
 
-The [interactive report](lateral-flow.html) follows this design using the [viewer conventions](../../20261223_pages_viewer/package.md). Link the report and reproducible source tables here and from the campaign. Show source revisions, experimental status, units, common axes, keyboard controls and downloadable records. Open with the multiple overland flow element (MOFE) experiment and return to it after the solver comparison.
+The [report](lateral-flow.html) follows the [viewer conventions](../../20261223_pages_viewer/package.md) and opens with results for the selected calculation. The [supporting studies](lateral-flow.html#archive) retain the earlier experiments, data and downloads at their original section links.
 
 ### Why does the same forest use less water when we draw more boundaries?
 
