@@ -1,6 +1,6 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · GW0–GW4 complete · Review before GW5 · Production writer disabled**
+**28 December 2026 · GW0–GW5 complete · Review before GW6 · Production writer disabled**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
@@ -28,11 +28,12 @@ different with D10's restrictive boundary. Keep the evidence separate
 from parameter selection. The dry-runon WSHIRS branch still has a
 finite jump. Review its treatment before connecting the stores.
 
-**Next action.** Review the [GW4 storage and timing results](gw4/README.md)
-before starting the [isolated hillslope writer](#gw5).
-D6 already splits the terminal bottom cell correctly. Preserve that split
-through HBP 3.0 and retain 2.2 for historical replay. The GW1 reroutes
-used 2.2. GW3 added reader APIs. No production run file enables 3.0.
+**Next action.** Review the [GW5 handoff](gw5/README.md) before
+[connecting the watershed](#gw6). Use the [GW4 timing and acceptance
+results](gw4/README.md) to check spill onset and actual bed debit.
+Resolve dry runon at zero local spring flow before interpreting sediment.
+The GW1 reroutes used 2.2. GW3 added reader APIs. Only the isolated GW5
+build writes 3.0.
 
 ## Sequence and dependencies
 
@@ -43,7 +44,7 @@ used 2.2. GW3 added reader APIs. No production run file enables 3.0.
 | GW2 | [Freeze the contracts](#gw2) | GW1 review | [Frozen fixtures and interface IDs](gw2/README.md) for all consumer suites |
 | GW3 | [Qualify readers](#gw3) | GW2 | [All 48 pass cases and six network scenarios](gw3/README.md) |
 | GW4 | [Verify the groundwater calculation](#gw4) | GW2, following GW3 | [Conservation, hourly debit, timing contrasts and year-end restart](gw4/README.md) |
-| GW5 | [Produce recharge passes](#gw5) | GW3 | Verified hill debits and preserved water and class arrivals |
+| GW5 | [Produce recharge passes](#gw5) | GW3 | [Verified hill debits and preserved water and class arrivals](gw5/README.md) |
 | GW6 | [Connect the watershed](#gw6) | GW4 and GW5 | Conservative channel exchange, gauge and reports on a connected deck |
 | GW7 | [Integrate WEPPpy](#gw7) | GW6 | Installed producer-to-report replay, migration and rollback |
 | GW8 | [Qualify science and cost](#gw8) | GW7 | Paired full histories, transfer evidence and runtime decision for review |
@@ -225,6 +226,16 @@ Keep these diagnostic alternatives outside the run file. Check proportional
 reach subdivision, deterministic sums and precision-derived closure.
 
 ## GW5
+
+**Complete in isolation.** [Methods and findings](gw5/README.md) · [Paired results](gw5/results.csv) · [Reproduction](gw5/replay.sh)
+
+Across 19,726 hill-days both readers agreed with the new recharge
+projection. The terminal bottom drained once and only final-face lateral
+water left the hill. Reconstructing the historical reservoir reproduced
+all stocks and withdrawals. Event payloads and shared states were
+unchanged. The isolated 2.2 watershed recheck had a +1.65% median
+wall-time change on D2. GW8 still needs the connected 3.0 comparison.
+The new writer remains outside production.
 
 ### Publish recharge from the hillslope in an isolated build
 

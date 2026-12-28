@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| After [storage and timing review](docs/work-packages/20261228_groundwater/gw4/README.md) · [GW5](docs/work-packages/20261228_groundwater/package.md#gw5) | Wire the isolated hillslope writer. | Both decoders agree with actual hill debits including the terminal bottom cell. |
-| After GW5 · [GW6–GW8](docs/work-packages/20261228_groundwater/package.md#gw6) | Resolve dry-runon intake at zero spring flow, test spill timing in the connected watershed, verify WEPPpy migration and rollback, then qualify full histories. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
+| After [hill handoff review](docs/work-packages/20261228_groundwater/gw5/README.md) · [GW6](docs/work-packages/20261228_groundwater/package.md#gw6) | Connect two tributaries and a terminal reach. Resolve dry-runon intake at zero spring flow and test spill timing. | Each accepted debit enters once. Water and class ledgers close and gauge-only gain leaves upstream shear unchanged. |
+| After GW6 · [GW7–GW8](docs/work-packages/20261228_groundwater/package.md#gw7) | Verify WEPPpy migration and rollback, then qualify full histories. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
 
 **Stop here** — Review before adoption, new fitting, deployment or default changes. [D7 decisions and deferrals](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) remain in effect.
 

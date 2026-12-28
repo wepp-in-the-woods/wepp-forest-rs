@@ -1,0 +1,610 @@
+diff --git a/src/continuous/driver.rs b/src/continuous/driver.rs
+index 94189ca..a45ec4b 100644
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -230,9 +230,13 @@ pub(in crate::continuous) fn simulate(
+     let mut pm = runfile::pm(dir, i.pmetpara.as_deref())?;
+     let snow_params = runfile::snow(i.snow.as_ref())?;
+     let frost_params = runfile::frost(dir, i.frost.as_deref())?;
+-    let config = runfile::groundwater(dir, i.gwcoeff.as_deref())?;
++    let config = if run.recharge() {
++        None
++    } else {
++        Some(runfile::groundwater(dir, i.gwcoeff.as_deref())?)
++    };
+     if let Some(hill) = reports.as_deref_mut() {
+-        hill.configure(&slope.ofes, climate.daily_records.len(), &config)?;
++        hill.configure(&slope.ofes, climate.daily_records.len(), config.as_ref())?;
+     }
+     let pass_id = match mode {
+         Output::Pass(id) | Output::ForestPass(id) => Some(id),
+@@ -248,7 +252,11 @@ pub(in crate::continuous) fn simulate(
+             return Err("pollutant passes require paired hourly water and sediment".into());
+         }
+     }
+-    let mut writer = hbp::Writer::new(forest_sources, hourly_balance);
++    let mut writer = if run.recharge() {
++        hbp::Writer::recharge()
++    } else {
++        hbp::Writer::new(forest_sources, hourly_balance)
++    };
+     let area = slope
+         .ofes
+         .iter()
+@@ -2138,8 +2146,9 @@ pub(in crate::continuous) fn simulate(
+         && (reports.is_some() || (!pass_records && mode != Output::Harvest));
+     let peak_header = if report_peak { ",peak_5min_mm_h" } else { "" };
+     if pass_records || mode == Output::Boundary {
+-        if let (Some(depth), Some(base), Some(seepage)) =
+-            (config.igwstrd, config.bfcoeff, config.dscoeff)
++        if let Some(config) = config
++            && let (Some(depth), Some(base), Some(seepage)) =
++                (config.igwstrd, config.bfcoeff, config.dscoeff)
+         {
+             groundwater = depth as Depth / 1000. * area as Depth;
+             groundwater_rates = Some((base as Depth, seepage as Depth));
+@@ -2596,6 +2605,7 @@ pub(in crate::continuous) fn simulate(
+                         };
+                         let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
+                         let mut r = hbp::Record {
++                            bottom_drainage_m3: transfer.recharge_volume,
+                             hourly: day
+                                 .flow
+                                 .as_ref()
+@@ -2679,7 +2689,8 @@ pub(in crate::continuous) fn simulate(
+                                 r.det = timed_chain.completed(det, dep)?;
+                             }
+                             diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
+-                            let state = hbp::states(&days, groundwater as f32);
++                            let state =
++                                hbp::states(&days, (!run.recharge()).then_some(groundwater as f32));
+                             writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
+                             // Pad only a common year, after its last real date.
+                             if julian == 365 && (d.mon, d.day) == (12, 31) {
+diff --git a/src/continuous/hbp.rs b/src/continuous/hbp.rs
+index afdc14a..fab36eb 100644
+--- a/src/continuous/hbp.rs
++++ b/src/continuous/hbp.rs
+@@ -1,6 +1,7 @@
+-//! Daily 2.0, Forest SRC3 2.1 and interval passes with (2.3) or without (2.2) a panel.
++//! Daily 2.0, Forest SRC3 2.1, withdrawal intervals 2.2/2.3 and recharge 3.0.
+ use super::Daily;
+ use flate2::{Compression, write::ZlibEncoder};
++use openwepp_input_contract::parsers::hbp::recharge;
+ use std::io::{self, Write};
+ const REGISTRY: &[(u16, u8, u16, u8, &str)] = &[
+     (1, 1, 1, 1, "ofe_layer_count"),
+@@ -82,6 +83,7 @@ pub(super) struct Record {
+     pub year: i32,
+     pub day: u16,
+     pub seep: f32,
++    pub bottom_drainage_m3: f64,
+     pub tcs: f32,
+     pub fractions: [f64; 5],
+     pub area: f32,
+@@ -91,9 +93,12 @@ pub(super) struct Record {
+ pub(super) fn water_stores(st: f32, ice: f32, wp: f32, dz: f32, frozen: f32) -> (f32, f32) {
+     (st + wp * (dz - frozen), ice + wp * frozen)
+ }
+-pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
++pub(super) fn states(days: &[Daily], groundwater: Option<f32>) -> Bytes {
+     let mut b = Bytes::new();
+     for &(id, repr, unit, rank, _) in REGISTRY {
++        if groundwater.is_none() && id == 300 {
++            continue;
++        }
+         let mut entry = vec![1, repr];
+         put!(entry, unit, rank);
+         if rank > 0 {
+@@ -103,7 +108,7 @@ pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
+             put!(entry, 10u32);
+         }
+         if rank == 0 {
+-            put!(entry, scaled(groundwater.into()));
++            put!(entry, scaled(groundwater.unwrap().into()));
+         }
+         for d in days.iter().filter(|_| rank > 0) {
+             let mut bottom = 0.;
+@@ -164,6 +169,7 @@ pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
+ }
+ #[derive(Default)]
+ pub(super) struct Writer {
++    recharge: bool,
+     minor: u16,
+     forest_sources: bool,
+     directory: Bytes,
+@@ -173,7 +179,7 @@ pub(super) struct Writer {
+     omitted_m3: [f64; 4],
+     omitted_kg: [f64; 5],
+ }
+-fn event_kind(surface: bool, slow: bool) -> u8 {
++pub(super) fn event_kind(surface: bool, slow: bool) -> u8 {
+     if surface { 2 } else { u8::from(slow) }
+ }
+
+@@ -218,6 +224,13 @@ impl Record {
+     }
+ }
+ impl Writer {
++    pub fn recharge() -> Self {
++        Self {
++            recharge: true,
++            ..Self::default()
++        }
++    }
++
+     pub fn new(forest_sources: bool, hourly: bool) -> Self {
+         Self {
+             minor: if forest_sources {
+@@ -278,7 +291,7 @@ impl Writer {
+             slot,
+             kind,
+             self.minor,
+-            REGISTRY.len() as u16
++            REGISTRY.len() as u16 - u16::from(self.recharge)
+         );
+         if kind == 2 {
+             put!(
+@@ -310,7 +323,7 @@ impl Writer {
+             }
+         }
+         // openWEPP ADR-0036. Both arrays precede baseflow and seepage.
+-        if kind == 2 && self.minor == 2 {
++        if kind == 2 && (self.minor == 2 || self.recharge) {
+             let (water, sediment) = r
+                 .hourly
+                 .as_ref()
+@@ -335,7 +348,13 @@ impl Writer {
+             }
+         }
+         // The common-year placeholder repeats the closing state only.
+-        if padding {
++        if self.recharge {
++            let volume = if padding { 0. } else { r.bottom_drainage_m3 };
++            if !volume.is_finite() || volume < 0. {
++                return Err(io::Error::other("invalid accepted bottom drainage"));
++            }
++            put!(p, volume);
++        } else if padding {
+             put!(p, 0i64, 0i64);
+         } else {
+             put!(p, scaled(r.flux.base.into()), scaled(r.seep.into()));
+@@ -406,29 +425,44 @@ impl Writer {
+         } else {
+             POLLUTANT_MINOR
+         };
+-        put!(b, 2u16, minor, 1u8, 0u32);
+-        digest(
+-            &mut b,
+-            "f09eb5f380f007a03f7f04017b31ddfe2c3801866f85da7165f913ebb86a602a",
+-        );
+-        b.push(1);
+-        for s in [
+-            match (minor, self.forest_sources) {
+-                (POLLUTANT_MINOR, _) => POLLUTANT_PRODUCER,
+-                (1, true) => "wepp-forest-rs/sources-v1",
+-                (2, false) => "wepp-forest-rs/interval-v1",
+-                _ => "wepp-forest-rs",
+-            },
+-            path,
+-            "1970-01-01T00:00:00Z",
+-            "ps02-si-scaled-i64-v1",
+-        ] {
+-            string(&mut b, s);
++        if self.recharge {
++            put!(b, 3u16, 0u16, 1u8, 0u32);
++            b.extend(recharge::SCHEMA_HASH);
++            b.push(1);
++            for s in [
++                recharge::PRODUCER,
++                path,
++                "1970-01-01T00:00:00Z",
++                recharge::ENCODING,
++            ] {
++                string(&mut b, s);
++            }
++            b.extend(recharge::REGISTRY_HASH);
++        } else {
++            put!(b, 2u16, minor, 1u8, 0u32);
++            digest(
++                &mut b,
++                "f09eb5f380f007a03f7f04017b31ddfe2c3801866f85da7165f913ebb86a602a",
++            );
++            b.push(1);
++            for s in [
++                match (minor, self.forest_sources) {
++                    (POLLUTANT_MINOR, _) => POLLUTANT_PRODUCER,
++                    (1, true) => "wepp-forest-rs/sources-v1",
++                    (2, false) => "wepp-forest-rs/interval-v1",
++                    _ => "wepp-forest-rs",
++                },
++                path,
++                "1970-01-01T00:00:00Z",
++                "ps02-si-scaled-i64-v1",
++            ] {
++                string(&mut b, s);
++            }
++            digest(
++                &mut b,
++                "4ffee8e680e75f88ad0324fc12bd492f3e1823bc7f65fd455c2fa359e52f892c",
++            );
+         }
+-        digest(
+-            &mut b,
+-            "4ffee8e680e75f88ad0324fc12bd492f3e1823bc7f65fd455c2fa359e52f892c",
+-        );
+         put!(b, 0u32);
+         let n = b.len();
+         b[13..17].copy_from_slice(&(n as u32).to_le_bytes());
+@@ -462,10 +496,14 @@ impl Writer {
+         for y in 0..years {
+             put!(b, y + 1, first + y as i32, 366u16, 1u16, 366u16, 0u8);
+         }
+-        put!(b, REGISTRY.len() as u32);
+-        for &(id, repr, unit, rank, name) in REGISTRY {
+-            put!(b, id, 1u8, repr, unit, rank, rank);
+-            string(&mut b, name);
++        if self.recharge {
++            b.extend(recharge::REGISTRY);
++        } else {
++            put!(b, REGISTRY.len() as u32);
++            for &(id, repr, unit, rank, name) in REGISTRY {
++                put!(b, id, 1u8, repr, unit, rank, rank);
++                string(&mut b, name);
++            }
+         }
+         let start = b.len();
+         put!(b, years * 366);
+@@ -586,6 +624,7 @@ mod tests {
+             water[start..start + count].fill(f64::from(surface) / count as f64);
+             mass[start..start + count].fill(kg / count as f64);
+             let mut record = Record {
++                bottom_drainage_m3: 0.,
+                 hourly: (hourly && !forest && surface > 0.).then_some((water, mass)),
+                 flux: crate::pass_day::HillDay {
+                     intervals: (hourly && !forest && surface > 0.).then(|| {
+diff --git a/src/continuous/mod.rs b/src/continuous/mod.rs
+index 3cf6242..2420550 100644
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -320,8 +320,10 @@ pub fn write_pass(path: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error
+ fn pass_mode(run: &crate::runfile::Hillslope) -> Output {
+     let id = run.hillslope_id as u32;
+     match run.outputs.pass_layout {
+-        crate::runfile::PassLayout::Standard => Output::Pass(id),
+-        crate::runfile::PassLayout::ForestSources => Output::ForestPass(id),
++        crate::runfile::HillLayout::Standard | crate::runfile::HillLayout::IntervalRecharge => {
++            Output::Pass(id)
++        }
++        crate::runfile::HillLayout::ForestSources => Output::ForestPass(id),
+     }
+ }
+
+@@ -373,6 +375,9 @@ fn simulate(
+     out: &mut impl Write,
+     reports: Option<&mut parquet::Hill>,
+ ) -> Result<(), Box<dyn Error>> {
++    if run.recharge() && mode != pass_mode(run) {
++        return Err("the recharge profile requires write-pass or hillslopes".into());
++    }
+     if run.distributed_hydrology {
+         distributed::driver::simulate(path, run, trace, mode, out, reports)
+     } else {
+diff --git a/src/continuous/parquet.rs b/src/continuous/parquet.rs
+index bd9e585..a67dbe1 100644
+--- a/src/continuous/parquet.rs
++++ b/src/continuous/parquet.rs
+@@ -13,6 +13,7 @@ use std::{error::Error, path::Path};
+ type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+ mod batch;
++mod projection;
+ pub use batch::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
+
+ // Buffer at most one row group's worth of observations across *all* tables
+@@ -39,27 +40,30 @@ macro_rules! reports {
+     ($($name:ident : $row:ident),+) => {
+         struct Tables {
+             $($name: Table<$row>,)+
++            pass: Option<Table<Pass>>,
+             quality: Option<Table<Wq>>,
+             pollutants: Option<Table<HillPollutant>>,
+         }
+         #[derive(serde::Serialize, serde::Deserialize)]
+-        enum Observation { $($row($row),)+ Wq(Wq), Pollutant(HillPollutant) }
++        enum Observation { Pass(Pass), $($row($row),)+ Wq(Wq), Pollutant(HillPollutant) }
+         $(impl From<$row> for Observation {
+             fn from(row: $row) -> Self { Self::$row(row) }
+         })+
+         impl Tables {
+-            fn new(dataset: &Dataset, plan: &mut super::wq::report::Plan) -> Result<Self> {
+-                Ok(Self { $($name: Table::new(dataset)?,)+ pollutants: None, quality: plan.table(dataset)? })
++            fn new(dataset: &Dataset, plan: &mut super::wq::report::Plan, recharge: bool) -> Result<Self> {
++                Ok(Self { pass: if recharge { None } else { Some(Table::new(dataset)?) }, $($name: Table::new(dataset)?,)+ pollutants: None, quality: plan.table(dataset)? })
+             }
+             fn push(&mut self, row: Observation) -> Result<()> {
+                 match row {
+                     $(Observation::$row(r) => self.$name.push(r),)+
++                    Observation::Pass(r) => self.pass.as_mut().ok_or("unexpected withdrawal table")?.push(r),
+                     Observation::Pollutant(r) => self.pollutants.as_mut().ok_or("missing pollutant table")?.push(r),
+                     Observation::Wq(r) => self.quality.as_mut().ok_or("missing WQ table")?.push(r),
+                 }
+             }
+             fn finish(self, mut done: impl FnMut(&str) -> Result<()>) -> Result<()> {
+                 $(self.$name.finish()?; done($row::FILE)?;)+
++                if let Some(table) = self.pass { table.finish()?; done(Pass::FILE)?; }
+                 if let Some(table) = self.pollutants {
+                     table.finish()?;
+                     done(HillPollutant::FILE)?;
+@@ -73,7 +77,7 @@ macro_rules! reports {
+         }
+     };
+ }
+-reports!(wat: Wat, soil: Soil, element: Element, events: Event, pass: Pass, peak: Peak, loss: Loss, annual: Annual);
++reports!(wat: Wat, soil: Soil, element: Element, events: Event, peak: Peak, loss: Loss, annual: Annual);
+
+ #[derive(Default)]
+ struct Supply {
+@@ -89,6 +93,7 @@ pub(super) struct Hill<'a> {
+     id: i32,
+     annual: Option<AnnualBalance>,
+     source: Option<reporting::HillSource>,
++    projection: Option<projection::Projection>,
+     rows: Buffer<'a>,
+     quality: Option<super::wq::report::Report<'a>>,
+     progress: &'a mut dyn FnMut(usize, bool) -> Result<()>,
+@@ -104,18 +109,20 @@ impl Hill<'_> {
+         &mut self,
+         planes: &[SlopeOfe],
+         days: usize,
+-        config: &openwepp_input_contract::parsers::gwcoeff::GwcoeffFile,
++        config: Option<&openwepp_input_contract::parsers::gwcoeff::GwcoeffFile>,
+     ) -> Result<()> {
+         self.annual = Some(AnnualBalance::new(
+             self.id,
+             planes.iter().map(|p| p.fwidth * p.slplen).collect(),
+         )?);
+-        self.source = Some(reporting::HillSource::new(
+-            self.id,
+-            planes.len(),
+-            days,
+-            config,
+-        )?);
++        if let Some(config) = config {
++            self.source = Some(reporting::HillSource::new(
++                self.id,
++                planes.len(),
++                days,
++                config,
++            )?);
++        }
+         Ok(())
+     }
+
+@@ -411,6 +418,9 @@ impl Hill<'_> {
+     }
+
+     pub(super) fn pass(&mut self, date: Date, record: &hbp::Record, timed: bool) -> Result<()> {
++        if let Some(projection) = &mut self.projection {
++            return projection.push(date, record);
++        }
+         let Date {
+             year,
+             sim_day_index,
+@@ -466,7 +476,7 @@ impl Hill<'_> {
+                 *t = Supply::default();
+             }
+         }
+-        self.rows.push(Pass {
++        self.rows.push(Observation::Pass(Pass {
+             wepp_id: self.id,
+             event,
+             year,
+@@ -501,7 +511,7 @@ impl Hill<'_> {
+             sdot,
+             gwbfv: f.base.into(),
+             gwdsv: record.seep.into(),
+-        })
++        }))
+     }
+ }
+
+diff --git a/src/continuous/parquet/batch.rs b/src/continuous/parquet/batch.rs
+index de62531..67a84fb 100644
+--- a/src/continuous/parquet/batch.rs
++++ b/src/continuous/parquet/batch.rs
+@@ -222,6 +222,17 @@ fn batch(
+     jobs.sort_by_key(|job| (job.id.is_none(), job.id, job.index));
+     let result = (|| -> Result<()> {
+         monitor.check()?;
++        let recharge = jobs
++            .iter()
++            .any(|j| j.run.as_ref().is_some_and(Hillslope::recharge));
++        if recharge
++            && (layout.is_some()
++                || jobs
++                    .iter()
++                    .any(|j| !j.run.as_ref().is_some_and(Hillslope::recharge)))
++        {
++            return Err("recharge requires a homogeneous run-file batch".into());
++        }
+         paths::prepare(output, &mut jobs, &mut plan, monitor)?;
+         monitor.emit(json!({"event":"validation","validated":jobs.len()}));
+         monitor.check()?;
+@@ -234,7 +245,7 @@ fn batch(
+         let mut panels = jobs
+             .iter()
+             .filter_map(|job| job.run.as_ref().map(|r| &r.panel));
+-        let mut tables = Tables::new(&dataset, &mut plan)?;
++        let mut tables = Tables::new(&dataset, &mut plan, recharge)?;
+         if let Some(first) = panels.next() {
+             if panels.any(|p| !same_panel(first, p)) {
+                 return Err("hillslopes have different pollutant IDs or names".into());
+@@ -304,19 +315,37 @@ fn batch(
+         {
+             return Err("outputs.totalwatsed3 must agree across the batch".into());
+         }
+-        let sources = jobs
+-            .iter_mut()
+-            .map(|j| j.source.take().ok_or("missing reporting source"))
+-            .collect::<std::result::Result<Vec<_>, _>>()?;
+-        reporting::bind(&dataset, sources, inline, &mut |event| {
+-            monitor.emit(event);
+-            monitor.check()
+-        })?;
+-        files.push(reporting::RECEIPT.into());
+-        if inline {
+-            files.push(reporting::TOTAL.into());
++        if recharge {
++            files.extend(jobs.iter().map(|job| projection::name(job.id.unwrap())));
++        } else {
++            let sources = jobs
++                .iter_mut()
++                .map(|j| j.source.take().ok_or("missing reporting source"))
++                .collect::<std::result::Result<Vec<_>, _>>()?;
++            reporting::bind(&dataset, sources, inline, &mut |event| {
++                monitor.emit(event);
++                monitor.check()
++            })?;
++            files.push(reporting::RECEIPT.into());
++            if inline {
++                files.push(reporting::TOTAL.into());
++            }
+         }
+         paths::fresh(dataset.output())?;
++        // A stale pass projection or receipt could re-enable the old
++        // groundwater recurrence on a new-generation batch.
++        let prior = output.join("interchange");
++        if prior.is_dir() {
++            for entry in fs::read_dir(prior)? {
++                let name = entry?.file_name();
++                let name = name.to_string_lossy();
++                if name.ends_with(".recharge.parquet")
++                    || (recharge && (name == Pass::FILE || name == reporting::RECEIPT))
++                {
++                    return Err(format!("incompatible existing hill report {name}").into());
++                }
++            }
++        }
+         let mut published = 0;
+         dataset.publish_with(|path| {
+             monitor.check()?;
+@@ -548,6 +577,11 @@ fn simulate_job(job: &mut Job, ticket: usize, plan: &Plan, writer: &Ordered, lay
+             quality: plan.report(id),
+             annual: None,
+             source: None,
++            projection: if run.recharge() {
++                Some(projection::Projection::new(writer.dataset, id)?)
++            } else {
++                None
++            },
+             exported: [0.; 5],
+             rows: Buffer {
+                 rows: Vec::new(),
+@@ -559,6 +593,9 @@ fn simulate_job(job: &mut Job, ticket: usize, plan: &Plan, writer: &Ordered, lay
+         if let Some(report) = hill.quality.take() {
+             report.finish()?;
+         }
++        if let Some(projection) = hill.projection.take() {
++            projection.finish()?;
++        }
+         job.source = hill.source.take();
+         hill.rows.flush()
+     })();
+diff --git a/src/continuous/parquet/batch/tests.rs b/src/continuous/parquet/batch/tests.rs
+index 68803d8..eb569a9 100644
+--- a/src/continuous/parquet/batch/tests.rs
++++ b/src/continuous/parquet/batch/tests.rs
+@@ -43,7 +43,7 @@ fn later_windows_advance_before_first_ticket_retires() -> Result<()> {
+     };
+     let writer = Ordered {
+         dataset: &dataset,
+-        state: Mutex::new((0, Tables::new(&dataset, &mut Plan::default())?)),
++        state: Mutex::new((0, Tables::new(&dataset, &mut Plan::default(), false)?)),
+         turn: Condvar::new(),
+         monitor: &monitor,
+     };
+@@ -64,7 +64,7 @@ fn later_windows_advance_before_first_ticket_retires() -> Result<()> {
+     writer.state.into_inner().unwrap().1.finish(|_| Ok(()))?;
+     let expected = tempfile::tempdir()?;
+     let direct = Dataset::new(expected.path())?;
+-    let mut tables = Tables::new(&direct, &mut Plan::default())?;
++    let mut tables = Tables::new(&direct, &mut Plan::default(), false)?;
+     for row in water(1, 0, 3) {
+         tables.push(row)?;
+     }
+diff --git a/src/runfile.rs b/src/runfile.rs
+index 4b7ea55..9b477e3 100644
+--- a/src/runfile.rs
++++ b/src/runfile.rs
+@@ -35,6 +35,7 @@ pub fn same_panel(a: &[Constituent], b: &[Constituent]) -> bool {
+ }
+
+ pub const VERSION: u32 = 1;
++pub const RECHARGE_HILL: &str = "wepp-forest-hillslope-runfile-v2";
+ pub const HILLSLOPE: &str = "wepp-forest-hillslope-runfile-v1";
+ pub const WATERSHED: &str = "wepp-forest-watershed-runfile-v1";
+
+@@ -101,7 +102,7 @@ pub struct HillOutputs {
+     #[serde(default)]
+     pub csv_view: CsvView,
+     #[serde(default)]
+-    pub pass_layout: PassLayout,
++    pub pass_layout: HillLayout,
+ }
+ #[derive(Clone, Copy, Default, Deserialize)]
+ #[serde(rename_all = "lowercase")]
+@@ -114,6 +115,16 @@ pub enum CsvView {
+     Harvest,
+ }
+
++#[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
++#[serde(rename_all = "snake_case")]
++pub enum HillLayout {
++    #[default]
++    Standard,
++    ForestSources,
++    IntervalRecharge,
++}
++
++// Keep legacy watershed parsing closed to the new hill layout.
+ #[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
+ #[serde(rename_all = "snake_case")]
+ pub enum PassLayout {
+@@ -215,16 +226,35 @@ fn distributed_default() -> bool {
+ }
+
+ impl Hillslope {
++    pub fn recharge(&self) -> bool {
++        self.outputs.pass_layout == HillLayout::IntervalRecharge
++    }
++
+     pub fn read(file: &Path) -> Result<Self> {
+         let mut run: Self = read(file, HILLSLOPE)?;
++        let expected = if run.recharge() {
++            RECHARGE_HILL
++        } else {
++            HILLSLOPE
++        };
+         check_header(
+             &run.schema,
+-            HILLSLOPE,
++            expected,
+             &run.run_name,
+             &run.unit_system,
+             run.years,
+         )?;
+         let i = &run.inputs;
++        if run.recharge()
++            && (!run.distributed_hydrology
++                || run.outputs.pass.is_none()
++                || run.outputs.totalwatsed3
++                || i.gwcoeff.is_some()
++                || i.pollutants.is_some()
++                || run.water_quality.is_some())
++        {
++            return Err("interval_recharge requires distributed hourly hydrology, a pass destination and no gwcoeff, pollutants, water_quality or totalwatsed3".into());
++        }
+         check_snow_precision(i.snow.as_ref(), run.distributed_hydrology)?;
+         paths(&[&i.management, &i.slope, &i.climate, &i.soil])?;
+         if run.distributed_hydrology
