@@ -3,7 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="wepp-study" content="28 Dec 2026 · D7b Cedar Creek · Forest-RS ae3db413 · distributed D6 with hourly Harder–Pomeroy and pack · gridMET 1980–2003 · eight groundwater and anisotropy combinations">
-<title>Cedar Creek | Can soil drainage explain the autumn floods?</title>
+<meta name="description" content="Eight WEPP Forest-RS drainage calibrations compared with Cedar Creek, Oregon, streamflow from 1982 to 2003. Explore autumn floods, soil storage and groundwater.">
+<title>Cedar Creek, Oregon | Soil drainage and autumn floods in WEPP Forest-RS</title>
 <style>
 __CSS__
 [hidden]{display:none!important}.plot{min-width:0}.row label{flex:1 1 auto}
@@ -14,6 +15,9 @@ __CSS__
 #conclusions .case strong{font-size:21px;color:var(--pine)}
 #conclusions .box p:last-child{margin-bottom:0}
 @media(max-width:700px){#conclusions .grid{grid-template-columns:1fr}}
+.papers{list-style:none;line-height:1.65;font-size:15px}
+.papers li{max-width:94ch;padding:8px 4px 8px 1.8em;text-indent:-1.5em;overflow-wrap:anywhere;scroll-margin-top:64px}
+.papers li:target{background:#e3f3ef;outline:2px solid var(--pine);border-radius:4px}
 .card-note{margin:0;color:#455e65;font-size:13px}
 #runs button{min-width:44px}
 #budget .bar{display:flex;height:25px;border-radius:4px;overflow:hidden;margin:6px 0 13px}
@@ -28,10 +32,10 @@ __CSS__
 <p>28 December 2026 · Experimental · Forest-RS ae3db413 · 1980–2003</p>
 <a href="../../package.md">Work package</a> · <a href="README.md">Findings and methods</a> · <a href="plan.md">Study design</a> · <a href="../boundary.html">Earlier soil test</a>
 </div></header>
-<nav class="toc" aria-label="Sections"><div class="wrap"><a href="#fit">Eight runs</a><a href="#storms">Storms</a><a href="#balance">Storage and flow</a><a href="#tradeoffs">Tradeoffs</a><a href="#conclusions">Conclusions</a><a href="#data">Data</a></div></nav>
+<nav class="toc" aria-label="Sections"><div class="wrap"><a href="#fit">Eight runs</a><a href="#storms">Storms</a><a href="#balance">Storage and flow</a><a href="#tradeoffs">Tradeoffs</a><a href="#conclusions">Conclusions</a><a href="#data">Data</a><a href="#references">References</a></div></nav>
 <main><p id="loading" role="status">Opening the embedded results…</p><div id="content" hidden>
 <section id="fit"><h2><span>01</span>Which combination best matches the gauge?</h2>
-<p>USGS 14139700 measures flow from 20.54 km². The modeled watershed covers 19.33 km². Compare daily mean discharge directly in m³/s. All runs share the same 1980–81 warmup period, gridMET weather, Kcb of 0.80, hourly Harder–Pomeroy partitioning, a single-layer snowpack and active frost.</p>
+<p>The Cedar Creek gauge near Brightwood, Oregon, drains 20.54 km² (station 14139700, <a href="#ref-usgs">U.S. Geological Survey, n.d.</a>). The modeled watershed covers 19.33 km². Compare daily mean discharge directly in m³/s. All runs share the 1980–81 warmup period, Kcb of 0.80, a single-layer snowpack and active frost. We used gridMET weather (<a href="#ref-abatzoglou-2013">Abatzoglou, 2013</a>) and partitioned rain and snow hourly using the psychrometric method of <a href="#ref-harder-2013">Harder and Pomeroy (2013)</a>.</p>
 <p class="call" id="finding"></p>
 <p>Both leading runs halve the multiplier on Cedar’s bedrock map. <strong>C</strong> retains anisotropy 10 and gives the best KGE and smallest aggregate flood deficit. <strong>G</strong> uses 25 and gives the best NSE. Both keep the original daily groundwater release fraction of 0.12.</p>
 <div class="box"><div class="row">
@@ -39,7 +43,7 @@ __CSS__
 <label>Gauge values<select id="mask"><option value="all">Include estimates</option><option value="measured">Exclude estimates</option></select></label>
 <label>Time step<select id="step"><option value="daily">Daily</option><option value="monthly">Monthly means</option></select></label></div>
 <p id="sample" class="note"></p><div id="runs"></div>
-<p class="note">A is the control. Choose a row to update the comparisons below. K scales the spatial bedrock conductivity map. Anisotropy changes only layers with a preferred lateral direction. The release fraction is the share of available groundwater discharged each day. Mean score averages NSE and original KGE.</p></div>
+<p class="note">A is the control. Choose a row to update the comparisons below. K scales the spatial bedrock conductivity map. Anisotropy changes only layers with a preferred lateral direction. The release fraction is the share of available groundwater discharged each day. The mean score gives equal weight to Nash–Sutcliffe efficiency (NSE), which measures squared errors relative to observed variation (<a href="#ref-nash-1970">Nash &amp; Sutcliffe, 1970</a>), and the original Kling–Gupta efficiency (KGE), which combines correlation, variability and mean bias (<a href="#ref-gupta-2009">Gupta et al., 2009</a>).</p></div>
 <div class="box"><h3>Compare any two runs</h3><div class="row"><label>Reference<select id="left"></select></label><label>Comparison<select id="right"></select></label></div>
 <p class="card-note">The gauge filters apply to the fit table above. Storm dates, complete years and diagnostic comparisons below stay fixed.</p></div></section>
 <section id="storms"><h2><span>02</span>Follow the water through a flood</h2>
@@ -53,6 +57,7 @@ __CSS__
 <p class="note">All columns are mm over the hillslopes. Positive soil change is water retained. Groundwater release draws on past recharge and contributes to streamflow. Use recharge when adding up losses from the soil. Interception and unreported surface or frost stores can also change over the week.</p></div>
 <div class="box"><h3>How often does the model miss a large response?</h3><div id="floods"></div><p class="note">Misses count nearby peaks below half the observed daily mean. Bias compares sums over the indicated event set. The October–November subset is included in the full set.</p></div></section>
 <section id="balance"><h2><span>03</span>Where the annual water goes</h2>
+<p><a href="#ref-dun-2009">Dun et al. (2009)</a> adapted WEPP to represent subsurface stormflow in forests. The <a href="../../d6/lateral-flow.html">D6 implementation</a> used here lets vertical drainage and downslope flow compete for water in each soil layer.</p>
 <p>Annual depths cover 1982–2002 over 19.26 km² of hillslopes. The fractions describe delivery to the channel network before channel exchange and storage. The gauge measures total streamflow.</p>
 <div class="box"><div class="key"><span style="color:#a0420f">■ Surface</span><span style="color:#496780">■ Lateral</span><span style="color:#00745d">■ Groundwater</span></div><div id="budget"></div><div id="pathways"></div></div>
 <div class="box"><h3>Seasonal response</h3><div id="seasonal"></div>
@@ -79,15 +84,38 @@ __CSS__
 <div class="grid" id="contrast"></div>
 <p class="note">The comparison stays fixed when you change runs above. A change in storage includes simultaneous gains and losses. These ratios describe the net water balance. They cannot tell us how much of the rain itself remained in the soil.</p></div>
 <h3>Was the flooding caused by saturation excess?</h3>
-<p>We cannot tell from these records. In October, C stored most of the week’s liquid while the stream rose rapidly. In November the soil started wetter and the model produced much more surface runoff. Local saturation can occur above a drier layer, even when the full soil profile has substantial room. The daily totals cannot separate runoff caused by locally saturated soil from rain arriving faster than it can infiltrate. Rapid subsurface delivery could also contribute.</p>
-<p>The <a href="../regolith/regolith.html">terrain depth comparison</a> illustrates the uncertainty. Cedar’s slope and curvature estimate averaged 1.61 m, close to the 1.59 m survey mean. Applying the 1.8 m depth limit after averaging within each overland flow element reduced estimated drainable capacity by 15 mm. Applying it to each terrain cell first reduced capacity by 282 mm. Neither calculation measures the space available during a storm or shows which patches connect to the stream.</p>
+<p>We cannot tell from these records. In October, C stored most of the week’s liquid while the stream rose rapidly. In November the soil started wetter and the model produced much more surface runoff. The daily totals cannot separate runoff caused by locally saturated soil from rain arriving faster than it can infiltrate.</p>
+<p>A small saturated area connected to the stream can supply much of a flood, as <a href="#ref-dunne-1970">Dunne and Black (1970)</a> observed in New England. Water can also move laterally above a restrictive layer while deeper soil remains unsaturated (<a href="#ref-mcguire-2024">McGuire et al., 2024</a>). Basin-average storage alone cannot distinguish these pathways.</p>
+<h3>How forest soils can store water and transmit stormflow</h3>
+<p>At Oregon’s H. J. Andrews Experimental Forest, <a href="#ref-brooks-2010">Brooks et al. (2010)</a> found evidence that trees used water retained from early rains after dry summers. At the same forest, <a href="#ref-mcguire-2010">McGuire and McDonnell (2010)</a> saw hillslopes become more closely connected to the stream as the catchment wetted up. These findings help explain how soil recharge and rapid stormflow can coexist. They do not identify the source of either Cedar flood.</p>
+<p>Dry conditions can also favor preferential flow. <a href="#ref-demand-2019">Demand et al. (2019)</a> observed strong seasonal variation in how water moved through soil profiles in Luxembourg. Testing that explanation at Cedar would require observations of where water entered the soil and how it reached the stream.</p>
+<h3>How much does soil depth tell us?</h3>
+<p>The <a href="../regolith/regolith.html">terrain depth comparison</a> used the slope and curvature equation from REGOLITH (<a href="#ref-baum-2021">Baum et al., 2021</a>). Cedar’s slope and curvature estimate averaged 1.61 m, close to the 1.59 m survey mean. Applying the 1.8 m depth limit after averaging within each overland flow element reduced estimated drainable capacity by 15 mm. Applying it to each terrain cell first reduced capacity by 282 mm. Neither calculation measures the space available during a storm or shows which patches connect to the stream.</p>
 <div class="box"><h3>What would justify changing the model?</h3>
 <p>Give the current distributed drainage and hourly snow model time in a wider range of watersheds. Compare seasonal water balance, snow retention, low flows and flood volumes as well as peak timing and magnitude. Keep an eye on runtime at watershed scale. The <a href="../../d7a/blackwood.html">Blackwood comparison</a> also shows how one flood can change the ranking of two simulations.</p>
-<p>Revisit a process only if a consequential error recurs across watersheds and independent evidence helps distinguish the cause. A study of preferential flow, seasonal water repellency or shallow connected soils would be a separate campaign. D7b ends here with the existing equations, soil profiles and calibration intact.</p></div></section>
+<p><a href="#ref-kirchner-2006">Kirchner (2006)</a> argues for testing a model’s explanation of how a watershed works alongside its predictions. For Forest-RS, revisit a process only if a consequential error recurs across watersheds and independent evidence helps distinguish the cause. A study of preferential flow, seasonal water repellency or shallow connected soils would be a separate campaign. D7b ends here with the existing equations, soil profiles and calibration intact.</p></div></section>
 <section id="data"><h2><span>06</span>Inspect the evidence</h2>
 <p>Each soil configuration runs from January 1980 with 864 hills and 1,904 OFEs. The slower release cases replay daily recharge from an empty reservoir, then rerun all 371 reaches. The release check compares that calculation with direct model runs. Every table is embedded in this file.</p>
 <div class="box"><div class="row"><label>Data table<select id="dataset"></select></label><button id="download" class="hot">Download CSV</button></div><p id="codes" class="note"></p>
 <p class="note">Daily discharge is in m³/s. Other daily quantities are mm over hillslopes. The suffix 04 indicates slower release. Both rates share the soil series under the unsuffixed name.</p></div></section>
-</div></main>
+</div>
+<section id="references" aria-labelledby="refs-title"><h2 id="refs-title"><span>07</span>References</h2>
+<p>The Cedar results come from the <a href="#data">embedded tables</a> and the <a href="methods.md">D7b analysis</a>. The sources below document the gauge, model inputs, evaluation measures and field evidence used to interpret those results.</p>
+<ul class="box papers">
+<li id="ref-abatzoglou-2013">Abatzoglou, J. T. (2013). Development of gridded surface meteorological data for ecological applications and modelling. <i>International Journal of Climatology, 33</i>(1), 121–131. <a href="https://doi.org/10.1002/joc.3413">https://doi.org/10.1002/joc.3413</a></li>
+<li id="ref-baum-2021">Baum, R. L., Bedinger, E. C., &amp; Tello, M. J. (2021). <i>REGOLITH—A Fortran 95 program for estimating soil mantle thickness in a digital landscape for landslide and debris-flow hazard assessment</i> [Computer software]. U.S. Geological Survey. <a href="https://doi.org/10.5066/P9U2RDWJ">https://doi.org/10.5066/P9U2RDWJ</a></li>
+<li id="ref-brooks-2010">Brooks, J. R., Barnard, H. R., Coulombe, R., &amp; McDonnell, J. J. (2010). Ecohydrologic separation of water between trees and streams in a Mediterranean climate. <i>Nature Geoscience, 3</i>(2), 100–104. <a href="https://doi.org/10.1038/ngeo722">https://doi.org/10.1038/ngeo722</a></li>
+<li id="ref-demand-2019">Demand, D., Blume, T., &amp; Weiler, M. (2019). Spatio-temporal relevance and controls of preferential flow at the landscape scale. <i>Hydrology and Earth System Sciences, 23</i>(11), 4869–4889. <a href="https://doi.org/10.5194/hess-23-4869-2019">https://doi.org/10.5194/hess-23-4869-2019</a></li>
+<li id="ref-dun-2009">Dun, S., Wu, J. Q., Elliot, W. J., Robichaud, P. R., Flanagan, D. C., Frankenberger, J. R., Brown, R. E., &amp; Xu, A. C. (2009). Adapting the Water Erosion Prediction Project (WEPP) model for forest applications. <i>Journal of Hydrology, 366</i>(1–4), 46–54. <a href="https://doi.org/10.1016/j.jhydrol.2008.12.019">https://doi.org/10.1016/j.jhydrol.2008.12.019</a></li>
+<li id="ref-dunne-1970">Dunne, T., &amp; Black, R. D. (1970). Partial area contributions to storm runoff in a small New England watershed. <i>Water Resources Research, 6</i>(5), 1296–1311. <a href="https://doi.org/10.1029/WR006i005p01296">https://doi.org/10.1029/WR006i005p01296</a></li>
+<li id="ref-gupta-2009">Gupta, H. V., Kling, H., Yilmaz, K. K., &amp; Martinez, G. F. (2009). Decomposition of the mean squared error and NSE performance criteria: Implications for improving hydrological modelling. <i>Journal of Hydrology, 377</i>(1–2), 80–91. <a href="https://doi.org/10.1016/j.jhydrol.2009.08.003">https://doi.org/10.1016/j.jhydrol.2009.08.003</a></li>
+<li id="ref-harder-2013">Harder, P., &amp; Pomeroy, J. (2013). Estimating precipitation phase using a psychrometric energy balance method. <i>Hydrological Processes, 27</i>(13), 1901–1914. <a href="https://doi.org/10.1002/hyp.9799">https://doi.org/10.1002/hyp.9799</a></li>
+<li id="ref-kirchner-2006">Kirchner, J. W. (2006). Getting the right answers for the right reasons: Linking measurements, analyses, and models to advance the science of hydrology. <i>Water Resources Research, 42</i>(3), Article W03S04. <a href="https://doi.org/10.1029/2005WR004362">https://doi.org/10.1029/2005WR004362</a></li>
+<li id="ref-mcguire-2024">McGuire, K. J., Klaus, J., &amp; Jackson, C. R. (2024). James Buttle review: Interflow, subsurface stormflow and throughflow: A synthesis of field work and modelling. <i>Hydrological Processes, 38</i>(9), Article e15263. <a href="https://doi.org/10.1002/hyp.15263">https://doi.org/10.1002/hyp.15263</a></li>
+<li id="ref-mcguire-2010">McGuire, K. J., &amp; McDonnell, J. J. (2010). Hydrological connectivity of hillslopes and streams: Characteristic time scales and nonlinearities. <i>Water Resources Research, 46</i>(10), Article W10543. <a href="https://doi.org/10.1029/2010WR009341">https://doi.org/10.1029/2010WR009341</a></li>
+<li id="ref-nash-1970">Nash, J. E., &amp; Sutcliffe, J. V. (1970). River flow forecasting through conceptual models part I—A discussion of principles. <i>Journal of Hydrology, 10</i>(3), 282–290. <a href="https://doi.org/10.1016/0022-1694(70)90255-6">https://doi.org/10.1016/0022-1694(70)90255-6</a></li>
+<li id="ref-usgs">U.S. Geological Survey. (n.d.). <i>Cedar Creek near Brightwood, Oreg. (USGS-14139700)</i> [Monitoring location]. USGS Water Data for the Nation. Retrieved December 28, 2026, from <a href="https://waterdata.usgs.gov/monitoring-location/USGS-14139700/">https://waterdata.usgs.gov/monitoring-location/USGS-14139700/</a></li>
+</ul></section>
+</main>
 <script type="application/json" id="payload">__DATA__</script>
 <script>__JS__</script></body></html>

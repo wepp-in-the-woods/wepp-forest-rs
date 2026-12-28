@@ -1,6 +1,6 @@
 # Cedar Creek D7b · Eight drainage calibrations
 
-28 December 2026 UTC · Experimental Forest-RS `ae3db413` · [Interactive comparison](cedar.html) · [Study design](plan.md) · [Methods and replay](methods.md) · [Package](../../package.md)
+28 December 2026 UTC · Experimental Forest-RS `ae3db413` · [Interactive comparison](cedar.html) · [Scientific references](cedar.html#references) · [Study design](plan.md) · [Methods and replay](methods.md) · [Package](../../package.md)
 
 **D7b closed. Retain the current model and Cedar control A.** C and G document the tradeoff between [flood response and daily fit](cedar.html#conclusions). Every paired test favored reducing the multiplier on the existing bedrock conductivity map from 0.25 to 0.125. The other two choices have different implications. Increasing anisotropy shifts hundreds of mm per year between surface and subsurface routes. Slowing groundwater release changes daily skill very little. None of the eight runs explains Cedar's rapid October 1994 response.
 

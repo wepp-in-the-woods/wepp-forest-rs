@@ -63,6 +63,16 @@ def check(browser, url, width, out):
         rows = list(csv.DictReader(f))
         assert len(rows) == 8 and rows[0]["model"] == "map"
         assert abs(float(rows[0]["kge"]) - 0.750735375107) < 1e-9
+    loc('nav a[href="#references"]').press("Enter")
+    assert loc("#references").is_visible()
+    citations = loc('a[href^="#ref-"]').evaluate_all("as => as.map(a => a.hash.slice(1))")
+    entries = loc("#references li").evaluate_all("items => items.map(item => item.id)")
+    assert entries and sorted(set(citations)) == sorted(entries)
+    assert loc("#references li a").count() == len(entries)
+    loc('a[href="#ref-brooks-2010"]').press("Enter")
+    assert loc("#ref-brooks-2010:target").is_visible()
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    p.screenshot(path=out / f"references-{width}.png")
     if not offline:
         for link in loc("a[href]").evaluate_all("nodes=>nodes.map(n=>n.href)"):
             if link.startswith("http://127.0.0.1"):
