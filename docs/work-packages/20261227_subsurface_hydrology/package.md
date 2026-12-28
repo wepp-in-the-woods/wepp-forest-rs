@@ -1,6 +1,6 @@
 # Hourly subsurface hydrology for forest hillslopes
 
-**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a Blackwood complete for review · D8 waived**
+**28 December 2026 UTC · Distributed D6 and hourly snow selected by default · D7a closed · D7a1 groundwater investigation · D8 waived**
 
 Branch `feature/distributed-hillslope-hydrology` · Reference checkout `6a39076a`
 
@@ -85,7 +85,9 @@ Transfer water between physical cells using donor depth, contact overlap and act
 
 ### D7 — Evaluate Blackwood and Cedar
 
-**D7a complete for operator review.** [Interactive Blackwood report](d7a/blackwood.html) · [Findings and recommendations](d7a/README.md) · [Protocol](d7a/plan.md) · [Methods and verification](d7a/methods.md) · [PRISM climate files](d7a/prism/README.md).
+**D7a1 · [Groundwater calibration](d7a1/plan.md).** Retain D25 as the fixed weather and hydraulic control. Vary only restrictive-layer conductivity and groundwater recession before Cedar.
+
+**D7a closed by operator.** [Interactive Blackwood report](d7a/blackwood.html) · [Findings and recommendations](d7a/README.md) · [Protocol](d7a/plan.md) · [Methods and verification](d7a/methods.md) · [PRISM climate files](d7a/prism/README.md).
 
 The [refreezing repair](d7a/methods.md#refreezing-failure-and-correction) at `ae3db413` recovered 32.64 m³ displaced into frozen soil on hill 44. Restarted all eleven histories with the same repair on D6, standard and the previous distributed solver. Both distributed revisions selected ratio 10 and Kcb 0.95 for 1980–2025. D6 gained 0.0119 from the inherited 25 and 0.95 but finished 0.0179 below the previous solver. Its +0.62% annual flow bias hides opposing winter and spring errors. At fixed ratio 25, daily PRISM improved monthly NSE and spring ASO SWE but lowered daily NSE and worsened station melt-out errors on 1981–2025. The [flood analysis](d7a/blackwood.html#response) shows that excluding the January 1997 flood week from scoring reverses the daily NSE ranking. Resolve the forcing dates and ET attribution before reconsidering precipitation ×1.20. D7b Cedar awaits review.
 

@@ -1,6 +1,6 @@
 # Blackwood Creek under distributed drainage
 
-28 December 2026 UTC · D7a complete for operator review · [Interactive report](blackwood.html) · [Methods and replay](methods.md) · [Selection protocol](plan.md) · [Work package](../package.md)
+28 December 2026 UTC · D7a closed · [Groundwater follow-up](../d7a1/plan.md) · [Interactive report](blackwood.html) · [Methods and replay](methods.md) · [Selection protocol](plan.md) · [Work package](../package.md)
 
 Start with the [settings and calibration tables](blackwood.html#guide). D10 is the best archived-weather fit for D6. Compare Q25 with D25 to see what daily PRISM changes at fixed anisotropy 25 and Kcb 0.95.
 
