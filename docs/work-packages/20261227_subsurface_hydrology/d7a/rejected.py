@@ -6,8 +6,8 @@ import subprocess
 from pathlib import Path
 
 
-def main(work):
-    root = work / "partition44"
+def main(work, patched):
+    root = work / ("repair44" if patched else "partition44")
     root.mkdir()
     with subprocess.Popen(
         [
@@ -26,6 +26,29 @@ def main(work):
     ) as p:
         subprocess.run(["tar", "-xf", "-"], cwd=root, stdin=p.stdout, check=True)
         assert p.wait() == 0
+    frost = root / "src/continuous/frost.rs"
+    source = (work / "old/src/continuous/frost.rs" if patched else frost).read_text()
+    a = "                    let rest = fine.slsw_theta * unfrozen_depth_m;"
+    b = "                    return (0., true);"
+    start = source.index(a)
+    end = source.index(b, start)
+    frost.write_text(
+        source[:start]
+        + a
+        + """
+                    let stock=|cells:&[FrostFineLayerState]| cells.iter().map(|c| (c.fine_layer_thickness_m-c.slfsd_m)*c.slsw_theta).sum::<Depth>();
+                    let liquid=stock(&fine_layers[index+1..]);
+                    let held=*watbtm_m;
+                    let receiver=fine_layers.get(index+1).map_or(0.,|c| c.fine_layer_thickness_m-c.slfsd_m);
+                    let fine=&mut fine_layers[index];
+"""
+        + source[start + len(a) : end]
+        + """
+                    let gain=stock(&fine_layers[index+1..])-liquid;
+                    eprintln!("displace,{rest},{receiver},{gain},{}",*watbtm_m-held);
+"""
+        + source[end:]
+    )
     p = root / "src/continuous/driver.rs"
     s = p.read_text()
     key = "            let mut winter_input = false;"
@@ -54,6 +77,15 @@ def main(work):
 """
         + key,
         1,
+    )
+    s = s.replace(
+        "let mut winter_input = false;",
+        "let mut winter_input = false; let mut frost_hour=0;",
+    ).replace(
+        "f.hour(",
+        """frost_hour+=1;
+                            if d.year==1994 && julian==12 && index==10 { eprintln!("begin,{frost_hour}"); }
+                            f.hour(""",
     )
     p.write_text(s)
     target = root / "target"
@@ -84,15 +116,25 @@ def main(work):
             stdout=log,
             stderr=subprocess.STDOUT,
         )
-    assert r.returncode != 0
-    record(root / "trace.txt")
+    assert (r.returncode == 0) == patched
+    record(root / "trace.txt", patched)
 
 
-def record(trace):
+def record(trace, patched):
     lines = trace.read_text().splitlines()
     error = "residual 32.64042520892657 m3"
-    assert any(error in line for line in lines)
-    assert any("published=false" in line for line in lines)
+    assert any(error in line for line in lines) != patched
+    assert any("published=false" in line for line in lines) != patched
+    i = lines.index("begin,6")
+    _, rest, open_m, gain, held = lines[i + 1].split(",")
+    assert float(open_m) == 0
+    assert math.isclose(
+        float(rest) * 5889.38671875, 32.64042520892657, rel_tol=0, abs_tol=1e-10
+    )
+    assert math.isclose(
+        float(gain) + float(held), float(rest) if patched else 0.0, abs_tol=1e-15
+    )
+    print(lines[i + 1])
     header = "ofe,area_m2,soil_change_m3,thaw_change_m3,pack_and_pending_change_m3,natural_release_m3,precipitation_m3"
     rows = [
         line.removeprefix("winter,") for line in lines if line.startswith("winter,")
@@ -105,10 +147,14 @@ def record(trace):
         loss += rain - out - snow - soil - thaw
         if i < 11:
             assert abs(loss) < 1e-10
-    assert math.isclose(loss, 32.64042520892657, rel_tol=0, abs_tol=1e-10)
-    Path(__file__).with_name("winter44.csv").write_text("\n".join([header, *rows, ""]))
+    assert math.isclose(
+        loss, 0.0 if patched else 32.64042520892657, rel_tol=0, abs_tol=1e-10
+    )
+    Path(__file__).with_name(
+        "corrected44.csv" if patched else "winter44.csv"
+    ).write_text("\n".join([header, *rows, ""]))
     print(loss, "m³ missing across the winter step")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    main(Path(sys.argv[1]).resolve(), sys.argv[2:] == ["patched"])

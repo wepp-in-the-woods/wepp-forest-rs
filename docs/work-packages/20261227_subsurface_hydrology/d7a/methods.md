@@ -4,7 +4,7 @@
 
 ## Run design
 
-D and P identify distributed D6 at `6097e7f5` and the previous distributed implementation at `dc39d2d6`. S is explicit standard hydrology on the D6 revision. The numeric suffix gives the anisotropic conductivity ratio. L denotes Kcb 0.80. Other runs use 0.95. Q25 is D25 with daily PRISM and H4. N5 is the archived distributed combined phase and pack run at `69ba651b`. F denotes the archived S12 wepp_260430 at ratio 25. N5 and F retain their respective historical decks.
+D and P identify distributed D6 at `ae3db413` and the previous distributed implementation at `dc39d2d6` with the shared refreezing repair from `ae3db413`. S is explicit standard hydrology on the D6 revision. The numeric suffix gives the anisotropic conductivity ratio. L denotes Kcb 0.80. Other runs use 0.95. Q25 is D25 with daily PRISM and H4. N5 is the archived distributed combined phase and pack run at `69ba651b`. F denotes the archived S12 wepp_260430 at ratio 25. N5 and F retain their respective historical decks.
 
 The [case builder](cases.py) verifies the N5 input directory hash, maps profiles to 28 source soils and checks layer texture before restoring original conductivity and anisotropy across the prepared 200 mm boundary. Keep the boundary. Replace each rounded terminal depth with the last unmasked SSURGO horizon bottom recorded in the original soil header. Leave the basal restriction in place. The 25 treatment revises only originally anisotropic horizons. The low Kcb case changes all 40 records of pmetpara.txt on the hills and channel planes. Hills receive the D6 frost file and active soil flag. The snow settings on both hills and channels come from N5 combined, including zero phase offset, albedo 0.50, fresh density 100 kg/m³ and unit compaction rate. Preserve archived watershed widths, plane geometry, management, groundwater recession 0.04/day and precipitation ×1.20. Use the distributed production surface target of 2 m with the existing OFE domains. The [integration decision](../integration/README.md) describes the drainage update.
 
@@ -12,26 +12,22 @@ All treatments attempt 601 hills from initial conditions. Only complete sets of 
 
 ## Reproduction
 
-The one-off studies require local archives and both revisions. From the repository root, use an empty destination and the [project Python environment](../../../python.md). The original scratch directory is `/workdir/scratch/forest-d7a.BW6097`. The N5 baseline and native archive are under `/workdir/blackwood.snowpack.1000/n5/blackwood` and `/workdir/blackwood-three-TOsLHmyQ/260430`. See the [N5 methods](../../20261226_hourly_snowpack/n5/methods.md) and [S13 spatial study](../../20261223_blackwood_snow/spatial/README.md) for observation dependencies. Soil and terrain come from `/wc1/runs/gr/graceful-ratification`. The 31-hill D6 controls used by cases.py and the S13 SNODAS cache used by snow.py are additional local dependencies. Relocate those paths explicitly for a different machine.
+The one-off studies require local archives and both revisions. From the repository root, use an empty destination and the [project Python environment](../../../python.md). The corrected replay is in `/workdir/scratch/forest-d7a.ice44`. The pre-repair directory `/workdir/scratch/forest-d7a.BW6097` retains the original failure, CLIGEN-RS build and identical weather files. The N5 baseline and native archive are under `/workdir/blackwood.snowpack.1000/n5/blackwood` and `/workdir/blackwood-three-TOsLHmyQ/260430`. See the [N5 methods](../../20261226_hourly_snowpack/n5/methods.md) and [S13 spatial study](../../20261223_blackwood_snow/spatial/README.md) for observation dependencies. Soil and terrain come from `/wc1/runs/gr/graceful-ratification`. The 31-hill D6 controls used by cases.py and the S13 SNODAS cache used by snow.py are additional local dependencies. Relocate those paths explicitly for a different machine.
 
 ```sh
 uv sync --locked --group analysis
 P=$PWD/.venv/bin/python
 D=docs/work-packages/20261227_subsurface_hydrology/d7a
 W=$(mktemp -d /workdir/scratch/d7a.XXXXXXXX)
-mkdir "$W/unmodified"
-git archive 6097e7f5 Cargo.lock Cargo.toml src examples docs/run-files tests/fixtures third_party | tar xf - -C "$W/unmodified"
-(cd "$W/unmodified" && cargo build --release --locked)
-cp "$W/unmodified/target/release/wepp-forest-rs" "$W/d6"
 "$P" -B "$D/build.py" "$W"
 "$P" -B "$D/cases.py" "$W"
 ```
 
-Follow the [PRISM recipe](prism/README.md#local-handoff-and-reproduction) to stage Q25. To check the original VPD failure and uninstrumented H4 result, copy Q25's p1 run file and its named inputs to two clean directories under W/weather named smoke/runs and h4smoke/runs. Replace only the former's p1.cli.parquet with the direct VPD version. Use the unmodified executable on each, writing to the sibling out folder. Expect a rejected VPD run and a complete H4 history.
+Follow the [PRISM recipe](prism/README.md#local-handoff-and-reproduction) to stage Q25. To check the original VPD failure and uninstrumented H4 result, copy Q25's p1 run file and its named inputs to two clean directories under W named smoke/runs and h4smoke/runs. Replace only the former's p1.cli.parquet with the direct VPD version. Use the unmodified executable on each, writing to the sibling out folder. Expect a rejected VPD run and a complete H4 history.
 
 ```sh
 for name in smoke h4smoke; do
-    R=$W/weather/$name
+    R=$W/$name
     mkdir -p "$R/runs"
     for input in p1.run.toml p1.sol p1.slp p1.man pmetpara.txt gwcoeff.txt frost.txt p1.cli.parquet; do
         cp "$W/Q25/blackwood/D-both/runs/$input" "$R/runs/"
@@ -43,11 +39,11 @@ for name in smoke h4smoke; do
         "$W/d6" hillslopes "$R/out" "$R/runs/p1.run.toml" --threads 1
     fi
 done
+"$W/patched-previous" hillslopes "$W/prev44" "$W/P25/blackwood/D-both/runs/p44.run.toml" --threads 1
+"$W/d6" hillslopes "$W/d644" "$W/D25/blackwood/D-both/runs/p44.run.toml" --threads 1
 "$P" -B "$D/audit.py" "$W" inputs
 for case in base previous standard D25 P25 S25 D25L P25L D10L P10L Q25; do
-    if ! "$P" -B "$D/run.py" "$W" "$case" 22 >"$W/$case.log" 2>&1; then
-        test "$case" = P25 && grep -q 'residual 32.64042520892657' "$W/$case.log" || exit 1
-    fi
+    "$P" -B "$D/run.py" "$W" "$case" 23 >"$W/$case.log" 2>&1 || exit 1
 done
 "$P" -B "$D/extract.py" "$W"
 "$P" -B "$D/prism/basin.py" "$W" account
@@ -62,24 +58,34 @@ uv run --isolated --locked --group geo --group analysis python -B "$D/snow.py" "
 uv run --no-project --with playwright python -B "$D/browser.py" "$W" "$D/blackwood.html"
 ```
 
-Scratch labels base, previous and standard map to D10, P10 and S10. The published run used overlapping queues with 5–39 single-thread hillslope workers per treatment, longest historical runs first. The serial case order above reduces peak resource demands. Each route uses ten threads and a 4 GiB pass budget. Use a fresh destination for whole repeats. Cost entries include observer work and shared-host contention. Binary hashes depend on toolchain and build location. After interrupted sessions we retained complete passes, restarted 65 unfinished hills from the initial date and restarted the affected channel histories from the beginning. Reported cost excludes discarded attempts. No partial histories enter the scores.
+Scratch labels base, previous and standard map to D10, P10 and S10. The published run used overlapping queues with 23 single-thread hillslope workers per treatment, longest historical runs first. The serial case order above reduces peak resource demands. Each route uses ten threads and a 4 GiB pass budget. Use a fresh destination for whole repeats. Cost entries include observer work and shared-host contention. Binary hashes depend on toolchain and build location. All 11 treatments restarted in fresh directories after the frost correction. [Input fingerprints](inputs.json) match the original run directories. The CLIGEN-RS files were reused without regeneration. Costs exclude discarded pre-repair work.
 
-## Rejected historical run
+## Refreezing failure and correction
 
-P25 completed 600 of 601 hills. The original distributed executable at dc39d2d6, the snow observer and the separate [winter observer](rejected.py) each stopped on hill 44 on January 12, 1994. The reported 32.64042520892657 m³ residual exceeded 2.698049344048447 × 10⁻¹⁰ m³. No channel routing, imputation or calibration score follows a failed hill.
+Before correction P25 completed 600 of 601 hills. The original distributed executable at dc39d2d6, the snow observer and the separate [winter observer](rejected.py) each stopped on hill 44 on January 12, 1994. The reported 32.64042520892657 m³ residual exceeded 2.698049344048447 × 10⁻¹⁰ m³. The failed history has no outlet score.
 
-The [winter ledger](winter44.csv) samples the stock immediately before frost ingress and after frost finish in driver.rs. In OFE 11 the soil lost 14.755699 m³ and thaw storage lost 17.884726 m³. Precipitation, natural release and the change in pack plus pending water were zero. The loss matches the daily residual within 10⁻¹⁰ m³. This locates the failure in the winter update of the previous Rust revision. It does not identify the responsible frost substep, establish native Fortran behavior or show that D6 fixes the underlying mechanism. D6 completed with the identical deck, arriving with a different prior history.
+The [winter ledger](winter44.csv) samples stocks before frost ingress and after frost finish in driver.rs. In OFE 11 the soil lost 14.755699 m³ and thaw storage lost 17.884726 m³. Precipitation, natural release and the change in pack plus pending water were zero. The loss matches the daily residual within 10⁻¹⁰ m³.
 
-To reproduce in scratch after staging P25, follow the unmodified build above with revision dc39d2d6 and a new directory named previous-clean. Then run
+In the sixth hour, refreezing closed the surface cell. Its 9.074650 mm of open depth still contained 5.542245 mm of liquid. The next cell was entirely frozen. Adding liquid concentration over its full thickness credited no liquid volume because the water inventory uses open thickness. Multiplying displaced depth by 5,889.386719 m² accounts for the loss. This shared Rust routine is independent of the choice of lateral drainage. The original D6 run completed with a different antecedent state.
+
+The correction reuses the downward thaw-water transfer. It fills available pore volume in successive open cells, retaining any excess in the existing bottom store. This follows a numerical redistribution convention. It cannot establish physical flow through an ice barrier. No additional heat is spent on this liquid and the ice increment stays fixed. The paired sixth-hour traces show the receiver had zero open thickness. Credited downstream water rose from zero to 5.542245 mm. The bottom store received none of this transfer on hill 44. Across the eleven OFEs the [corrected winter residual](corrected44.csv) was −3.57 × 10⁻¹⁵ m³. The instrumented previous run and clean repaired executable wrote identical H44 pass bytes. A separate rebuild of the repaired previous solver matched all eleven hill 44 output files. The remaining 600 P25 pass files matched the original run byte for byte. The regression in [frost.rs](../../../../src/continuous/frost.rs) uses the measured donor and three synthetic receiving states. It failed in both modules before repair and passed in both afterward. The full workspace passed 736 tests with five ignored. The corrected previous solver finished all 16,802 days with a maximum absolute daily hill residual of 1.01 × 10⁻¹⁰ m³.
+
+For provenance compare [native FRZNG](https://github.com/wepp-in-the-woods/wepp-forest/blob/86924d1f7728f2d5676e8e0584d0e38326ce1508/src/frzng.for#L614-L634) at the campaign reference. It also divides displaced water by the next cell’s nominal thickness. The openWEPP ce22bcd coupling/frost.rs freeze_fine_front_step instead routes excess downward. These are source comparisons. We have no native end-to-end reproduction of the Rust failure. The historical native reference remains unchanged.
+
+To reproduce the two winter traces after the corrected build and staging, run
 
 ```sh
-! "$W/previous-clean/target/release/wepp-forest-rs" hillslopes "$W/parent44" "$W/P25/blackwood/D-both/runs/p44.run.toml" --threads 1
-"$P" -B "$D/rejected.py" "$W"
+cargo test --locked --lib blackwood_44_refreeze
+cargo test --workspace --locked
+"$P" -B "$D/rejected.py" "$W" original
+"$P" -B "$D/rejected.py" "$W" patched
 ```
+
+Each observer compiles a separate archive of dc39d2d6 and runs the same full p44 deck. The second imports only the corrected previous frost module from build.py. Both check the sixth-hour recipient and the change in all downstream liquid and bottom storage.
 
 ## Independent checks and interpretation
 
-[build.py](build.py) builds separate scratch observers for hill snow and ten outlet dates. The [layer observer](layers.py) samples the actual D6 hourly sweep on hills 101, 561 and 581 from December 26, 1996 through January 5, 1997 after simulating all preceding days. Check each cell's opening water plus local, upslope and vertical supply against its close plus both withdrawals. Horizontal transfer depth is converted to volume using the donor area. Verify summed receiver volumes, the last OFE's lateral output against PASS, and all bottom drainage against WAT. Check all eleven published files per hill against each corresponding unmodified sweep. Hill 1 also checks the ordinary executable against the snow observer on Q25. No instrumentation enters the production source.
+[build.py](build.py) builds separate scratch observers for hill snow and ten outlet dates. The [layer observer](layers.py) samples the actual D6 hourly sweep on hills 101, 561 and 581 from December 26, 1996 through January 5, 1997 after simulating all preceding days. Check each cell's opening water plus local, upslope and vertical supply against its close plus both withdrawals. Horizontal transfer depth is converted to volume using the donor area. Verify summed receiver volumes, the last OFE's lateral output against PASS, and all bottom drainage against WAT. Check all eleven published files per hill against each corresponding unmodified sweep. Check all outputs from clean binaries against the snow observer on Q25 hill 1 and both P25 and D25 hill 44. No instrumentation enters the production source.
 
 Use [N5 hills.py](../../20261226_hourly_snowpack/n5/hills.py) and [account.py](../../20261226_hourly_snowpack/n5/account.py) to reconstruct the daily receiving ledger. Q25 moves the start date and flight indices by the omitted leap year. Track precipitation after scheduling, omitted traces, snowpack release, SWE change and pending arrivals separately. WAT soil stock includes ice. Subtract ET, deep drainage and terminal surface and lateral export from liquid input net of interception and soil storage. The remaining daily amount includes mobile, retained, thaw and transfer stocks absent from WAT. Groundwater closes at baseflow multiplied by (1/0.04 − 1). Compare terminal WAT against PASS. Compare PASS delivery plus net channel-plane exchange against reach storage change and outlet volume. Initial SWE and groundwater are zero. Opening soil, channel-plane and reach stocks are unavailable, so difference those from day two. Check the five internal distributed conservation audits separately. The ledger retains the routing solver's own residual and unmet withdrawals. The snow observer cannot reconstruct an energy budget.
 

@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 import statistics
 import sys
-from cases import ARCHIVE, CASES, HERE, case_path, digest
+from cases import completed, ARCHIVE, CASES, HERE, case_path, digest
 
 
 def sha(path):
@@ -34,6 +34,7 @@ def verify_inputs(work):
         "hills",
         "prev",
         "d6",
+        "patched-previous",
         "route",
         "prior_route",
         "producer/target/release/cligen",
@@ -53,7 +54,7 @@ def read(path):
 
 def check_files(work):
     results = []
-    for key in ["N5", *CASES, "Q25"]:
+    for key in ["N5", *completed(work)]:
         case = ARCHIVE if key == "N5" else case_path(work, key)
         rows = read(case / "audit.csv")
         assert len(rows) == 601 and {int(x["hill"]) for x in rows} == set(range(1, 602))
@@ -77,13 +78,18 @@ def check_files(work):
         writer = csv.DictWriter(f, fieldnames=list(results[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(results)
-    for p in (work / "weather/h4smoke/out").rglob("*"):
-        if p.is_file():
+    for key, hill, folder in [
+        ("Q25", 1, "h4smoke/out"),
+        ("P25", 44, "prev44"),
+        ("D25", 44, "d644"),
+    ]:
+        baseline = work / folder
+        files = [p for p in baseline.rglob("*") if p.is_file()]
+        assert len(files) == 11
+        for p in files:
             assert sha(p) == sha(
-                case_path(work, "Q25")
-                / "hills/1"
-                / p.relative_to(work / "weather/h4smoke/out")
-            )
+                case_path(work, key) / f"hills/{hill}" / p.relative_to(baseline)
+            ), p
 
 
 def fit():

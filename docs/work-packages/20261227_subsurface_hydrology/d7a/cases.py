@@ -142,3 +142,22 @@ if __name__ == "__main__":
         model, ratio, kcb = CASES[label]
         home = case_path(work, label)
         stage(home, model == "standard", ratio, kcb)
+
+
+def completed(work):
+    """Admit full histories or require explicit evidence of all attempted hills."""
+    for key in [*CASES, "Q25"]:
+        folder = case_path(work, key)
+        if (folder / "summary.json").exists():
+            yield key
+            continue
+        assert CASES[key][0] == "old", key
+        failed = []
+        for i in range(1, 602):
+            if (folder / f"output/H{i}.hbp").exists():
+                continue
+            err = (folder / f"{i}.err").read_text()
+            assert "published=false" in err and "residual" in err, err
+            failed.append(i)
+        assert failed and not (folder / "out").exists()
+        print("Excluded", key, failed)
