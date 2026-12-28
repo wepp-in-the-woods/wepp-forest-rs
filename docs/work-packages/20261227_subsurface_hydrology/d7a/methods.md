@@ -1,0 +1,72 @@
+# D7a methods and replay
+
+28 December 2026 UTC · [Protocol](plan.md) · [PRISM](prism/README.md) · [Parent package](../package.md)
+
+## Run design
+
+D and P identify distributed D6 at `6097e7f5` and the previous distributed implementation at `dc39d2d6`. S is explicit standard hydrology on the D6 revision. The numeric suffix gives the anisotropic conductivity ratio. L denotes Kcb 0.80. Other runs use 0.95. Q25 is D25 with daily PRISM and H4. N5 is the archived distributed combined phase and pack run at `69ba651b`. F denotes the archived S12 wepp_260430 at ratio 25. N5 and F retain their respective historical decks.
+
+The [case builder](cases.py) verifies the N5 input directory hash, maps profiles to 28 source soils and checks layer texture before restoring original conductivity and anisotropy across the prepared 200 mm boundary. Keep the boundary. Replace each rounded terminal depth with the last unmasked SSURGO horizon bottom recorded in the original soil header. Leave the basal restriction in place. The 25 treatment revises only originally anisotropic horizons. The low Kcb case changes all 40 records of pmetpara.txt on the hills and channel planes. Hills receive the D6 frost file and active soil flag. The snow settings on both hills and channels come from N5 combined, including zero phase offset, albedo 0.50, fresh density 100 kg/m³ and unit compaction rate. Preserve archived watershed widths, plane geometry, management, groundwater recession 0.04/day and precipitation ×1.20. Use the distributed production surface target of 2 m with the existing OFE domains. The [integration decision](../integration/README.md) describes the drainage update.
+
+All treatments regenerate 601 pass files from initial conditions. Channel routing reads those same files and follows 315 reaches to element 916. Use no substitutions between treatments. The 1980–2025 scores include initialization and all gauge flags. Run each selection on the full period. PRISM uses its complete 1981–2025 sequence, sharing 16,436 calendar days with the original histories. The baseline carries the previous year into that window. Inspect 1982–2025 to reduce sensitivity to opening conditions. All comparisons use the same gauge on matching dates.
+
+## Reproduction
+
+The one-off studies require local archives and both revisions. From the repository root, use an empty destination and the [project Python environment](../../../python.md). The original scratch directory is `/workdir/scratch/forest-d7a.BW6097`. The N5 baseline and native archive are under `/workdir/blackwood.snowpack.1000/n5/blackwood` and `/workdir/blackwood-three-TOsLHmyQ/260430`. See the [N5 methods](../../20261226_hourly_snowpack/n5/methods.md) and [S13 spatial study](../../20261223_blackwood_snow/spatial/README.md) for observation dependencies. Soil and terrain come from `/wc1/runs/gr/graceful-ratification`. The 31-hill D6 controls used by cases.py and the S13 SNODAS cache used by snow.py are additional local dependencies. Relocate those paths explicitly for a different machine.
+
+```sh
+uv sync --locked --group analysis
+P=$PWD/.venv/bin/python
+D=docs/work-packages/20261227_subsurface_hydrology/d7a
+W=$(mktemp -d /workdir/scratch/d7a.XXXXXXXX)
+mkdir "$W/unmodified"
+git archive 6097e7f5 Cargo.lock Cargo.toml src examples docs/run-files tests/fixtures third_party | tar xf - -C "$W/unmodified"
+(cd "$W/unmodified" && cargo build --release --locked)
+cp "$W/unmodified/target/release/wepp-forest-rs" "$W/d6"
+"$P" -B "$D/build.py" "$W"
+"$P" -B "$D/cases.py" "$W"
+```
+
+Follow the [PRISM recipe](prism/README.md#local-handoff-and-reproduction) to stage Q25. To check the original VPD failure and uninstrumented H4 result, copy Q25's p1 run file and its named inputs to two clean directories under W/weather named smoke/runs and h4smoke/runs. Replace only the former's p1.cli.parquet with the direct VPD version. Use the unmodified executable on each, writing to the sibling out folder. Expect a rejected VPD run and a complete H4 history.
+
+```sh
+for name in smoke h4smoke; do
+    R=$W/weather/$name
+    mkdir -p "$R/runs"
+    for input in p1.run.toml p1.sol p1.slp p1.man pmetpara.txt gwcoeff.txt frost.txt p1.cli.parquet; do
+        cp "$W/Q25/blackwood/D-both/runs/$input" "$R/runs/"
+    done
+    if test "$name" = smoke; then
+        cp "$W/weather/climate/p1.cli.parquet" "$R/runs/"
+        ! "$W/d6" hillslopes "$R/out" "$R/runs/p1.run.toml" --threads 1
+    else
+        "$W/d6" hillslopes "$R/out" "$R/runs/p1.run.toml" --threads 1
+    fi
+done
+"$P" -B "$D/audit.py" "$W" inputs
+for case in base previous standard D25 P25 S25 D25L P25L D10L P10L Q25; do
+    "$P" -B "$D/run.py" "$W" "$case" 22 >"$W/$case.log" || exit 1
+done
+"$P" -B "$D/extract.py" "$W"
+"$P" -B "$D/prism/basin.py" "$W" account
+"$P" -B "$D/layers.py" "$W" run
+"$P" -B "$D/layers.py" "$W" check
+"$P" -B "$D/scores.py" "$W"
+uv run --isolated --locked --group geo --group analysis python -B "$D/snow.py" "$W"
+"$P" -B "$D/screens.py"
+"$P" -B "$D/audit.py" "$W" outputs
+"$P" -B "$D/report.py" "$W"
+uv run --no-project --with playwright python -B "$D/browser.py" "$W" "$D/blackwood.html"
+```
+
+Scratch labels base, previous and standard map to D10, P10 and S10. The published run used overlapping queues with 5–39 single-thread hillslope workers per treatment, longest historical runs first. The serial case order above reduces peak resource demands. Each route uses ten threads and a 4 GiB pass budget. Use a fresh destination for whole repeats. Cost entries include observer work and shared-host contention. Binary hashes depend on toolchain and build location.
+
+## Independent checks and interpretation
+
+[build.py](build.py) builds separate scratch observers for hill snow and ten outlet dates. The [layer observer](layers.py) samples the actual D6 hourly sweep on hills 101, 561 and 581 from December 26, 1996 through January 5, 1997 after simulating all preceding days. Check each cell's opening water plus local, upslope and vertical supply against its close plus both withdrawals. Horizontal transfer depth is converted to volume using the donor area. Verify summed receiver volumes, the last OFE's lateral output against PASS, and all bottom drainage against WAT. Check all eleven published files per hill against each corresponding unmodified sweep. Hill 1 also checks the ordinary executable against the snow observer on Q25. No instrumentation enters the production source.
+
+Use [N5 hills.py](../../20261226_hourly_snowpack/n5/hills.py) and [account.py](../../20261226_hourly_snowpack/n5/account.py) to reconstruct the daily receiving ledger. Q25 moves the start date and flight indices by the omitted leap year. Track precipitation after scheduling, omitted traces, snowpack release, SWE change and pending arrivals separately. WAT soil stock includes ice. Subtract ET, deep drainage and terminal surface and lateral export from liquid input net of interception and soil storage. The remaining daily amount includes mobile, retained, thaw and transfer stocks absent from WAT. Groundwater closes at baseflow multiplied by (1/0.04 − 1). Compare terminal WAT against PASS. Compare PASS delivery plus net channel-plane exchange against reach storage change and outlet volume. Initial SWE and groundwater are zero. Opening soil, channel-plane and reach stocks are unavailable, so difference those from day two. Check the five internal distributed conservation audits separately. The ledger retains the routing solver's own residual and unmet withdrawals. The snow observer cannot reconstruct an energy budget.
+
+[Scores](scores.py) use the archived [daily gauge](../../20261222_s8_blackwood/daily.csv) with no area correction. Convert volumes to mean m³/s by dividing by 86,400. Depth comparisons use 26.5791 km² of modeled hillslopes. Retain 2,021 estimated days, report a second comparison without them and a third excluding the eight native flags too. Original KGE uses Pearson correlation, standard deviation ratio and mean ratio. NSE uses the ratio of squared error to observed variance about the observed mean. Weight daily means equally and monthly means equally within their respective metrics. Calendar-year resampling keeps the selected settings fixed. [audit.py](audit.py) recomputes the period scores from the rounded daily CSV using standard-library statistics.
+
+Use the N5 [50-event pools](../../20261226_hourly_snowpack/n5/centers.csv), both 20- and 50-event summaries, five 48-hour records and [half-hour observations](../../20261226_hourly_snowpack/n5/blocks.csv). Average each pair of successive ten-minute endpoint rates, then three intervals per half hour. Verify the mean against the elapsed daily outlet volume. [Snow](snow.py) replays the S13 common-pixel grid sampler on ASO and SNODAS, checks coverage and reproduces the N5 reference. Freeze the original S13 station proxies and complete observed years. Use first maximum dates and first zero after the last positive SWE. Missing melt dates are excluded jointly. [Screens](screens.py) compare changes in absolute errors and separately flag changes to unobserved modeled terms. They are diagnostic thresholds for this study.
