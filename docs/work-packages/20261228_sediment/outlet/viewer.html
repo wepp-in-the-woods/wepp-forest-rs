@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="28 December 2026 · Blackwood Creek · Experimental GW7 a800d3e4 with recharge patches, Rule soils, Daymet ×1.20 · USGS 10336660 · 1982–92">
+<title>Blackwood Creek | Outlet sediment and streamflow</title>
+<style>
+__THEME__
+.wrap,main{max-width:1140px;margin:auto;padding:0 18px}
+header{background:var(--mast);color:white;padding:22px 0}
+header a{color:#b8e8dd}header p{color:#d7e8ec;margin:4px 0}
+h1{font-size:clamp(24px,4vw,34px);margin:16px 0 7px}
+h2{font-size:20px;margin:0 0 12px}
+h3{font-size:15px;margin:12px 0}
+section{background:white;border:1px solid var(--rule);border-radius:10px;margin:16px auto;padding:20px;min-width:0}
+p{max-width:96ch}small,.note{color:var(--muted);font-size:13px}
+.flex,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:9px 16px}
+.cards,.pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px auto}
+.cards div{background:var(--bg);padding:12px;border-radius:7px}
+.cards b{display:block;font-size:23px;color:var(--pine)}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.line{display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.track{height:9px;background:#eef2f3;margin:3px 0 9px;border-radius:2px}
+.track i{display:block;height:100%;border-radius:2px}
+.scroll{overflow:auto;max-height:440px}
+table{border-collapse:collapse;font-size:13px;min-width:100%;text-align:right;white-space:nowrap}
+th,td{padding:7px 9px;border-bottom:1px solid var(--rule)}
+th{background:var(--bg);position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}
+.active{background:#e0f3ed}
+button{font-weight:550}
+svg{display:block;width:100%;touch-action:pan-y}
+svg text{font-size:11px;fill:var(--muted)}
+input{width:100%;accent-color:var(--pine)}
+#event{max-width:100%}
+.legend span{font-weight:650;font-size:13px}
+#read{background:var(--bg);padding:9px;margin:8px 0}
+@media(max-width:700px){.pair{grid-template-columns:1fr;gap:4px}.cards{grid-template-columns:1fr 1fr;gap:7px}section{padding:13px}.wrap,main{padding:0 10px}.cards b{font-size:20px}td,th{padding:6px}.cards div{padding:9px}}
+</style></head>
+<body>
+<header><div class="wrap"><a href="../package.md">Sediment study</a> · <a href="README.md">Methods and findings</a> · 28 December 2026
+<h1>Blackwood Creek · Outlet sediment discharge</h1>
+<p>USGS 10336660 · 1 January 1982 – 29 September 1992 · 3,925 load days</p>
+<p>Experimental GW7 · 601 hillslopes · 315 reaches · 36 storm windows</p></div></header>
+<main>
+<section id="fit">
+<h2>How much sediment reaches the gauge?</h2>
+<p id="finding"></p>
+<div class="flex"><label>Channel fit <select id="trial"></select></label><label>Historical comparison <select id="ref"><option value="F">wepp_260430</option><option>D10</option><option value="D10fit">D10 K2power4</option></select></label><button id="reset">Best score</button></div>
+<p class="note" id="settings"></p>
+<div class="cards" id="metrics" aria-live="polite"></div>
+<div id="bars" class="pair"></div>
+<p class="note">Both panels use the same scale. The 36 windows account for 90.4% of measured mass. USGS reports suspended load. The model reports total sediment, including material the gauge may miss. The modeled drainage area is 8.12% smaller. No correction for either difference.</p>
+</section>
+<section><h2>Does the model deliver sediment in the right years?</h2>
+<label>Calendar totals <select id="period"><option value="total_t">All days</option><option value="storms_t">Storms</option><option value="other_t">Other days</option></select></label>
+<p id="annualLegend" class="legend"></p><div id="annual"></div>
+<p class="note">Metric tonnes by calendar year. The last year ends on September 29. Choose a year to inspect its largest observed storm window by mass.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Annual sediment delivery"><table id="years"></table></div></section>
+<section id="storm"><h2>Storm detail</h2>
+<div class="flex"><label>Window <select id="event"></select></label><button id="prev">Previous</button><button id="next">Next</button></div>
+<p id="legend" class="legend"></p>
+<div class="pair"><div><h3>Sediment load (metric t/day)</h3><div id="mass"></div></div><div><h3>Daily mean discharge (m³/s)</h3><div id="flow"></div></div></div>
+<label for="day">Inspect a day on both charts</label><input id="day" type="range" min="0" value="0" step="1">
+<div id="read" aria-live="polite"></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Event totals"><table id="peaks"></table></div>
+<p class="note">Daily flow compares USGS with the selected GW7 water history. Regional gain enters below the channel network. Every channel fit uses the same water history. Chart scales follow the chosen event.</p>
+</section>
+<section><h2>Where does the fit miss?</h2><p>Select a window for daily detail. The 50–150% band is a descriptive check. The largest floods can dominate total mass.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="All storm windows"><table id="events"></table></div></section>
+<section><h2>Could a few days of lag explain the gap?</h2>
+<p>Widen every storm window on both sides, count overlapping dates once, and compare the share of each series’ total load inside those dates.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Wider event windows"><table id="timing"></table></div></section>
+<section><h2>Which channel settings improve delivery?</h2>
+<h3>Storm mass versus delivery on all other days</h3>
+<p>Each point represents a complete simulation. The cross marks the measured totals. A good match would sit near the cross. Choose a point or a row below to inspect its settings.</p>
+<div id="trade"></div>
+<p class="legend"><span>＋ USGS</span><span style="color:#ab4606">■ Control</span><span style="color:#00745d">● Fit</span><span>○ High K stress test</span></p>
+<p id="choice" aria-live="polite"></p>
+<p>Lower is better. The score weights individual event log errors, combined event mass error and intervening mass error equally. All days enter the calibration. The same-period performance is descriptive.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Channel trials"><table id="ranking"></table></div>
+<p class="note">* K ×3.5 and ×4 are high-supply stress tests excluded from the best-fit selection. K multiplies the original 10⁻⁶ erodibility. C is fresh erosion critical stress. H is the stress above which settling area falls by (H / stress) raised to the listed power. Share controls pickup of stored material. Each setting applies to every reach.</p>
+<button id="download">Download all scores (CSV)</button>
+<h3>What a nearly correct total can hide</h3>
+<p>The K ×3.5 stress test produced 15,786 t against 14,647 t measured. It missed 6,930 t in the storm windows and supplied 8,068 t too much on other days. In the two 1986 floods alone it delivered 373 of 5,228 t. Select that run above to see where the extra material went.</p>
+<h3>Channel sediment balance during scoring</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Channel sources and storage"><table id="balance"></table></div>
+<p class="note">Tonnes from hills plus fresh channel detachment equal export plus changes in bed and suspended stocks. Pickup recycles sediment already in the network. It cannot be counted again as a new source.</p>
+</section>
+<section><h2>How was groundwater fixed?</h2>
+<p id="waterText"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Groundwater screen"><table id="water"></table></div>
+<p class="note">“Via channels” is the portion of storm water reaching the outlet before regional gain. The shallow store has 0.6 m of drainable depth over mapped channel footprints and a 10-day turnover. Both are study assumptions. Summer discharge sets the regional recession scale. The fraction applies to ordinary drainage. Overflow can reach the channel at any fraction.</p>
+<h3>Groundwater over the full 1980–1992 simulation</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Groundwater volumes in millions of cubic metres"><table id="stores"></table></div>
+<p class="note">All volumes in millions of cubic metres. The final stock includes pending overflow. Channel recharge can include recycled water.</p>
+<p class="note">Forest-RS a800d3e4 with GW5–7 patches · D6, survey restriction rule, anisotropy 25, Kcb 0.95, Daymet ×1.20, hourly Harder–Pomeroy with pack and frost. Empty groundwater and channel sediment stores on 1 January 1980. Historical D10 uses ae3db413 and the older soil boundary. Native wepp_260430 uses dac3c950. Historical runs differ in hydrology. <a href="../calibration/delivery.html">Earlier D10 search</a> · <a href="plan.md">Protocol</a></p>
+</section></main>
+<script>
+const D=__DATA__;
+const $=id=>document.getElementById(id), f=(n,d=1)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const colors=['#172f39','#3e54a9','#ab4606','#00745d'], marks=['●','■','▲','◆'];
+const order=D.scores.filter(x=>D.grid[x.run]).sort((a,b)=>a.objective-b.objective),best=order.find(s=>+D.grid[s.run].k<=2),score=k=>D.scores.find(s=>s.run===k);
+const trial=()=>$('trial').value, ref=()=>$('ref').value, yr=()=>$('event').value;
+const ids=()=>['observed',ref(),D.base,...(trial()===D.base?[]:[trial()])];
+const names=()=>['USGS',$('ref').selectedOptions[0].text,'GW7 control',trial()];
+const table=(id,h,r)=>{$(id).innerHTML='<thead><tr>'+h.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+r.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody>'};
+for(const r of order)$('trial').add(new Option(r.run===D.base?'GW7 control':r.run+(+D.grid[r.run].k>2?' (stress test)':''),r.run));
+$('trial').value=best.run;
+for(const [k,rows] of Object.entries(D.days))$('event').add(new Option(k+' · '+rows[0].date+' – '+rows.at(-1).date,k));
+$('event').value='23';
+$('finding').textContent='The lowest score within the K ×1–2 range came from '+(best.run===D.base?'the control':best.run)+'. It delivered '+f(100*best.sim_events_t/best.obs_events_t)+'% of observed storm mass and '+f(best.sim_outside_t/best.obs_outside_t,2)+' times the measured mass on other days. A better outlet fit alone cannot verify channel erosion rates.';
+$('waterText').textContent='Of the three return fractions, '+f(D.water[0].f*100,0)+'% local return ranked highest by the mean of daily NSE and KGE. Only streamflow determined this choice. The scores differ by little. Even at 0% local spring return, overflow delivered 95.0% of gross shallow inflow back to channels over the full run. The other cases show how return location affects water and sediment under the same original channel settings.';
+table('water',['Local return','NSE','KGE','Flow bias','7-day minimum (m³/s)','Storm water (Mm³)','Via channels (Mm³)','Storms (t)','Outside (t)'],D.water.map(a=>[f(100*a.f,0)+'%',f(a.nse,3),f(a.kge,3),f(a.bias_pct)+'%',f(a.model_low7,3),f(a.event_Mm3),f(a.event_routed_Mm3),f(score(a.run).sim_events_t),f(score(a.run).sim_outside_t)]).concat([['USGS','—','—','—',f(D.water[0].observed_low7,3),f(D.water[0].obs_event_Mm3),'—',f(best.obs_events_t),f(best.obs_outside_t)]]));
+table('stores',['Local return','Hill recharge','Channel recharge','Overflow admitted','Springs','Regional gain','Final stock'],D.stores.map(s=>[f(100*D.water.find(a=>a.run===s.run).f,0)+'%',...['hill_recharge_m3','channel_recharge_m3','spill_m3','spring_m3','regional_gain_m3','closing_m3'].map(k=>f(s[k]/1e6,3))]));
+function update(){
+ const k=trial(),g=D.grid[k],r=score(k);
+ $('settings').textContent=(+g.k>2?'Stress test only · ':'')+'K ×'+g.k+' · C '+g.critical_pa+' Pa · H '+g.onset_pa+' Pa · Settling ×'+g.settling+' · Power '+g.power+' · Pickup share '+g.share;
+ $('metrics').innerHTML=[['Score',f(r.objective,3)],['Event hits',r.hit+' / 36'],['Total export',f(r.sim_t,0)+' t'],['Daily load NSE',f(r.daily_nse,3)]].map(a=>'<div>'+a[0]+'<b>'+a[1]+'</b></div>').join('');
+ const panels=['events_t','outside_t'].map(c=>ids().map((s,i)=>+(i===0?r['obs_'+c]:score(s)['sim_'+c])));
+ const max=Math.max(...panels.flat());
+ $('bars').innerHTML=panels.map((values,j)=>'<div><h3>'+['36 storms · 282 days','Other days · 3,643 days'][j]+'</h3>'+values.map((v,i)=>'<div class="line"><span>'+names()[i]+'</span><b>'+f(v)+' t</b></div><div class="track"><i style="width:'+100*v/max+'%;background:'+colors[i]+'"></i></div>').join('')+'</div>').join('');
+ table('ranking',['Run','Score','Hits','Storms (t)','Other (t)','Total (t)','Daily NSE','K ×','C (Pa)','H (Pa)','Settling','Power','Share'],order.map(s=>{
+ const a=D.grid[s.run];return ['<button data-run="'+s.run+'">'+(s.run===D.base?'GW7 control':s.run+(+a.k>2?' *':''))+'</button>',f(s.objective,3),s.hit,f(s.sim_events_t),f(s.sim_outside_t),f(s.sim_t),f(s.daily_nse,3),a.k,a.critical_pa,a.onset_pa,a.settling,a.power,a.share]}));
+ for(const b of $('ranking').querySelectorAll('button'))b.closest('tr').classList.toggle('active',b.dataset.run===k);
+ table('balance',['Run','Hills (t)','Fresh (t)','Δ bed (t)','Δ suspended (t)','Export (t)','Gross pickup (t)'],D.budgets.filter(b=>b.period==='all'&&[D.base,k].includes(b.run)).map(b=>[b.run===D.base?'GW7 control':b.run,...['hills_t','detached_t','bed_change_t','susp_change_t','outlet_t','pickup_t'].map(v=>f(b[v],v==='susp_change_t'?3:1))]));
+ table('events',['Window','USGS (t)','Control (t)','Selection (t)','% of USGS','Peak lag (days)','Result'],D.events.filter(b=>b.run===k).map(b=>['<button data-event="'+b.event+'">'+b.event+' · '+b.start+'</button>',f(b.observed_kg/1000),f(D.events.find(a=>a.event===b.event&&a.run===D.base).modeled_kg/1000),f(b.modeled_kg/1000),f(100*b.ratio),b.lag_days,b.band]));
+ const pads=D.timing.filter(s=>s.run===k);
+ table('timing',['Extra days each side','Days counted',...names().slice(0,ids().length)],pads.map(p=>[p.pad_days,p.days_in_union,...ids().map(a=>f(a==='observed'?p.obs_share_pct:D.timing.find(t=>t.run===a&&t.pad_days===p.pad_days).sim_share_pct)+'%')]));
+ tradeView();annualView();eventView()
+}
+function tradeView(){
+ const w=$('trade').clientWidth,l=56,r=w-16,b=256,s=score(trial());
+ const max=k=>Math.ceil(Math.max(...order.map(a=>+a['sim_'+k]),+s['obs_'+k])/4000)*4000;
+ const X=max('outside_t'),Y=max('events_t'),x=a=>l+(r-l)*a/X,y=a=>b-215*a/Y;
+ let svg='<svg role="img" aria-label="Storm delivery versus mass outside the windows in metric tonnes" viewBox="0 0 '+w+' 306"><text x="'+l+'" y="16">Storms (t)</text>';
+ for(let i=0;i<=4;i++){
+  const u=x(i*X/4),v=y(i*Y/4);
+  svg+='<path d="M'+l+' '+v+'H'+r+'M'+u+' 41V'+b+'" stroke="#d3dfe1"/><text x="'+(l-6)+'" y="'+(v+4)+'" text-anchor="end">'+f(i*Y/4,0)+'</text><text x="'+u+'" y="273" text-anchor="'+(i===4?'end':'middle')+'">'+f(i*X/4,0)+'</text>'
+ }
+ const a=x(s.obs_outside_t),c=y(s.obs_events_t);
+ svg+='<text x="'+r+'" y="298" text-anchor="end">Other days (t)</text><path stroke="#172f39" stroke-dasharray="4 4" d="M'+a+' 41V'+b+'M'+l+' '+c+'H'+r+'"/><path stroke="#172f39" stroke-width="3" d="M'+(a-9)+' '+c+'h18M'+a+' '+(c-9)+'v18"/>';
+ for(const p of [...order].reverse()){
+  const u=x(p.sim_outside_t),v=y(p.sim_events_t),base=p.run===D.base;
+  const tag=base?'<rect x="'+(u-5)+'" y="'+(v-5)+'" width="10" height="10" fill="#ab4606"/>':'<circle cx="'+u+'" cy="'+v+'" r="5" stroke="#00745d" stroke-width="2" fill="'+(+D.grid[p.run].k>2?'white':'#00745d')+'"/>';
+  svg+='<g data-run="'+p.run+'" style="cursor:pointer"><title>'+(base?'Control':p.run)+' · storms '+f(p.sim_events_t)+' t · other '+f(p.sim_outside_t)+' t</title>'+tag+'</g>'
+ }
+ $('trade').innerHTML=svg+'<circle pointer-events="none" cx="'+x(s.sim_outside_t)+'" cy="'+y(s.sim_events_t)+'" r="10" stroke="#172f39" stroke-width="2" fill="none"/></svg>';
+ $('choice').textContent='Selected · '+(trial()===D.base?'Control':trial())+' · Storms '+f(s.sim_events_t)+' t · Other days '+f(s.sim_outside_t)+' t · Two 1986 floods '+f(s.floods_t)+' of '+f(s.floods_obs_t)+' t'
+}
+$('trade').onclick=e=>{const g=e.target.closest('[data-run]');if(g){$('trial').value=g.dataset.run;update()}};
+function annualView(){
+ const field=$('period').value,cols=ids(),series=cols.map(k=>D.annual.filter(a=>a.run===k));
+ const data=series[0].map((a,i)=>series.map(s=>+s[i][field]));
+ const high=Math.max(...data.flat())*1.08,w=$('annual').clientWidth,l=53,step=(w-l-8)/data.length,bar=.84*step/cols.length;
+ let svg='<svg role="img" aria-label="Sediment in metric tonnes by year" viewBox="0 0 '+w+' 228">';
+ for(let i=0;i<=4;i++){const y=196-43*i;svg+='<path stroke="#d3dfe1" d="M'+l+' '+y+'H'+(w-8)+'"/><text x="'+(l-6)+'" y="'+(y+4)+'" text-anchor="end">'+f(high*i/4,0)+'</text>'}
+ const years=data.map((row,i)=>{
+  const year=series[0][i].year,x=l+(i+.08)*step;
+  row.forEach((v,j)=>{const h=172*v/high;svg+='<rect x="'+(x+j*bar)+'" width="'+bar+'" height="'+h+'" y="'+(196-h)+'" fill="'+colors[j]+'"><title>'+year+' · '+names()[j]+' · '+f(v)+' t</title></rect>'});
+  if(w>520||i%2===0)svg+='<text x="'+(x+step*.42)+'" y="215" text-anchor="middle">'+(w>520?year:year.slice(-2))+'</text>';
+  const storm=D.events.filter(a=>a.run===trial()&&a.start.startsWith(year)).sort((a,b)=>b.observed_kg-a.observed_kg)[0];
+  return [storm?'<button data-event="'+storm.event+'">'+year+'</button>':year,...row.map(v=>f(v))]});
+ $('annualLegend').innerHTML=cols.map((k,i)=>'<span style="color:'+colors[i]+'">'+(i+1)+' · '+names()[i]+'</span>').join('');
+ $('annual').innerHTML=svg+'</svg>';
+ table('years',['Year',...names().slice(0,cols.length)],years)
+}
+$('period').onchange=annualView;
+function eventView(){
+ const rows=D.days[yr()],d=$('day');
+ d.max=rows.length-1; d.value=rows.findIndex(a=>a.observed===Math.max(...rows.map(x=>x.observed)));
+ $('prev').disabled=yr()==='1';$('next').disabled=yr()==='36';
+ $('legend').innerHTML=ids().map((k,i)=>'<span style="color:'+colors[i]+'">'+marks[i]+' '+names()[i]+'</span>').join('')+'<span style="color:'+colors[3]+'">◆ GW7 flow</span>';
+ const total=k=>rows.reduce((sum,x)=>sum+x[k],0);
+ table('peaks',['Series','Load (t)','Peak load date','Peak (t/day)','Water (Mm³)'],ids().map((k,i)=>{
+ const p=rows.reduce((a,b)=>a[k]>=b[k]?a:b);
+ return [names()[i],f(total(k),2),p.date,f(p[k],2),i===1?'—':f(total(i?'sim':'flow')*.0864,3)]}));
+ plot()
+}
+function plot(){
+ const rows=D.days[yr()],j=+$('day').value;
+ for(const id of ['mass','flow']){
+  const cols=id==='mass'?ids():['flow','sim'],w=$(id).clientWidth,L=55,R=w-16;
+  const high=Math.max(...rows.flatMap(r=>cols.map(k=>r[k])))*1.08||1;
+  const x=i=>L+i*(R-L)/Math.max(1,rows.length-1),y=v=>196-174*v/high;
+  let svg='<svg role="img" aria-label="'+(id==='mass'?'Daily sediment in tonnes':'Daily discharge in cubic metres per second')+'" viewBox="0 0 '+w+' 226">';
+  for(let i=0;i<=4;i++){let v=high*i/4;svg+='<path stroke="#d3dfe1" d="M'+L+' '+y(v)+'H'+R+'"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+f(v,high<2?2:high<50?1:0)+'</text>'}
+  svg+='<path stroke="#78929a" d="M'+x(j)+' 15V196"/>';
+  cols.forEach((k,n)=>{
+   const i=k==='sim'?3:n;
+   svg+='<path d="M'+rows.map((r,t)=>x(t)+' '+y(r[k])).join('L')+'" fill="none" stroke="'+colors[i]+'" stroke-width="2" stroke-dasharray="'+['none','5 4','2 3','9 3'][i]+'"/>';
+   rows.forEach((r,t)=>{svg+='<path transform="translate('+x(t)+' '+y(r[k])+')" fill="'+colors[i]+'" d="'+['M-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0','M-3 -3h6v6h-6Z','M0 -4L4 3H-4Z','M0 -4L4 0L0 4L-4 0Z'][i]+'"><title>'+r.date+' · '+f(r[k],3)+'</title></path>'})
+  });
+  $(id).innerHTML=svg+'<text x="'+L+'" y="218">'+rows[0].date+'</text><text text-anchor="end" x="'+R+'" y="218">'+rows.at(-1).date+'</text></svg>';
+  $(id).onclick=e=>{$('day').value=Math.round((e.clientX-$(id).getBoundingClientRect().left-L)*(rows.length-1)/(R-L));plot()}
+ }
+ const a=rows[j];$('read').textContent=a.date+' · '+ids().map((k,i)=>names()[i]+' '+f(a[k],2)+' t').join(' · ')+' · Flow USGS '+f(a.flow,2)+' / GW7 '+f(a.sim,2)+' m³/s'
+}
+$('trial').onchange=$('ref').onchange=update;
+$('reset').onclick=()=>{$('trial').value=best.run;update()};
+$('ranking').onclick=e=>{if(e.target.dataset.run){$('trial').value=e.target.dataset.run;update();$('trial').focus();$('fit').scrollIntoView()}};
+$('years').onclick=$('events').onclick=e=>{if(e.target.dataset.event){$('event').value=e.target.dataset.event;eventView();$('event').focus();$('storm').scrollIntoView()}};
+$('event').onchange=eventView;$('day').oninput=plot;
+$('prev').onclick=()=>{$('event').selectedIndex--;eventView()};
+$('next').onclick=()=>{$('event').selectedIndex++;eventView()};
+$('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([D.csv],{type:'text/csv'}));a.download='blackwood-outlet-scores.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+window.addEventListener('resize',()=>{tradeView();annualView();plot()});update();
+</script></body></html>

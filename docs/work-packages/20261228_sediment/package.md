@@ -1,6 +1,12 @@
 # Peak discharge and sediment delivery in forest watersheds
 
-**28 December 2026 · Channel calibration complete · GW1 source traces complete**
+**28 December 2026 · Fresh Blackwood GW7 outlet calibration complete · Review before adoption**
+
+[Interactive outlet sediment and flow comparison](outlet/outlet.html) · [Findings and replay](outlet/README.md) · [Search protocol](outlet/plan.md)
+
+**Keep the existing R3 settings.** We regenerated all 601 hillslopes and routed 17 histories through the staged GW7 model for 1980–1992. The best setting within the prior erodibility range delivered 3,745 of 13,238 observed storm tonnes and 4,797 of 1,410 tonnes on other days. Increasing supply beyond that range nearly matched the overall mass through compensating errors. The shallow store returned about 95% of gross inflow through overflow even with zero local spring return. Check the storage footprint, flood forcing and sediment sources before further calibration. GW8 remains a separate qualification with its original settings.
+
+## Earlier channel calibration with D10
 
 [Interactive channel delivery calibration](calibration/delivery.html) · [Findings and replay](calibration/README.md) · [Search protocol](calibration/plan.md)
 

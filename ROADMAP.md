@@ -8,6 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
+| Before interpreting return fractions | Review the [Blackwood outlet pilot](docs/work-packages/20261228_sediment/outlet/README.md) and the assumed shallow storage footprint. | Separate ordinary spring return from capacity overflow. Keep the original R3 settings for qualification. |
 | After [GW7 migration review](docs/work-packages/20261228_groundwater/gw7/README.md) · [GW8](docs/work-packages/20261228_groundwater/package.md#gw8) | Qualify Blackwood and Cedar histories. Separate spill timing, return location and channel soil effects. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
 
 **Stop here** — Review before adoption, new fitting, deployment or default changes. [D7 decisions and deferrals](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) remain in effect.

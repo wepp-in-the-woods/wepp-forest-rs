@@ -4,6 +4,8 @@
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
+[Fresh Blackwood outlet calibration](../20261228_sediment/outlet/README.md) uses the staged GW7 pair in a separate observation-period pilot. Keep the original sediment parameters for GW8 and qualify the shallow storage footprint and spill before interpreting spring fractions.
+
 ## What decision are we trying to make?
 
 Where does groundwater resurface, and which water actually acts on
