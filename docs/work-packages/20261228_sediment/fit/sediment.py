@@ -29,7 +29,16 @@ SCREEN = {
     "C65mixed": (2, 65, 0.1, 65, 4),
     "C35mixed": (2, 35, 0.1, 35, 4),
 }
-REFINE = {}
+REFINE = {
+    "C25mixed": (2, 25, 0.1, 25, 4),
+    "C42mixed": (2, 42, 0.1, 42, 4),
+    "C35factor05": (2, 35, 0.05, 35, 4),
+    "C35factor20": (2, 35, 0.2, 35, 4),
+    "C35power2": (2, 35, 0.1, 35, 2),
+    "C35delay": (2, 35, 0.1, 50, 4),
+    "C35K15": (1.5, 35, 0.1, 35, 4),
+    "K2settle06": (2, 19, 0.06, 19, 0),
+}
 GRID = {
     name: (group, values)
     for group, tests in [("screen", SCREEN), ("refine", REFINE)]

@@ -6,6 +6,8 @@
 
 **Current boundary** · [GW7a](gw7a/README.md) credits deep seepage to the deep aquifer without any return to the gauge. Shallow baseflow and capacity spill enter the local reach. GW0–7 remain historical, including the published regional gain and its contracts.
 
+The [GW7a Blackwood calibration](../20261228_sediment/fit/README.md) gives nearly equal daily scores at 98% and 100% local return. The best sediment fit still misses most flood sediment. Keep it experimental.
+
 [Fresh Blackwood outlet calibration](../20261228_sediment/outlet/README.md) uses the staged GW7 pair in a separate observation-period pilot. The [capacity follow-up](../20261228_sediment/storage/README.md) finds strong sensitivity to storage location and summer bias. Keep the original sediment parameters for GW8.
 
 ## What decision are we trying to make?

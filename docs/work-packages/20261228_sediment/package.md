@@ -1,6 +1,12 @@
 # Peak discharge and sediment delivery in forest watersheds
 
-**28 December 2026 · Blackwood summer flows and flood sediment reviewed · Hold calibration**
+**28 December 2026 · Blackwood GW7a recalibrated · Hold adoption**
+
+[Interactive streamflow and sediment calibration](fit/fit.html) · [Results and recommendations](fit/README.md) · [Replay and verification](fit/replay.md)
+
+The best daily fit in 23 water histories uses 100 mm of shallow capacity, 30 days of turnover and full local return. On that frozen hydrology, the best of 21 channel settings captures 15 of 36 storm loads within 50–150% of observations. It delivers 4.19 times the observed load outside those storms. Retain the original channel settings for GW8.
+
+## Earlier GW7 recession and flood source analysis
 
 **Boundary revision** · [GW7a](../20261228_groundwater/gw7a/README.md) retains deep seepage in a terminal deep aquifer. The GW7 studies below included return at the gauge. Their sediment mass and routed water remain comparable under fixed inputs, but their combined flow and concentration scores do not apply to GW7a.
 

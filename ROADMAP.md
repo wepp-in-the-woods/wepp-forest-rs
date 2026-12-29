@@ -9,7 +9,7 @@
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
 | Before GW8 | Review the [one-way deep aquifer](docs/work-packages/20261228_groundwater/gw7a/README.md) and align WEPPpy with watershed v3. | Reject stale gauge and restart generations. Preserve HBP 3.0 and verify migration and rollback. |
-| Before interpreting return fractions | Check spring recharge and event supply against the [Blackwood recession and sediment diagnostics](docs/work-packages/20261228_sediment/recession/README.md). | Separate ordinary spring return from capacity overflow. Keep the original R3 settings for qualification. |
+| Before adopting fitted parameters | Review [Blackwood GW7a calibration](docs/work-packages/20261228_sediment/fit/README.md) for daily versus low-week performance and the 1986 flood deficit. | Account for spring storage, peak water supply and sediment outside storms. Keep the original R3 settings for qualification. |
 | After GW7a integration · [GW8](docs/work-packages/20261228_groundwater/package.md#gw8) | Qualify Blackwood and Cedar histories. Separate spill timing, return location and channel soil effects. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
 
 **Stop here** — Review before adoption, new fitting, deployment or default changes. [D7 decisions and deferrals](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) remain in effect.
