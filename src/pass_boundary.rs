@@ -92,6 +92,50 @@ impl Network {
 pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
     let run = wepp_forest_rs::runfile::Watershed::read(deck)?;
     let network = Network::open(deck, &run.inputs)?;
+    if run.recharge() {
+        let dir = deck.parent().unwrap_or(Path::new("."));
+        let cli = wepp_forest_rs::continuous::climate_input::read(&dir.join(&run.inputs.climate))?;
+        let years = run.years as usize;
+        let shards = recharge_shards(
+            network.passes.len(),
+            cli.climate.metadata.ibyear,
+            years,
+            network
+                .passes
+                .into_iter()
+                .enumerate()
+                .map(|(i, path)| ((i + 1) as u32, path)),
+        )?;
+        writeln!(
+            out,
+            "year,day,element,hill,surface_m3,lateral_m3,tile_m3,bottom_drainage_m3,sediment_kg"
+        )?;
+        for receiver in &network.topology.rows {
+            let element = receiver.element_id;
+            for id in [receiver.nhleft, receiver.nhrght, receiver.nhtop]
+                .into_iter()
+                .filter(|id| *id > 0)
+            {
+                for y in 0..years {
+                    for day in shards[id as usize - 1].year(y)? {
+                        let (surface, sediment) = day.event.map_or((0., 0.), |event| {
+                            (event.surface_m3, event.sediment_kg.iter().sum::<f64>())
+                        });
+                        writeln!(
+                            out,
+                            "{},{},{element},{id},{surface},{},{},{},{sediment}",
+                            day.year,
+                            day.julian,
+                            day.lateral_m3,
+                            day.tile_m3,
+                            day.bottom_drainage_m3
+                        )?;
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
     writeln!(
         out,
         "year,day,element,hill,surface_m3,lateral_m3,baseflow_m3,sediment_kg"
@@ -135,15 +179,12 @@ pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-// V2 control binding arrives with watershed integration. Keeping these
-// shards separate prevents the withdrawal-only driver from routing recharge.
-#[allow(dead_code)]
+// Recharge has its own schema. Never interpret bottom drainage as a withdrawal.
 pub(crate) struct RechargeShard {
     pub path: std::path::PathBuf,
     pub index: hbp::recharge::Index,
 }
 
-#[allow(dead_code)]
 pub(crate) fn recharge_shards(
     expected_hills: usize,
     first_year: i32,

@@ -28,7 +28,7 @@ def validate_pollutants(features):
 
 def validate_recharge(features):
     """Both roles come from one executable. A partial 3.0 claim is unusable."""
-    keys = ("hbp_write_profiles", "hbp_read_profiles", "recharge_schemas")
+    keys = ("hbp_write_profiles", "hbp_read_profiles", "recharge_schemas", "default_hbp_profile")
     if not any(key in features for key in keys):
         return
     profile = dict(major=3, minor=0, producer="wepp-forest-rs/interval-recharge-v1", day_minor=0)
@@ -49,6 +49,8 @@ def validate_recharge(features):
             for entry in entries
         ):
             raise ValueError(f"missing HBP 3.0 profile in {name}")
+    if features.get("default_hbp_profile") != "interval_recharge":
+        raise ValueError("expected interval_recharge as the new project default")
     actual = features.get("recharge_schemas")
     if (not isinstance(actual, dict) or any(actual.get(k) != v for k, v in schemas.items())
             or features.get("hbp_supported") is not True

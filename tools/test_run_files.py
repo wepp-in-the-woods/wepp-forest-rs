@@ -109,10 +109,10 @@ class RunFiles(unittest.TestCase):
         validate_recharge({})
         ids = json.loads((ROOT / "docs/work-packages/20261228_groundwater/gw7a/ids.json").read_bytes())
         profile = dict(major=3, minor=0, producer="wepp-forest-rs/interval-recharge-v1", day_minor=0)
-        valid = dict(hbp_read_profiles=[profile], hbp_write_profiles=[profile],
+        valid = dict(default_hbp_profile="interval_recharge", hbp_read_profiles=[profile], hbp_write_profiles=[profile],
                      recharge_schemas=ids, hbp_supported=True, hbp_schema_major=2, hbp_schema_minor=2)
         validate_recharge(valid)
-        for patch in (dict(hbp_schema_major=3), dict(hbp_write_profiles=[]),
+        for patch in (dict(default_hbp_profile="standard"), dict(hbp_schema_major=3), dict(hbp_write_profiles=[]),
                       dict(hbp_read_profiles=[dict(profile, day_minor=False)]),
                       dict(recharge_schemas=ids | {"interval": "old"})):
             with self.assertRaises(ValueError):
