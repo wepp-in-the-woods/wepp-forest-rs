@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R4 · 29 Dec 2026 · experimental Forest-RS babcf255 + R2 and GW8 831319f3 · Cedar GW8 Map · 1980–2003">
+<title>Cedar Creek · Rock outcrops and the outlet hydrograph</title>
+<style>
+@@STYLE@@
+.wrap,main{width:min(1150px,94%);margin:auto}
+header{background:var(--mast);color:white;padding:18px 0 30px}
+header h1{font-size:clamp(28px,4vw,41px);max-width:880px;line-height:1.13;margin:26px 0 12px}
+header a,header a:hover{color:#aff0de}header p{color:#d4e9ef}
+p{max-width:95ch;margin:.65em 0}nav,.controls,.key,.flex{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.controls{margin:15px 0;align-items:end}
+.controls label{display:grid;gap:4px;font-size:13px;font-weight:600;max-width:100%}
+select{font-weight:400;font-size:14px}
+section{background:white;padding:clamp(14px,2vw,26px);border:1px solid var(--rule);border-radius:10px;margin:16px auto;scroll-margin-top:12px}
+h2{font-size:22px;letter-spacing:-.02em;margin:0 0 12px}h3{margin:20px 0 6px;font-size:16px}
+.kicker{font-size:12px;font-weight:bold;letter-spacing:.12em;color:var(--pine);text-transform:uppercase;margin-bottom:8px}
+.note,small,figcaption{color:var(--muted);font-size:13px}
+.call{padding:10px 14px;border-left:4px solid var(--pine);background:#edf8f5;max-width:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:12px 0}
+.cards div{border:1px solid var(--rule);border-radius:6px;padding:13px}
+.cards strong{display:block;font-size:26px;color:var(--pine)}
+.scroll{overflow-x:auto;margin:10px 0}
+table{border-collapse:collapse;font-size:13px;width:100%;white-space:nowrap}
+th,td{border-bottom:1px solid #dce5e7;text-align:right;padding:7px 9px}
+thead th{background:#edf3f4;color:#375461}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#f1f6f6}
+tbody tr:hover,tbody tr:focus-within{background:#e5f5ef}
+button[aria-pressed=true],.active{background:#006755;color:#fff}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(415px,100%),1fr));gap:8px 24px}.grid>*{min-width:0}
+.chart{margin:6px 0;position:relative}.chart svg{display:block;width:100%;overflow:visible}.chart text{font:12px system-ui;fill:var(--muted)}
+.chart input[type=range]{display:block;width:calc(100% - 74px);margin:0 15px 0 59px;accent-color:var(--pine)}
+.key{font-size:13px;font-weight:600;margin:12px 0}.key span{display:inline-flex;align-items:center;gap:6px}.key svg{width:34px}
+.read{font-size:13px;min-height:28px;line-height:1.65;margin:10px 0}
+.sub{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.ref{padding:0 0 30px;font-size:13px}.lede{font-size:17px;max-width:86ch}
+.hot td{background:#e0f4ed!important;font-weight:bold}#events td{padding:4px 8px}
+@media(max-width:600px){.cards{grid-template-columns:1fr 1fr}.cards div{padding:8px;font-size:13px}.cards strong{font-size:21px}h2{font-size:20px}header h1{font-size:29px}nav{gap:9px 15px}.lede{font-size:15px}.key{gap:4px 12px}.controls{gap:8px}.controls label{flex:1 1 100%}}
+</style></head><body>
+<header><div class="wrap">
+<nav><a href="../package.md">← Rock outcrop campaign</a><a href="../r3/armor.html">R3 · Surface armor</a><a href="README.md">Methods &amp; evidence</a></nav>
+<h1>Can exposed rock explain Cedar Creek’s missing autumn floods?</h1>
+<p>Cedar Creek, Oregon · R4 watershed experiment · 29 December 2026</p>
+<p>Experimental Forest-RS babcf255 + R2 · GW8 Map router 831319f3 · 1980–2003</p>
+<nav><a href="#flood">Floods</a><a href="#cases">Soil assumptions</a><a href="#season">Seasonal storage</a><a href="#flow">Flow duration</a><a href="#sediment">Sediment</a><a href="#checks">Verification</a></nav>
+</div></header>
+<main>
+<p id="loading" role="status">Preparing the embedded Cedar Creek histories…</p>
+<section id="flood">
+<div class="kicker">01 · Outlet discharge · USGS 14139700</div>
+<h2>@@HEAD@@</h2>
+<p class="lede">@@LEDE@@</p>
+<div class="cards" id="metrics"></div>
+<p class="note">The four numbers summarize the fixed 23 October–November flood windows. Each spans three days before and after the observed peak. Changes are relative to the historical GW8 run.</p>
+<div class="controls">
+<label>Observed events<select id="group"><option value="autumn">October–November · 23</option><option value="all">All floods · 100</option><option value="other">Other months · 77</option><option value="autumn_no_flags">Autumn · omit flagged weeks</option><option value="fit">1982–1994 · 50</option><option value="validation">1995–2003 · 50</option></select></label>
+<label>Peak date and daily discharge<select id="event"></select></label>
+<button id="prev" aria-label="Previous flood">←</button><button id="next" aria-label="Next flood">→</button>
+<label>Compare with historical A<select id="arm"></select></label>
+<label><span><input type="checkbox" id="native" checked> Include wepp_260430</span></label>
+</div>
+<h3 id="peak"></h3>
+<div id="hydro" class="chart"></div>
+<div class="flex"><button id="oct">October 1994</button><button id="nov">November 1999</button><button id="csv">Download this week · CSV</button></div>
+<p id="warning" class="note"></p>
+<div id="week"></div><details><summary>Daily values for this week · m³/s</summary><div id="weekdays"></div></details>
+<h3 id="pool"></h3>
+<div id="scores"></div>
+<p class="note">Bias compares sums. Nearby maximum uses ±1 day. A miss means that maximum is below half the observed peak. Recession covers days +1 to +3. Duration counts days at or above half the observed peak. Shape error is the fraction of normalized weekly flow that would have to move between days. Smaller is better.</p>
+<h3>When does the extra water arrive?</h3>
+<div class="controls"><label><span><input type="checkbox" id="relative"> Scale each week to 100% before averaging</span></label></div>
+<div id="limbs" class="chart"></div>
+<p id="pairnote" class="call"></p>
+<p class="note">The center is the observed peak date for each selected flood. The curve averages days at the same offset, giving each flood one vote. Switch to percentages to compare shape independently of weekly volume.</p>
+<details><summary>Daily errors, timing and flags for the selected events</summary><div id="events"></div></details>
+</section>
+<section id="cases">
+<div class="kicker">02 · From survey to outlet</div>
+<h2>Separate the soil assignment from the rock response</h2>
+<p>All 864 hills and 371 reaches start together on 1 January 1980. Each case uses the same weather, vegetation, groundwater, routing and sediment settings. Survey components suggest that 8.0% of the basin is rock. They leave the position and connectivity of individual outcrops uncertain.</p>
+<div class="grid">
+<div><h3>A → B → M · Prepare the soil</h3>
+<p><b>A</b> uses the historical map unit across each hill. <b>B</b> uses the leading survey unit in each overland flow element (OFE). We kept the historical profile in 52 tied or unresolved cases.</p>
+<p><b>M</b> uses a soil-bearing Aschoff profile as a proxy where the selected Rock outcrop–Rubble unit would give bedrock mineral-soil properties. M keeps the full area infiltrating.</p></div>
+<div><h3>M → D0 → D1 · Expose the rock</h3>
+<p><b>D0</b> reserves storage and local detachment for the mineral share. Water on intact rock enters surface routing at the OFE toe. Incoming subsurface water can still enter the soil. Cover stays unchanged.</p>
+<p><b>D1</b> sends all incoming lateral water to the surface at 71 selected contacts on 68 hills. Downstream soil can absorb it. This tests strong connectivity at those contacts.</p></div>
+</div>
+<h3>Where does the autumn water go?</h3><div id="partition"></div>
+<p class="note">Cumulative depths over the 23 autumn weeks in mm of basin area. Soil change is closing minus opening water including ice. Rock runoff is an internal transfer that may infiltrate again. Hill deliveries precede channel routing. Water arriving at the gauge also reflects prior storage, channel exchange and travel time.</p>
+<p id="mechanism" class="call"></p>
+<div class="grid"><div><h3>How much changes at the outlet?</h3><div id="increments"></div></div>
+<div><h3>Where does the change start?</h3><div id="cohorts"></div></div></div>
+<p class="note">The cohort table compares surface and lateral delivery during the same 23 weeks. Each entry sums toe export differences over the named hills and divides by the whole basin area. The 68 transition hills cover 12.5% of Cedar. These amounts do not apportion routed gauge flow by source.</p>
+<p><a href="../r0/inventory.html">Survey and inputs</a> · <a href="../r1/hillslopes.html">Hillslope profiles</a> · <a href="../r2/transfers.html">Water pathways</a> · <a href="../r3/armor.html">Armor assumptions</a></p>
+</section>
+
+<section id="season">
+<div class="kicker">03 · Antecedent conditions</div>
+<h2>Storage through the dry season and autumn wet-up</h2>
+<div class="controls"><label>Period<select id="year"><option value="mean">Mean of 1982–2003</option></select></label>
+<label>Quantity<select id="quantity"><option value="close_mm">Month-end soil water</option><option value="soil_change">Soil storage change</option><option value="mean_swe">Mean snow water equivalent</option><option value="et">Evapotranspiration</option><option value="surface">Hill surface export</option><option value="lateral">Lateral export</option><option value="recharge">Hill recharge</option><option value="mean_gw">Mean shallow groundwater</option><option value="spring">Spring flow</option><option value="spill_admitted">Shallow overflow admitted</option><option value="gauge">Outlet volume</option></select></label></div>
+<div id="monthly" class="chart"></div><div id="annual"></div>
+<p class="note">All values in mm over the modeled area. Fluxes are totals, soil water includes ice and SWE denotes snow water equivalent. Spring and overflow feed the channel. They include recirculated water and cannot be added to recharge. We used 100 mm shallow capacity, 30-day turnover and zero deep seepage.</p>
+<p class="call">@@SEASON@@</p>
+</section>
+<section id="flow">
+<div class="kicker">04 · Observation checks</div>
+<h2>Does the change reach the rest of the hydrograph?</h2>
+<div class="controls"><label>Daily observations<select id="quality"><option value="all">All 7,942 days</option><option value="no_flags">Exclude 304 estimated days</option></select></label><label><span><input id="log" type="checkbox" checked> Log discharge axis</span></label></div>
+<div id="fdc" class="chart"></div>
+<div id="daily"></div>
+<p class="note">Daily mean discharge at the same exceedance rank, sorted independently. Estimates are flagged by the gauge archive. The common observation period runs from 1 January 1982 to 29 September 2003. The historical native run supplies context and has other configuration differences. None of the cases was calibrated in R4.</p>
+<h3>Discharge in each observed summer low week · m³/s</h3>
+<div id="lows" class="chart"></div>
+<p class="note">Each point uses the seven days with the lowest observed mean within July–September of that year. Dates stay fixed across models and quality selections.</p>
+</section>
+<section id="sediment">
+<div class="kicker">05 · Modeled sediment response</div>
+<h2>@@SEDHEAD@@</h2>
+<p>@@SED@@</p>
+<div class="controls"><label>Outlet comparison<select id="mass"><option value="episode">Episode load by rank · t</option><option value="days">Days per episode by load rank</option><option value="total">Annual outlet load · t</option><option value="hill">Annual input from hills · t</option><option value="bed">Annual change in channel bed · t</option></select></label></div>
+<div id="rank" class="chart"></div>
+<div id="distribution"></div>
+<p class="note">No matched observed sediment series was available here. This is model sensitivity. An episode groups consecutive days above the historical A 99th percentile of daily loads over 1982–2003. Rank 1 is the largest cumulative load. The threshold stays fixed across cases and has no effect on simulation.</p>
+<h3>From detachment to the outlet · mean tonnes per year, 1982–2003</h3><div id="sources"></div>
+<h3>Origin of outlet sediment · full 1980–2003 history</h3><div id="origins"></div>
+<p class="note">Source accounting includes the two initialization years so the channel inventory starts empty. Release moves previously stored sediment. Fresh channel detachment adds new material. The intact-rock experiment leaves rill and interrill routing unchanged.</p>
+</section>
+<section id="checks">
+<div class="kicker">06 · Cost and confidence</div>
+<h2>@@COSTHEAD@@</h2>
+<p>@@COST@@</p>
+<div id="cost"></div><p class="note" id="pairs"></p>
+<h3>Water and sediment checks · 1980–2003</h3><div id="balances"></div>
+<p id="verification"></p>
+<p class="call">@@DECISION@@</p>
+<p>All experiments use gridMET ×1.00, hourly Harder–Pomeroy and single-layer snow, frost, distributed D6 and the frozen GW8 channel configuration. Canopy inputs, Kcb and the OFE boundaries stay fixed. Simulated cover changed on four short-grass hills. The largest basin SWE difference between D0 and A was under 0.008 mm. The experiment assumes intact rock with no local storage or fracture loss. Subsurface contacts, outcrop position and channel sediment supply remain uncertain.</p>
+</section>
+<p class="ref"><a href="README.md">Reproduction, limitations and machine-readable results</a> · <a href="../package.md">Return to campaign</a> · <a href="#flood">Back to outlet</a></p>
+</main>
+<script id="embedded" type="application/octet-stream">@@DATA@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), arms=['A','B','M','D0','D1'], names={obs:'Observed',A:'A · Historical',B:'B · Spatial',M:'M · Proxy',D0:'D0 · Rock',D1:'D1 · Contacts',wepp_260430:'wepp_260430'};
+const colors={obs:'#253742',A:'#ad4e05',B:'#84521e',M:'#385d8f',D0:'#00735e',D1:'#874499',wepp_260430:'#3e54a9'},dash={obs:'',A:'9 4',B:'3 4',M:'9 3 2 3',D0:'',D1:'4 3',wepp_260430:'2 4'};
+const sum=v=>v.reduce((a,b)=>a+b,0),mean=v=>sum(v)/v.length,field=(v,k)=>mean(v.map(r=>r[k])),num=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('en-US',{maximumFractionDigits:n,minimumFractionDigits:n}):'—',signed=(x,n=1)=>(x>=.5*10**-n?'+':'')+num(x,n),pct=x=>signed(x)+'%',label=a=>`<b style="color:${colors[a]}">${names[a]}</b>`,opt=(s,t)=>`<option value="${s}">${t}</option>`;
+let db,series,events,days,selected;
+function table(id,headers,rows){
+ $(id).innerHTML=`<div class="scroll" tabindex="0" role="region" aria-label="${headers[0]} table"><table><thead><tr>${headers.map(v=>`<th scope="col">${v}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${String(r[0]).includes(names.D0)?'hot':''}">${r.map((v,i)=>i?`<td>${v}</td>`:`<th scope="row">${v}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function keys(native=false){return ['obs',...(native&&$('native').checked?['wepp_260430']:[]),'A',$('arm').value]}
+
+function chart(id,title,x,data,{unit='',log=false,start=0,tick=v=>v,at=i=>x[i],n=2}={}){
+ const root=$(id),W=Math.max(240,root.clientWidth),H=W>650?280:233,L=59,R=W-15,T=18,B=H-32,labels=Object.keys(data),vals=Object.values(data).flat().filter(Number.isFinite);
+ log=log&&Math.min(...vals)>0;
+ const scale=z=>log?Math.log10(z):z,lo=log?Math.floor(scale(Math.min(...vals))):Math.min(0,...vals)*1.04,hi=log?Math.ceil(scale(Math.max(...vals))):1.065*Math.max(...vals),X=i=>L+(R-L)*i/(x.length-1),Y=z=>B-(B-T)*(scale(z)-lo)/(hi-lo||1);
+ const stroke=a=>`stroke="${colors[a]}" stroke-width="${a==='obs'?2.8:2.4}" stroke-dasharray="${dash[a]}" fill="none" stroke-linejoin="round"`;
+ let s='',nt=log?hi-lo:4;
+ for(let i=0;i<=nt;i++){
+  let z=lo+(hi-lo)*i/nt;if(log)z=10**z;
+  let y=Y(z);s+=`<path stroke="#d8e2e4" d="M${L} ${y}H${R}"/><text x="${L-7}" y="${y+4}" text-anchor="end">${num(z,log?Math.max(0,Math.round(-Math.log10(z))):hi>100?0:hi>8?1:2)}</text>`;
+ }
+ const ticks=Math.min(x.length-1,Math.max(2,Math.floor((R-L)/75)));
+ for(let j=0;j<=ticks;j++){
+  let i=Math.round(j*(x.length-1)/ticks);
+  s+=`<text x="${X(i)}" y="${B+20}" text-anchor="${j===ticks?'end':j===0?'start':'middle'}">${tick(x[i])}</text>`;
+ }
+ for(const a of labels){
+  s+=`<polyline points="${data[a].map((v,i)=>X(i)+','+Y(v)).join(' ')}" ${stroke(a)}/>`;
+  if(x.length<25)s+=data[a].map((v,i)=>`<circle fill="${a==='obs'?colors[a]:'white'}" stroke="${colors[a]}" stroke-width="2" cx="${X(i)}" cy="${Y(v)}" r="3"/>`).join('');
+ }
+ root.innerHTML=`<div class="key">${labels.map(a=>`<span><svg height="12" aria-hidden="true"><path d="M0 6H34" ${stroke(a)}/></svg>${label(a)}</span>`).join('')}<span>${title}</span></div><svg role="img" aria-label="${title}" viewBox="0 0 ${W} ${H}">${s}<g class="mark"></g></svg><input type="range" aria-label="Explore ${title}" min="0" max="${x.length-1}" value="${start}"><div class="read" aria-live="polite"></div>`;
+ const svg=root.querySelector('svg[role=img]'),slider=root.querySelector('input');
+ function read(i){
+  slider.value=i;
+  svg.querySelector('.mark').innerHTML=`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${B}" stroke="#637986" stroke-dasharray="3 4"/>`+labels.filter(a=>i<data[a].length).map(a=>`<circle cx="${X(i)}" cy="${Y(data[a][i])}" r="4" fill="${colors[a]}" stroke="white"/>`).join('');
+  const el=root.querySelector('.read');
+  el.innerHTML=`<b>${at(i)}</b> · `+labels.map(a=>`${label(a)} ${num(data[a][i],n)}${i<data[a].length?' '+unit:''}`).join(' · ');
+  slider.setAttribute('aria-valuetext',el.textContent);
+ }
+ svg.onpointermove=svg.onclick=e=>read(Math.max(0,Math.min(x.length-1,Math.round((e.clientX-svg.getBoundingClientRect().left-L)/(R-L)*(x.length-1)))));
+ slider.oninput=()=>read(+slider.value);read(start);
+}
+const set=(a,fn)=>Object.fromEntries(a.map(k=>[k,fn(k)])),one=(name,a)=>db[name].find(v=>v.model===a);
+const score=(a,g)=>db.flood_scores.find(v=>v.model===a&&v.group===g);
+function choose(date){
+ let g=$('group').value;
+ const base=db.floods.filter(v=>v.model==='A');
+ events=base.filter(e=>g==='all'||(g==='autumn'&&e.autumn)||(g==='other'&&!e.autumn)||(g==='autumn_no_flags'&&e.autumn&&!e.estimated)||g===e.pool);
+ if(events.length!==score('A',g).count)throw Error('Event mask mismatch');
+ $('event').innerHTML=events.map(e=>opt(e.date,`${e.date} · ${num(e.obs)} m³/s${e.estimated?' *':''}`)).join('');
+ if(events.some(e=>e.date===date))$('event').value=date;
+ renderWeek();
+}
+function limbs(){
+ const a=$('arm').value,g=$('group').value,kind=$('relative').checked?'fraction':'q_mean',share=kind==='fraction';
+ const points=k=>db.limbs.filter(r=>r.model===k&&r.group===g);
+ const means=set(keys(true),k=>points(k).map(r=>r[kind]*(share?100:1)));
+ chart('limbs',share?'Average share of weekly volume · %':'Mean daily discharge · m³/s',['−3','−2','−1','Peak','+1','+2','+3'],means,{unit:share?'%':'m³/s',start:2,at:i=>i===3?'Observed peak day':'Day '+signed(i-3,0)});
+ const pair=db.paired_events.find(r=>r.model===a&&r.group===g),change=points(a).map((r,i)=>r.mm-points('A')[i].mm);
+ $('pairnote').textContent=names[a]+' reduces absolute volume error in '+pair.volume_better+' of '+pair.n+' weeks, daily MAE in '+pair.mae_better+' and normalized shape error in '+pair.shape_better+'. The change in total delivery across these weeks is '+signed(sum(change.slice(0,3)))+' mm before the observed peak, '+signed(change[3])+' mm on the peak day and '+signed(sum(change.slice(4)))+' mm over the following three days.';
+}
+function renderWeek(){
+ limbs();
+ let date=$('event').value,i=days.indexOf(date),k=keys(true),j=$('event').selectedIndex;
+ let a=$('arm').value,g=$('group').value;
+ selected=db.floods.filter(v=>v.date===date);
+ let r=oneWeek('A'),m=oneWeek(a);
+ function oneWeek(key){return selected.find(v=>v.model===key)}
+ $('prev').disabled=j===0;$('next').disabled=j===events.length-1;
+ $('peak').textContent=`${date} · Observed peak ${num(r.obs)} m³/s · Event ${j+1} of ${events.length}`;
+ chart('hydro','Daily mean discharge · m³/s',days.slice(i-3,i+4),set(k,b=>series[b].slice(i-3,i+4)),{start:3,unit:'m³/s',tick:v=>v.slice(5)});
+ $('warning').textContent=`${r.estimated?'* Estimated discharge on '+days.slice(i-3,i+4).filter((_,j)=>series.estimated[i-3+j]).join(', ')+'.':'No estimated days this week.'} A peak of at least ${num(r.obs/2)} m³/s within one day counts as detected. ${names[a]} ${m.miss?'misses':'detects'} this flood.`;
+ const obsRow=['Observed',num(r.obs), '—','—',num(r.obs7/1e6,3),'—',num(r.obs3/1e6,3),r.obs_days,'—','—'];
+ table('week',['Week','Peak day m³/s','Nearby m³/s','Lag d','7 days Mm³','Bias','Recession Mm³','Days ≥½','MAE m³/s','Shape'],[obsRow,...k.slice(1).map(key=>{let v=oneWeek(key);return [label(key),num(v.same),num(v.best),signed(v.lag,0),num(v.sim7/1e6,3),pct(100*(v.sim7/v.obs7-1)),num(v.sim3/1e6,3),v.sim_days,num(v.mae),num(v.shape,3)]})]);
+ $('pool').textContent=`${$('group').selectedOptions[0].text} · ${score(a,g).estimated} estimated days`;
+ table('scores',['Events','Volume bias','Obs. peak day bias','Nearby bias','Recession bias','MAE m³/s','Misses','Early / same / late','Days ≥½','Shape'],[['Observed','—','—','—','—','—','—','—',num(score('A',g).observed_days),'—'],...['wepp_260430',...arms].map(b=>{let v=score(b,g);return [label(b),pct(v.volume_pct),pct(v.same_pct),pct(v.best_pct),pct(v.recession_pct),num(v.mae),v.misses,`${v.early} / ${v.on_day} / ${v.late}`,num(v.sim_days),num(v.shape,3)]})]);
+ table('weekdays',['Day','Flag',...k.map(a=>names[a])],days.slice(i-3,i+4).map((date,j)=>[date,series.estimated[i-3+j]?'Estimated':'—',...k.map(a=>num(series[a][i-3+j],3))]));
+ const keep=new Set(events.map(e=>e.date));
+ table('events',['Peak date','Est. days','Obs. m³/s','A m³/s',a+' m³/s',a+' lag d',a+' volume bias',a+' MAE',a+' miss'],db.floods.filter(v=>v.model===a&&keep.has(v.date)).map((v,i)=>[`<button data-date="${v.date}">${v.date}</button>`,v.estimated,num(v.obs),num(events[i].same),num(v.same),signed(v.lag,0),pct(100*(v.sim7/v.obs7-1)),num(v.mae),v.miss?'Yes':'No']));
+}
+function download(){
+ const i=days.indexOf($('event').value),fields=['obs','wepp_260430',...arms];
+ const rows=days.slice(i-3,i+4).map((d,j)=>[d,series.estimated[i-3+j],...fields.map(a=>series[a][i-3+j])].join(','));
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([['date,estimated,'+fields.map(a=>a+'_m3_s').join(','),...rows].join('\n')+'\n'],{type:'text/csv'}));
+ link.download='cedar-'+days[i]+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+}
+
+function intro(){
+ let v=score('D0','autumn'),a=score('A','autumn'),mm=v.delivery_mm-a.delivery_mm;
+ $('metrics').innerHTML=[[pct(a.volume_pct),'A · Volume bias'],[pct(v.volume_pct),'D0 · Volume bias'],[num(100*mm/(a.observed_mm-a.delivery_mm),1)+'%','Deficit recovered'],[a.misses+' → '+v.misses,'Missed floods · A → D0']].map(([q,s])=>`<div><strong>${q}</strong>${s}</div>`).join('');
+ const z=set(arms,k=>{let rows=db.floods.filter(e=>e.model===k&&e.autumn);return set(['rock','cut','surface','lateral','recharge','et','soil_change','gauge'],n=>sum(rows.map(r=>r[n])))});
+ table('partition',['23 weeks','Rock','Diverted lateral','Surface','Lateral','Recharge','ET','Δ soil','Gauge'],arms.map(k=>[label(k),...Object.values(z[k]).map(x=>num(x,1))]));
+ const pairs=arms.slice(1).map((k,i)=>[k,arms[i]]);
+ $('mechanism').textContent=`The gauge recorded ${num(a.observed_mm,1)} mm across these weeks. D0 changes surface delivery from hills by ${signed(z.D0.surface-z.A.surface)} mm relative to A. The corresponding change at the gauge is ${signed(mm)} mm. D1 diverts ${num(z.D1.cut,1)} mm of lateral inflow and changes gauge delivery by ${signed(z.D1.gauge-z.D0.gauge)} mm relative to D0.`;
+ table('increments',['Change','Gauge mm','Volume bias Δ pp','Misses Δ'],pairs.map(([b,a])=>[a+' → '+b,signed(z[b].gauge-z[a].gauge,2),signed(score(b,'autumn').volume_pct-score(a,'autumn').volume_pct,2),signed(score(b,'autumn').misses-score(a,'autumn').misses,0)]));
+ const toe=(k,g)=>{const r=db.cohorts.find(v=>v.period==='autumn'&&v.model===k&&v.group===g);return r.surface+r.lateral};
+ table('cohorts',['Change','68 hills · mm','Other 796 · mm'],pairs.map(([b,a])=>[a+' → '+b,...['contacts','remainder'].map(g=>signed(toe(b,g)-toe(a,g),2))]));
+}
+function season(){
+ const y=$('year').value,match=d=>y==='mean'||d.year===+y,k=$('quantity').value,x='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+ const rows=db.monthly.filter(match);
+ chart('monthly',$('quantity').selectedOptions[0].text+' · mm',x,set(arms,a=>x.map((_,i)=>field(rows.filter(d=>d.month===i+1&&d.model===a),k))),{start:8,n:1,unit:'mm'});
+ table('annual',['Period · mm','Surface','Lateral','Recharge','ET','Mean SWE','Sep 30 soil','Nov 30 soil','Mean GW','Spring','Overflow','Outlet'],arms.map(a=>[label(a),...'surface lateral recharge et mean_swe september november mean_gw spring spill_admitted gauge'.split(' ').map(n=>num(field(db.annual.filter(v=>match(v)&&v.model===a),n),1))]));
+}
+function flow(){
+ const sample=$('quality').value,mask=days.map((d,i)=>i).filter(i=>series.use[i]&&(sample==='all'||!series.estimated[i]));
+ const g=keys(true),count=mask.length;
+ const ranks=Array.from({length:501},(_,i)=>Math.round(i*(count-1)/500));
+ const data=set(g,a=>{let vals=mask.map(i=>series[a][i]).sort((a,b)=>b-a);return ranks.map(i=>vals[i])});
+ chart('fdc','Discharge · m³/s by % of days equaled or exceeded',ranks.map(i=>100*(i+1)/count),data,{unit:'m³/s',log:$('log').checked,start:450,tick:r=>num(r,0)+'%',n:3,at:i=>'Exceeded on '+num(100*(ranks[i]+1)/count,2)+'%'});
+ const lows=a=>db.low_weeks.filter(v=>v.model===a);
+ table('daily',['Daily flow','Mean m³/s','NSE','KGE','Volume bias','Jul–Sep bias','Low week m³/s','Low week MAE'],[['Observed',num(mean(mask.map(i=>series.obs[i])),3),'—','—','—','—',num(field(lows('A'),'obs'),3),'—'],...db.flow.filter(v=>v.sample===sample).map(v=>[label(v.model),num(v.q,3),num(v.nse,3),num(v.kge,3),pct(v.bias_pct),pct(v.summer_pct),num(field(lows(v.model),'sim'),3),num(mean(lows(v.model).map(w=>Math.abs(w.obs-w.sim))),3)])]);
+ chart('lows','July–September · m³/s',lows('A').map(s=>s.year),set(g,a=>a==='obs'?lows('A').map(s=>s.obs):lows(a).map(s=>s.sim)),{unit:'m³/s',n:3,at:i=>'Week ending '+lows('A')[i].last});
+}
+function rank(){
+ let k=$('mass').value,episode=['episode','days'].includes(k),varname={episode:'mass_t',days:'n',total:'outlet_t',hill:'hills_t',bed:'bed_change_t'}[k];
+ let sets=set(arms,a=>db[episode?'episodes':'annual'].filter(r=>r.model===a).map(r=>r[varname]));
+ let x=episode?Array.from({length:Math.max(...Object.values(sets).map(v=>v.length))},(_,i)=>i+1):db.annual.filter(v=>v.model==='A').map(v=>v.year);
+ chart('rank',$('mass').selectedOptions[0].text,x,sets,{unit:k==='days'?'d':'t',at:i=>episode?'Rank '+x[i]:x[i],n:k==='days'?0:2});
+}
+function sediment(){
+ rank();
+ table('distribution',['Above '+num(db.sediment[0].cut_t,3)+' t/d','Episodes','Days','Mean days','Longest','Median t','Max episode t','Max day t','Peak date','Top 10 days'],db.sediment.map(s=>[label(s.model),s.episodes,s.days,num(s.mean_days),s.longest,num(s.median_episode_t),num(s.largest_episode_t),num(s.largest_t),s.largest_date,num(s.top10_pct,1)+'%']));
+ table('sources',['Annual t','Hill erosion','Hill deposition','To channels','New channel','Bed release','Deposition','Δ bed','Outlet'],arms.map(a=>[label(a),...'detachment_t deposition_t hills_t detached_t released_t deposited_t bed_change_t outlet_t'.split(' ').map(k=>num(field(db.annual.filter(v=>v.model===a),k)))]));
+ table('origins',['Full period t','Hill origin','Channel origin','Outlet','Hill share','Final bed'],db.audit.map(s=>[label(s.model),num(s.export_hill_kg/1000),num(s.export_channel_kg/1000),num(s.kg/1000),num(100*s.export_hill_kg/s.kg,1)+'%',num(s.final_bed_t)]));
+}
+function checks(){
+ const row=(tag,r)=>[tag,num(r.wall_s),num(r.cpu_s),num(r.rss_kib/1024,1)];
+ table('cost',['Release measurement','Wall s','CPU s','Peak MiB'],[...db.cost.map(r=>row(r.scope+' · '+r.arm,r)),...db.wet.map(r=>row('Wet hill 790 · '+r.role,r))]);
+ $('pairs').textContent=`Router wall time changes over five pairs were ${db.pairs.map(r=>pct((r.ratio-1)*100)).join(', ')}. Network rows use median time and maximum memory. Hill batches show elapsed time, summed CPU and largest worker memory with 22 workers per case. Producer time includes staging all five cases, hashing and verification.`;
+ table('balances',['Residuals','Max reach m³','Max basin day m³','Net basin m³','Max sediment day kg','Net source kg'],db.audit.map(v=>[label(v.model),v.max_reach_delta_m3.toExponential(2),num(v.max_basin_m3,4),num(v.sum_basin_m3,3),v.max_network_error_kg.toExponential(2),v.source_residual_kg.toExponential(2)]));
+ $('verification').textContent='We regenerated all 864 historical and all 864 D0 hills. The historical passes and routed output match GW8 byte for byte. We checked all 4,320 pass assignments against daily hill ledgers and all 371 reach recharge histories in each case. These experimental passes depend on separate rock fractions and are restricted to this audited replay.';
+}
+async function start(){
+ const compressed=Uint8Array.from(atob($('embedded').textContent.trim()),c=>c.charCodeAt(0));
+ const obj=await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ db=Object.fromEntries(Object.entries(obj.tables).map(([k,t])=>[k,t.data.map(row=>Object.fromEntries(t.columns.map((c,i)=>[c,row[i]])))]));
+ series=obj.series;days=series.date;
+ $('arm').innerHTML=['D0','D1','B','M'].map(a=>opt(a,names[a])).join('');
+ $('year').innerHTML+=Array.from({length:22},(_,j)=>opt(j+1982,j+1982)).join('');
+ $('group').onchange=()=>choose($('event').value);$('event').onchange=renderWeek;
+ $('relative').onchange=limbs;
+ $('arm').onchange=$('native').onchange=()=>{renderWeek();flow()};
+ $('prev').onclick=()=>{$('event').selectedIndex--;renderWeek()};
+ $('next').onclick=()=>{$('event').selectedIndex++;renderWeek()};
+ const jump=d=>{$('group').value='autumn';choose(d)};
+ $('oct').onclick=()=>jump('1994-10-27');$('nov').onclick=()=>jump('1999-11-25');$('csv').onclick=download;
+ $('events').onclick=e=>{if(e.target.dataset.date){$('event').value=e.target.dataset.date;renderWeek();$('event').focus()}};
+ $('year').onchange=$('quantity').onchange=season;$('mass').onchange=rank;$('quality').onchange=$('log').onchange=flow;
+ intro();jump('1999-11-25');season();flow();sediment();checks();$('loading').hidden=true;
+ let timer;
+ window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{renderWeek();season();flow();rank()},180)});
+}
+start().catch(e=>{$('loading').textContent='Unable to load Cedar data. '+e;throw e});
+</script></body></html>

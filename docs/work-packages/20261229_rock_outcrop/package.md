@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R3 complete · Awaiting review before R4 · No production changes**
+**29 December 2026 · R4 complete · Awaiting review before R5 · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -26,7 +26,13 @@ For the 68 transition hills, fractional exposure with lateral inflow admitted to
 
 None of Cedar’s 1,904 OFEs qualifies for automatic Armored Bare. The existing canopy stays in place. Across 68 transition hills, D0 annual sediment delivery was 16.67 t with loose fines, 12.61 t with protected fines and 12.15 t on intact rock. Protection reduced delivery on 67 hills with identical water histories. Hill 143 accounted for 36% of the reduction. No paired history reported interrill sediment. At 100 mm random roughness the existing delivery factor was zero throughout three interval probes. These results establish sensitivity to rill erodibility. They cannot qualify raindrop shielding for smoother surfaces.
 
-**Next action** — Review R3 before R4. Carry intact rock under existing cover with D0 primary and D1 as the connectivity sensitivity. Preserve historical A, spatial B and proxy M to separate soil changes. Keep C as the zero-soil check. Verify the handoff before routing new passes. Compare autumn floods, summer storage and the annual water and sediment budgets at Cedar under fixed weather. Defer any new armor control and review lower-roughness evidence before generalizing to disturbed surfaces.
+**R4 decision** — [Cedar outlet](r4/cedar.html) · [Methods and checks](r4/README.md) · [Floods](r4/results/flood_scores.csv) · [Sediment](r4/results/sediment.csv) · [Costs](r4/results/cost.csv)
+
+Carry D0 as the primary sensitivity for review. Across 23 autumn floods, intact rock under existing management improves volume in 22 weeks and reduces misses from 12 to eight. It recovers 11.1% of the historical volume deficit, with 62.3% of that gain arriving before the observed peak. Normalized shape improves in five weeks. Diverting all lateral arrivals at the selected contacts performs worse on autumn volume. September soil storage falls 39.5 mm in D0 against A. Summer low flows remain high.
+
+The proxy soil on 15 hills accounts for more of the hill sediment change than exposing the rock. Across the full history the channel share of outlet sediment increases from 43.3% to 53.5%. No matched sediment observations validate that shift. The hill batch took 7.6% longer and the median routing increase was 8.6%. Both exceed the proposed 5% allowance. No additional routing domains were introduced.
+
+**Next action** — Review R4 before R5. In the synthesis, separate geological classification, OFE assignment, the mineral remainder, fractional hydraulics, connectivity and armor. Keep the runon partition question deferred. Address execution cost before considering adoption. Keep Forest, WEPPpy, wepppyo3 and CLIGEN-RS implementation on hold.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -38,7 +44,7 @@ Use archived outputs first, then scratch inputs and experimental Forest-RS build
 | R1 | Reconstruct the **full identified hillslope set** with spatial soil assignments and complete controls. Explain differences by terrain, location and material. | [Hillslopes](r1/hillslopes.html) · [Methods](r1/README.md) · Linked maps, longitudinal profiles, horizon sections and event selector |
 | R2 | Isolate soil depth, local rock supply and lateral resurfacing. Follow water to the next infiltrating soil or hill outlet. | [Water paths](r2/transfers.html) · [Methods](r2/README.md) · Hourly flux diagrams and cumulative volume ledgers by OFE and cell |
 | R3 | Compare surface armor over the same geology with [vegetation cover held fixed](cover.md). Quantify water and sediment supply. | [Surface armor](r3/armor.html) · [Methods](r3/README.md) · Paired water, energy, erosion, deposition and transport plots |
-| R4 | Route retained candidates across Cedar. Compare event shape, seasonal storage, annual partition, sediment, speed and memory. | `r4/cedar.html` · Observed and simulated outlet hydrographs, duration curves and event distributions |
+| R4 | Route retained candidates across Cedar. Compare event shape, seasonal storage, annual partition, sediment, speed and memory. | [Cedar outlet](r4/cedar.html) · [Methods](r4/README.md) · Observed and simulated outlet hydrographs, duration curves and event distributions |
 | R5 | Synthesize evidence, sensitivity bounds, failed alternatives and costs. Identify the smallest defensible implementation. | `r5/decision.html` · Comparison matrix with linked cases, tradeoffs and unresolved questions |
 
 Follow the [viewer guide](../20261223_pages_viewer/package.md). Use shared report styling, dates, tested revisions, units, common scales, observation quality flags, keyboard controls, downloadable values and an offline copy. Provide links back to this package and between stages. Verify desktop, mobile and offline use. Reuse plotting code and reduced data. Keep detailed diagnostics in scratch.

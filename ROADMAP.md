@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review [Cedar surface armor](docs/work-packages/20261229_rock_outcrop/r3/armor.html) and [evidence](docs/work-packages/20261229_rock_outcrop/r3/README.md). | Decide whether to carry intact rock under existing cover into Cedar with D0 primary and D1 as a connectivity sensitivity. |
-| Next | R4–R5 · Verify hill handoff, route Cedar under fixed weather and review physical and computational consequences. | Six interactive reports and an operator decision on mechanisms and cost. |
+| Now | Review the [Cedar watershed comparison](docs/work-packages/20261229_rock_outcrop/r4/cedar.html) and [evidence](docs/work-packages/20261229_rock_outcrop/r4/README.md). | Decide whether to carry D0 into synthesis with the flood timing, proxy soil and runtime limitations. |
+| Next | R5 · Synthesize the individual hill and watershed evidence. Keep the separate runon partition question deferred. | Operator selects the supported mechanisms and a viable execution budget before implementation. |
 | After R5 | [R6–R10](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Implement the accepted soil design. In parallel, complete the CLIGEN-RS and ERA5-Land workflow. | A pinned release set and a reproducible local `disturbed-oss` project pass both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 

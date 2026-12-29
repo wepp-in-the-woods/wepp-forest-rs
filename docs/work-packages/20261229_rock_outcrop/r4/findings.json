@@ -1,0 +1,10 @@
+{
+  "HEAD": "More water reaches the gauge, mostly before the peak",
+  "LEDE": "Exposed rock under existing cover recovers about one ninth of the missing autumn volume. The model detects four more floods. It sends 62% of the added water to the gauge before the observed peak day, with little change in the recession.",
+  "SEASON": "D0 ends September with 39.5 mm less soil water than A. Mean annual ET falls 24.7 mm and outlet delivery rises 24.5 mm. Increased surface flow offsets reductions in both lateral flow and recharge. Mean summer low-week discharge falls from 0.462 to 0.440 m³/s, still well above the observed 0.238 m³/s.",
+  "SEDHEAD": "The proxy soil changes sediment more than exposing the rock",
+  "SED": "Replacing the mineral profile on 15 hills (B → M) lowers annual hill supply by 11.9 t and outlet export by 3.4 t. Exposing rock (M → D0) lowers hill supply another 4.1 t, yet outlet export rises by 0.53 t. Increased channel erosion and changes in bed storage offset the loss of hill sediment.",
+  "COSTHEAD": "Both hill generation and routing exceeded the 5% time target",
+  "COST": "The hill batch took 7.6% longer with D0. The median routing increase was 8.6% and peak router memory rose 69%. D0 produced 2.90 million hill-days with surface events versus 1.32 million for A. Events occurring only in D0 carried 9.6% of its surface water and 1.8% of its hill sediment. Routing geometry stayed fixed.",
+  "DECISION": "Carry D0 into the R5 review as the primary sensitivity. The evidence supports a partial contribution from rock and leaves the autumn timing problem open. Full lateral diversion at the selected contacts recovers less volume. Production adoption remains on hold."
+}
