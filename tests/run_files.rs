@@ -391,6 +391,14 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
         vec!["pass-boundary", ws, "--forest-sources"],
         vec!["hillslopes", out, hill, "--pass-memory-mib", "1024"],
         vec!["watershed", ws, out, "--pass-memory-mib", "511"],
+        vec![
+            "watershed",
+            ws,
+            out,
+            "--pass-read-ahead",
+            "--pass-read-ahead",
+        ],
+        vec!["hillslopes", out, hill, "--pass-read-ahead"],
     ] {
         assert!(!invoke(dir, &args).status.success(), "{args:?}");
     }
@@ -413,6 +421,7 @@ fn connected_storm_reports_are_optional_and_do_not_change_routing() {
             "--threads",
             "1",
         ])
+        .env("WEPP_PASS_READ_AHEAD", "1")
         .env("WEPP_MC_TRACE", "1")
         .env("WEPP_CHANNEL_SEDIMENT_TRACE", "1")
         .env("WEPP_CHANNEL_RECESSION_TRACE", "1")

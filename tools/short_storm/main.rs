@@ -75,7 +75,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     println!(
         "year,day,peak_m3_s,peak_s,volume_m3,loss_m3,storage_m3,water_residual_m3,sediment_kg"
     );
-    channel::run(deck, Path::new("watershed"), 1, pass_store::DEFAULT_MIB)?;
+    channel::run(deck, Path::new("watershed"), 1, pass_store::DEFAULT_MIB, false)?;
     for hill in watershed.inputs.hillslopes_block {
         fs::remove_file(hills.join(format!("H{}.hbp", hill.hillslope_id)))?;
     }

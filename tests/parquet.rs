@@ -617,6 +617,7 @@ fn two_headwaters_and_their_confluence_publish_in_deck_order_at_any_worker_count
             "watershed",
             "parquet.toml",
             "parallel",
+            "--pass-read-ahead",
             "--threads",
             "8",
             "--pass-memory-mib",

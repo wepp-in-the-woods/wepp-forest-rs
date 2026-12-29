@@ -1140,14 +1140,16 @@ pub fn run(
     output: &Path,
     threads: usize,
     pass_mib: usize,
+    read_ahead: bool,
 ) -> Result<(), Box<dyn Error>> {
-    replay(deck, output, threads, pass_mib, None)
+    replay(deck, output, threads, pass_mib, read_ahead, None)
 }
 pub fn replay(
     deck: &Path,
     output: &Path,
     threads: usize,
     pass_mib: usize,
+    read_ahead: bool,
     resume: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
     use wepp_forest_rs::runfile;
@@ -1271,7 +1273,7 @@ pub fn replay(
         .num_threads(threads)
         .build()?;
     let (mut passes, mode) = if definition.is_some() {
-        crate::pass_store::PassStore::groundwater(&network, &calendar, &pool, pass_mib)?
+        crate::pass_store::PassStore::groundwater(&network, &calendar, &pool, pass_mib, read_ahead)?
     } else {
         crate::pass_store::PassStore::open(&network, &calendar, &pool, pass_mib, mode)?
     };

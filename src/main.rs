@@ -21,13 +21,20 @@ fn worker_count(args: &[String]) -> Result<usize, Box<dyn Error>> {
     }
 }
 
-fn watershed_options(args: &[String]) -> Result<(usize, usize), Box<dyn Error>> {
+fn watershed_options(args: &[String]) -> Result<(usize, usize, bool), Box<dyn Error>> {
     let mut threads = None;
     let mut memory = None;
-    for pair in args.chunks(2) {
-        let [flag, value] = pair else {
-            return Err(USAGE.into());
-        };
+    let mut read_ahead = false;
+    let mut rest = args;
+    while let Some((flag, tail)) = rest.split_first() {
+        if flag == "--pass-read-ahead" && !read_ahead {
+            read_ahead = true;
+            rest = tail;
+            continue;
+        }
+        let (value, next) = tail.split_first().ok_or(USAGE)?;
+        let pair = &rest[..2];
+        rest = next;
         match flag.as_str() {
             "--threads" if threads.is_none() => {
                 threads = Some(worker_count(pair)?);
@@ -45,6 +52,7 @@ fn watershed_options(args: &[String]) -> Result<(usize, usize), Box<dyn Error>> 
     Ok((
         threads.unwrap_or(worker_count(&[])?),
         memory.unwrap_or(pass_store::DEFAULT_MIB),
+        read_ahead,
     ))
 }
 
@@ -57,9 +65,9 @@ wepp-forest-rs hillslopes OUTPUT_DIR DECK.run.toml ... [--threads N] [--progress
 wepp-forest-rs totalwatsed3 OUTPUT_DIR [SUBSET.toml DEST.parquet] [--progress-json]
   One CPU. Subsets require a fresh file outside interchange.
 wepp-forest-rs write-pass DECK.run.toml > HILL.hbp
-wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N] [--pass-memory-mib N]
+wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N] [--pass-memory-mib N] [--pass-read-ahead]
   Nominal pass buffer target in MiB, default 1024, minimum 512.
-wepp-forest-rs watershed-resume pw0.run.toml CHECKPOINT OUTPUT_DIR [--threads N] [--pass-memory-mib N]
+wepp-forest-rs watershed-resume pw0.run.toml CHECKPOINT OUTPUT_DIR [--threads N] [--pass-memory-mib N] [--pass-read-ahead]
 wepp-forest-rs pass-boundary pw0.run.toml
 wepp-forest-rs inputs SLOPE.slp CLIMATE.cli[.parquet] SOIL MANAGEMENT.man
 wepp-forest-rs export-soil SOIL.yaml
@@ -173,18 +181,19 @@ fn run() -> Result<(), Box<dyn Error>> {
             hillslopes::run(output, files)?;
         }
         [cmd, deck, checkpoint, out, rest @ ..] if cmd == "watershed-resume" => {
-            let (threads, memory) = watershed_options(rest)?;
+            let (threads, memory, read_ahead) = watershed_options(rest)?;
             channel::replay(
                 Path::new(deck),
                 Path::new(out),
                 threads,
                 memory,
+                read_ahead,
                 Some(Path::new(checkpoint)),
             )?;
         }
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
-            let (threads, memory) = watershed_options(rest)?;
-            channel::run(Path::new(deck), Path::new(out), threads, memory)?;
+            let (threads, memory, read_ahead) = watershed_options(rest)?;
+            channel::run(Path::new(deck), Path::new(out), threads, memory, read_ahead)?;
         }
         [cmd, deck] if cmd == "write-pass" => {
             wepp_forest_rs::continuous::write_pass(Path::new(deck), &mut std::io::stdout().lock())?;
@@ -322,11 +331,23 @@ mod tests {
                 n.to_string(),
             ];
             for _ in 0..2 {
-                assert_eq!(watershed_options(&args).unwrap(), (3, n));
+                assert_eq!(watershed_options(&args).unwrap(), (3, n, false));
+                for pos in [0, 2, 4] {
+                    let mut flags = args.to_vec();
+                    flags.insert(pos, "--pass-read-ahead".into());
+                    assert_eq!(watershed_options(&flags).unwrap(), (3, n, true));
+                }
                 args.rotate_left(2);
             }
         }
+        assert!(!watershed_options(&[]).unwrap().2);
+        let (_, mib, enabled) = watershed_options(&["--pass-read-ahead".into()]).unwrap();
+        assert!(enabled && mib == 1024);
         for flags in [
+            "--pass-read-ahead --pass-read-ahead",
+            "--pass-read-ahead false",
+            "--pass-read-ahead=1",
+            "--pass-memory-mib --pass-read-ahead",
             "--pass-memory-mib",
             "--pass-memory-mib 511",
             "--pass-memory-mib 512 --pass-memory-mib 512",

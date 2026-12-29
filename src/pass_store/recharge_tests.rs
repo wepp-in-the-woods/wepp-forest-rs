@@ -1,4 +1,4 @@
-// Manual shared cross-repository qualification. No model or pass generation.
+//! Recharge replay, cache boundaries and the manual cross-repository fixture suite.
 use super::hbp::{self, recharge};
 use crate::pass_boundary::recharge_shards;
 use serde_json::Value;
@@ -122,4 +122,105 @@ fn gw3_consumers() {
     // Relabel the actual bytes so the filename cannot mask an embedded-ID error.
     let bad = fs::read(root.join("fixtures/valid/H2.hbp")).unwrap();
     assert!(recharge::read(&bad, 1).is_err());
+}
+
+// Two years, a leap-day storm and a dry hill, with no model generation in CI.
+#[test]
+fn recharge_read_ahead_is_optional_and_preserves_calendar_and_retry() {
+    use super::{Network, PassStore};
+    use wepp_forest_rs::runfile::{Pass, Watershed};
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixtures = root.join("docs/work-packages/20261228_groundwater/gw2/fixtures/valid");
+    let dir = tempfile::tempdir().unwrap();
+    let mut inputs = Watershed::read(&root.join("examples/run-files/pw0.run.toml"))
+        .unwrap()
+        .inputs;
+    inputs.hillslopes_block = (1..=2)
+        .map(|id| Pass {
+            hillslope_id: id,
+            pass_file: format!("H{id}.hbp").into(),
+        })
+        .collect();
+    fs::write(dir.path().join("pw0.str"), "99.1\n2 1 2 0 0 0 0 0 0 0\n").unwrap();
+    let network = Network::open(&dir.path().join("pw0.run.toml"), &inputs).unwrap();
+    let originals = [1, 2].map(|i| fs::read(fixtures.join(format!("H{i}.hbp"))).unwrap());
+    let restore = || {
+        for (path, bytes) in network.passes.iter().zip(&originals) {
+            fs::write(path, bytes).unwrap();
+        }
+    };
+    let calendar: Vec<_> = (1..=365)
+        .map(|d| (2023, d))
+        .chain((1..=366).map(|d| (2024, d)))
+        .collect();
+    for workers in [1, 2] {
+        restore();
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(workers)
+            .build()
+            .unwrap();
+        let open = |cache| {
+            PassStore::groundwater(&network, &calendar, &pool, 512, cache)
+                .unwrap()
+                .0
+        };
+        let mut single = open(false);
+        let mut cached = open(true);
+        assert_eq!(single.batch, 1..1);
+        assert_eq!(cached.batch, 1..2);
+        assert_eq!(single.years[1].stored, 0);
+        assert_eq!(cached.years[0].stored, 0);
+        assert_eq!(
+            cached.years[1].stored,
+            cached
+                .recharge
+                .iter()
+                .map(|h| h.stored.len())
+                .sum::<usize>()
+        );
+        for (i, h) in cached.recharge.iter().enumerate() {
+            assert_eq!(h.stored, originals[i][h.shard.index.range(1).unwrap()]);
+        }
+        for store in [&mut single, &mut cached] {
+            store.start_day(0).unwrap();
+            assert_eq!(store.get(0, 364).recharge, 40.);
+        }
+        let mut changed = originals[0].clone();
+        changed[cached.recharge[0].shard.index.range(1).unwrap().start] ^= 1;
+        fs::write(&network.passes[0], changed).unwrap();
+        fs::write(&network.passes[1], []).unwrap();
+        cached.start_day(365).unwrap();
+        let error = single.start_day(365).unwrap_err().to_string();
+        assert!(
+            error.contains("hill 1 year 2024") && error.contains("changed"),
+            "{error}"
+        );
+        assert_eq!(single.dates, 0..365);
+        restore();
+        single.start_day(365).unwrap();
+        assert_eq!(cached.get(0, 730).recharge, 2.5);
+        assert!(cached.get(0, 365 + 59).arrivals().is_some());
+        for i in 0..2 {
+            assert!(single.recharge[i].stored.is_empty());
+            assert!(cached.recharge[i].stored.is_empty());
+            for d in 365..731 {
+                assert_eq!(single.get(i, d).recharge, cached.get(i, d).recharge);
+                assert_eq!(single.get(i, d).arrivals(), cached.get(i, d).arrivals());
+            }
+        }
+        // Even retained bytes must match the digest accepted at preflight.
+        let mut damaged = open(true);
+        damaged.start_day(0).unwrap();
+        damaged.recharge[0].stored[0] ^= 1;
+        assert!(
+            damaged
+                .start_day(365)
+                .unwrap_err()
+                .to_string()
+                .contains("changed")
+        );
+        damaged.start_day(365).unwrap();
+        assert_eq!(damaged.get(0, 730).recharge, 2.5);
+    }
 }

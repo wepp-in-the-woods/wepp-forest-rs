@@ -132,9 +132,13 @@ impl Year {
                 _ => size_of::<Arrivals>() + size_of::<[f32; 24]>(),
             };
         let rows = self.days * size_of::<Day>() + usize::from(range.events) * event;
+        self.account(range.stored.len(), rows)
+    }
+
+    fn account(&mut self, stored: usize, rows: usize) -> Result<(), Box<dyn Error>> {
         self.stored = self
             .stored
-            .checked_add(range.stored.len())
+            .checked_add(stored)
             .ok_or("HBP stored size overflow")?;
         self.decoded = self
             .decoded
@@ -179,6 +183,16 @@ fn batch_end(years: &[Year], start: usize, limit: usize) -> usize {
     years.len()
 }
 
+fn read_blocks(path: &Path, span: std::ops::Range<usize>) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(span.start as u64))?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(span.len())?;
+    bytes.resize(span.len(), 0);
+    file.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
 impl Hill<'_> {
     fn load(
         &mut self,
@@ -190,12 +204,7 @@ impl Hill<'_> {
         let ranges = self.index.years();
         let first = ranges[start].stored.start;
         if j == start {
-            let len = ranges[end - 1].stored.end - first;
-            let mut file = File::open(self.path)?;
-            file.seek(SeekFrom::Start(first as u64))?;
-            self.stored.try_reserve_exact(len)?;
-            self.stored.resize(len, 0);
-            file.read_exact(&mut self.stored)?;
+            self.stored = read_blocks(self.path, first..ranges[end - 1].stored.end)?;
         }
         let range = &ranges[j].stored;
         let records = self
@@ -211,6 +220,7 @@ impl Hill<'_> {
 
 struct Recharge {
     shard: crate::pass_boundary::RechargeShard,
+    stored: Vec<u8>,
     days: Vec<Day>,
     digest: [u8; 32],
 }
@@ -388,58 +398,62 @@ impl<'a> PassStore<'a> {
             return Ok(());
         }
         let j = self.next_year;
-        if !self.recharge.is_empty() {
-            if j > 0 {
-                for h in &mut self.recharge {
-                    h.days = Vec::new();
-                }
-                self.pool.install(|| {
-                    self.recharge
-                        .par_iter_mut()
-                        .try_for_each(|h| -> Result<(), String> {
-                            h.days = h
-                                .shard
-                                .year(j)
-                                .map_err(|e| e.to_string())?
-                                .into_iter()
-                                .map(convert)
-                                .collect();
-                            Ok(())
-                        })
-                })?;
-            }
-            self.dates = day..day + self.years[j].days;
-            self.next_year += 1;
+        // The complete recharge scan already decoded the first year.
+        if j == 0 && !self.recharge.is_empty() {
+            self.dates = day..day + self.years[0].days;
+            self.next_year = 1;
             return Ok(());
         }
         let refill = j == self.batch.end;
-        // Drop all previous allocations before any worker starts a new batch.
-        for hill in &mut self.hills {
-            hill.days = Vec::new();
-            if refill {
-                hill.stored = Vec::new();
-            }
-        }
         let batch = if refill {
             j..batch_end(&self.years, j, self.limit)
         } else {
             self.batch.clone()
         };
         let year = &self.years[j];
+        // Release the entire previous allocation before any worker refills.
+        for (days, stored) in self
+            .hills
+            .iter_mut()
+            .map(|h| (&mut h.days, &mut h.stored))
+            .chain(
+                self.recharge
+                    .iter_mut()
+                    .map(|h| (&mut h.days, &mut h.stored)),
+            )
+        {
+            *days = Vec::new();
+            if refill {
+                *stored = Vec::new();
+            }
+        }
         let error = self.pool.install(|| {
-            self.hills
-                .par_iter_mut()
-                .enumerate()
-                .find_map_first(|(i, hill)| {
-                    hill.load(batch.start, batch.end, j, self.mode)
-                        .err()
-                        .map(|e| format!("HBP hill {} year {}: {e}", i + 1, year.calendar))
-                })
+            let failure = |i: usize, e: Box<dyn Error>| {
+                format!("HBP hill {} year {}: {e}", i + 1, year.calendar)
+            };
+            if self.recharge.is_empty() {
+                self.hills
+                    .par_iter_mut()
+                    .enumerate()
+                    .find_map_first(|(i, h)| {
+                        h.load(batch.start, batch.end, j, self.mode)
+                            .err()
+                            .map(|e| failure(i, e))
+                    })
+            } else {
+                self.recharge
+                    .par_iter_mut()
+                    .enumerate()
+                    .find_map_first(|(i, h)| h.load(&batch, j, refill).err().map(|e| failure(i, e)))
+            }
         });
         if let Some(error) = error {
+            // A later cached block may fail its own digest. Retry from disk.
+            if !refill {
+                self.batch.end = j;
+            }
             return Err(error.into());
         }
-        // A failed refill must retry from disk with fresh buffers.
         self.batch = batch;
         self.next_year += 1;
         self.dates = day..day + year.days;
@@ -993,10 +1007,7 @@ mod tests {
 impl crate::pass_boundary::RechargeShard {
     pub fn year(&self, offset: usize) -> Result<Vec<hbp::recharge::Day>, Box<dyn Error>> {
         let range = self.index.range(offset)?;
-        let mut file = File::open(&self.path)?;
-        file.seek(SeekFrom::Start(range.start as u64))?;
-        let mut bytes = vec![0; range.len()];
-        file.read_exact(&mut bytes)?;
+        let bytes = read_blocks(&self.path, range)?;
         self.index.decode(offset, &bytes).map_err(|e| {
             format!(
                 "{} hill {} year index {offset}: {e}",
@@ -1045,6 +1056,36 @@ fn convert(row: hbp::recharge::Day) -> Day {
     }
     d
 }
+impl Recharge {
+    // The 3.0 layout parser guarantees contiguous annual blocks. The first
+    // year is already decoded, so its bytes never occupy the read-ahead buffer.
+    fn span(&self, start: usize, end: usize) -> Result<std::ops::Range<usize>, Box<dyn Error>> {
+        let index = &self.shard.index;
+        Ok(index.range(start)?.start..index.range(end - 1)?.end)
+    }
+
+    fn load(
+        &mut self,
+        batch: &std::ops::Range<usize>,
+        j: usize,
+        refill: bool,
+    ) -> Result<(), Box<dyn Error>> {
+        let span = self.span(batch.start, batch.end)?;
+        if refill {
+            self.stored = read_blocks(&self.shard.path, span.clone())?;
+        }
+        let range = self.shard.index.range(j)?;
+        let bytes = &self.stored[range.start - span.start..range.end - span.start];
+        let rows = self.shard.index.decode(j, bytes)?;
+        // Annual mode only needs a temporary buffer per active decoder.
+        if j + 1 == batch.end {
+            self.stored = Vec::new();
+        }
+        self.days = rows.into_iter().map(convert).collect();
+        Ok(())
+    }
+}
+
 impl<'a> PassStore<'a> {
     /// Full precision HBP area for a zero-based recharge hill.
     pub fn recharge_area(&self, i: usize) -> f64 {
@@ -1061,6 +1102,7 @@ impl<'a> PassStore<'a> {
         calendar: &[(i32, u16)],
         pool: &'a rayon::ThreadPool,
         mib: usize,
+        read_ahead: bool,
     ) -> Result<(Self, SedimentMode), Box<dyn Error>> {
         use crate::pass_boundary::RechargeShard;
         use sha2::{Digest, Sha256};
@@ -1069,10 +1111,13 @@ impl<'a> PassStore<'a> {
             .map(|c| Year {
                 calendar: c[0].0,
                 days: c.len(),
+                separate: !read_ahead,
                 ..Default::default()
             })
             .collect();
-        let mut recharge = Vec::new();
+        let limit = mib * MIB;
+        let mut cached_end = 1;
+        let mut recharge: Vec<Recharge> = Vec::new();
         let mut areas = Vec::new();
         // Keep the validated first year. Later reads recheck each block digest.
         for chunk in network.passes.chunks(pool.current_num_threads()) {
@@ -1110,27 +1155,53 @@ impl<'a> PassStore<'a> {
                                     index,
                                     path: path.clone(),
                                 },
+                                stored: Vec::new(),
                                 days,
-                                digest: Sha256::digest(bytes).into(),
+                                digest: Sha256::digest(&bytes).into(),
                             },
                             counts,
+                            read_ahead.then_some(bytes),
                         ))
                     })
                     .collect::<Vec<_>>()
             });
             for result in scanned {
-                let (r, counts) = result?;
-                for (year, (n, events)) in years.iter_mut().zip(counts) {
+                let (mut r, counts, bytes) = result?;
+                for (j, (year, (n, events))) in years.iter_mut().zip(counts).enumerate() {
                     if n != year.days {
                         return Err("incomplete pass calendar".into());
                     }
-                    year.decoded += n * size_of::<Day>()
+                    let stored = if read_ahead && j > 0 {
+                        r.shard.index.range(j)?.len()
+                    } else {
+                        0
+                    };
+                    let rows = n * size_of::<Day>()
                         + events
                             * (size_of::<Surface>()
                                 + size_of::<Arrivals>()
                                 + size_of::<[f32; 24]>());
+                    year.account(stored, rows)?;
                 }
                 admit(&years, mib)?;
+                if let Some(bytes) = bytes {
+                    // As more hills are admitted the common prefix can only
+                    // shrink. Keep it from the scan instead of reopening files.
+                    let end = batch_end(&years, 0, limit);
+                    if end < cached_end {
+                        for h in &mut recharge {
+                            let len = if end == 1 { 0 } else { h.span(1, end)?.len() };
+                            h.stored.truncate(len);
+                            h.stored.shrink_to_fit();
+                        }
+                    }
+                    cached_end = end;
+                    if end > 1 {
+                        let span = r.span(1, end)?;
+                        r.stored.try_reserve_exact(span.len())?;
+                        r.stored.extend_from_slice(&bytes[span]);
+                    }
+                }
                 areas.push(r.shard.index.area_m2 as f32);
                 recharge.push(r);
             }
@@ -1145,8 +1216,8 @@ impl<'a> PassStore<'a> {
                 pool,
                 mode,
                 years,
-                limit: mib * MIB,
-                batch: 0..0,
+                limit,
+                batch: 1..cached_end,
                 next_year: 0,
                 dates: 0..0,
             },
