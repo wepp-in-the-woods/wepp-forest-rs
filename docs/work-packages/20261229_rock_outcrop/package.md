@@ -6,7 +6,7 @@
 
 ## Scientific question
 
-Does representing the actual downslope sequence of soil, shallow contacts and exposed rock improve Cedar's autumn flood response without losing summer storage or degrading other basins? How much comes from local runoff, displacement of upslope lateral water, subsequent reinfiltration or changes in vegetation and armor?
+Does representing the actual downslope sequence of soil, shallow contacts and exposed rock improve Cedar's autumn flood response without losing summer storage or degrading other basins? How much comes from local runoff, displacement of upslope lateral water, subsequent reinfiltration or surface armor under the existing vegetation?
 
 Keep the forcing fixed through the scientific decision. Introduce the new climate workflow during implementation and verify its effects separately. A better hydrograph with different weather cannot establish a geological mechanism.
 
@@ -21,7 +21,7 @@ Use archived outputs first, then scratch inputs and experimental Forest-RS build
 | R0 | Reproduce the current soil assignments, survey inventory, area and flood controls. Publish a keyed transition list with exceptions. | `r0/inventory.html` · Watershed maps, component tables and storage accounting |
 | R1 | Reconstruct the **full identified hillslope set** with spatial soil assignments and complete controls. Explain differences by terrain, location and material. | `r1/hillslopes.html` · Linked maps, longitudinal profiles, horizon sections and event selector |
 | R2 | Isolate soil depth, local rock supply and lateral resurfacing. Follow water to the next infiltrating soil or hill outlet. | `r2/transfers.html` · Hourly flux diagrams and cumulative volume ledgers by OFE and cell |
-| R3 | Test existing Armored Bare and partial exposure over the same geology. Quantify changes in water, cover and sediment supply. | `r3/armor.html` · Paired water, energy, erosion, deposition and transport plots |
+| R3 | Compare surface armor over the same geology with [vegetation cover held fixed](cover.md). Quantify water and sediment supply. | `r3/armor.html` · Paired water, energy, erosion, deposition and transport plots |
 | R4 | Route retained candidates across Cedar. Compare event shape, seasonal storage, annual partition, sediment, speed and memory. | `r4/cedar.html` · Observed and simulated outlet hydrographs, duration curves and event distributions |
 | R5 | Synthesize evidence, sensitivity bounds, failed alternatives and costs. Identify the smallest defensible implementation. | `r5/decision.html` · Comparison matrix with linked cases, tradeoffs and unresolved questions |
 
@@ -54,6 +54,8 @@ For each hill preserve all OFEs and slope breakpoints. Plot elevation against ph
 
 Reconstruct **two distinct quantities**. The share of pixels in map unit 61829 differs from the share of exposed rock in those pixels. Estimate OFE exposure as the sum over map units of footprint area fraction times mapped outcrop component fraction. Verify reported shares of 55% in 61829 and 25% in 61859. Retain unmapped shares and uncertainty. Soil components are not spatially resolved inside a survey polygon. Keep rubble, coarse fragments, soil over shallow bedrock and exposed rock separate.
 
+**Cover decision.** Keep the assigned vegetation and canopy inputs in R1–R5 and the corresponding production design. Do not convert a forest OFE to Armored Bare or cap tree cover at the soil-bearing fraction. Plot the [NLCD, MRLC and RAP comparisons](cover.md) as context in R1 and R3. The observed differences do not supply a canopy correction. Verify unchanged cover and management inputs alongside the hydraulic and erosion contrasts.
+
 ### R2–R3 · Attribution and invariants
 
 Run matched histories from the initial state. Inspect October 1994 and November 1999 in detail and summarize the existing autumn windows across the cohort. Retain both generated surface runoff and terminal delivery. Test a small analytical plane first, including unequal areas, a shallow receiver, zero soil, thaw, a terminal outcrop and outcrop followed by deep soil.
@@ -64,7 +66,7 @@ Run matched histories from the initial state. Inspect October 1994 and November 
 | B → C · Honor geological contacts | Remove fictitious mineral horizons and prevent their reintroduction through depth expansion. Keep the original conductivity test for real soil. Label whole-OFE consequences of dominant outcrop explicitly. |
 | C → D · Fractional exposure | Restore the representative soil-bearing component on the remaining area. Quantify storage and local infiltration separately. Include a fully exposed end member. |
 | D · Connectivity bounds | Compare recorded inflow with local supply alone and with a conservative resurfacing case. Use the same opening stocks for diagnostic exchanges. Account for water that reinfiltrates, arrives later or remains stored. |
-| D → E · Armored surface | Hold geology and canopy fixed first. Isolate armor, then test the consequences of changing management and canopy. Compare the existing whole-unit Armored Bare treatment separately. |
+| D → E · Armored surface | Hold geology, forest management and vegetation cover fixed. Vary surface armor and sediment availability on the exposed fraction only. Retain existing whole-unit Armored Bare assignments as controls. |
 
 - Close water by volume at each transfer. Track input by origin, donor debit, receiver credit, any blocked outflow, surface return time, reinfiltration, terminal lateral delivery, basal recharge, snow, ice, ET and storage change. Distinguish restrictive-layer transmission from profile depth. Never count the same incoming volume as lateral delivery and surface return. Preserve HBP 3.0 ownership.
 - D6's [overlap map](../../../src/continuous/d6.rs) expects a positive receiving cell. Test an explicit soil-free boundary before calling it. An empty mineral profile is different from a shallow last cell. For an impermeable end member, route admitted lateral arrivals without a soil receiver to the surface at the earliest causal exchange. Bound partial connectivity separately. Component percentages alone cannot locate interception paths.
@@ -108,10 +110,26 @@ After R5 approval, establish one integration manifest across WEPPpy, wepppyo3, c
 
 | Builder choice | Prepared weather per series | CLIGEN-RS generation profile | Forest input |
 | --- | --- | --- | --- |
-| Daily (choice v1, recommended default) | One mapped daily Parquet including humidity | `observed_parquet_v1` | Standalone `.cli.parquet` **schema v2**, smoothed temperature |
-| Hourly temperature with ERA5-Land (choice v2) | Same daily data plus UTC hourly air Parquet | `observed_hourly_parquet_v1` | Standalone `.cli.parquet` **schema v3** with `hourly_air_c`, omit `inputs.hourly_temperature` |
+| Daily (choice v1, recommended default) | One mapped daily Parquet supplying humidity extrema or Daymet vapor pressure | `observed_parquet_v1` | Standalone `.cli.parquet` **schema v2**, smoothed temperature |
+| Hourly temperature with ERA5-Land (choice v2) | Same daily humidity inputs plus UTC hourly air Parquet | `observed_hourly_parquet_v1` | Standalone `.cli.parquet` **schema v3** with `hourly_air_c`, omit `inputs.hourly_temperature` |
 
 [Forest accepts text, v2 and v3](../../run-files/v1/README.md#climate-parquet-v2). Raw climate Parquet **schema v1 is unsupported**. Preserve existing projects' text route. If v1 is intended to mean historical CLIGEN text, identify that explicitly and add a matched typed daily comparator before attributing differences to hourly timing. Never alias v2 schema to hourly weather.
+
+#### Daily humidity extrema for both choices
+
+**Operator decision for disturbed-oss.** Require a daily humidity pair on every forcing date in the generated climate, including `observed_parquet_v1` with smoothed temperature. The hourly option uses the identical pair. Daily dew point alone is insufficient as the observed source policy. Keep the scalar dew point for existing melt and ET calculations. The current WEPPpy adapters at `0f916a89a` already map gridMET RH extrema but bind Daymet and historic PRISM to `daily_tdew_v1`. That binding can synthesize RH extrema from dew point but discards the opportunity to use source VP or VPD. Change those bindings for the new preset. Preserve historical projects.
+
+Use [Forest's MELODIST H4 calculation](../../run-files/v1/README.md#hourly-humidity-for-precipitation-phase) for the paired study. Record the input method and generated `humidity_method` separately. The proposed mappings use liquid saturation pressure `es(T)` in Pa and temperatures in °C.
+
+| Daily source | Observed producer path | Generated pair for `melodist_h4_v1` |
+| --- | --- | --- |
+| gridMET | Map the supplied `rhmin_pct` and `rhmax_pct` directly with `melodist_h4_v1`. | Preserve both supplied extrema in percent. |
+| Daymet | Supply the original positive `vp_pa` with `daily_vp_v1`. Reuse CLIGEN-RS's existing conversion under constant daily vapor pressure. | RHmax = min(100, 100 × VP / es(Tmin)). RHmin = min(100, 100 × VP / es(Tmax)). Mark both as derived. |
+| Historic PRISM | Convert VPDmin and VPDmax to Pa using declared units. Prepare both RH columns in WEPPpy and bind `melodist_h4_v1`. | RHmax = 100 × (1 − VPDmin / es(Tmin)). RHmin = 100 × (1 − VPDmax / es(Tmax)). |
+
+For PRISM, carry the [D7a endpoint exception](../20261227_subsurface_hydrology/d7a/prism/h4.py) as a candidate for R6 review. Flag reversed deficits and impossible RH pairs. Where the approved exception applies, derive both endpoints from the day's mean dew point using VP = es(Tdew), log the date, original values, reason and replacement, and report the frequency. Reject missing source fields or unresolved pairs. Never silently substitute a dew-point-only series. Preserve the historical experiment separately from the proposed producer policy.
+
+**Acceptance.** Check `0 < rhmin_pct ≤ rhmax_pct ≤ 100` and the method in every effective hill and channel artifact, including padded dates. Compare v2 and v3 pairs on the same daily source. Hold scalar dew point and air temperature fixed while varying a valid RH pair in a wet near-freezing fixture. Verify the predicted H4 vapor pressure and Harder–Pomeroy partition independently, including the receiving day's pair after midnight. Verify unchanged daily melt and ET inputs. Distinguish source-provided, derived, saturation-capped and exception days in receipts.
 
 **C1 · Capabilities and selection, R6.** Use the [WEPP sidecar pattern](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/schemas/wepp-executable-selection-contract.md) with the existing approved CLIGEN release inventory. Require a digest-bound, versioned CLIGEN sidecar declaring supported generation profiles, input bindings, output schemas, hourly variables, reconstruction method and required clock. Verify release identity, trusted path, digest and schema independently of the declarations. Require compatible reader declarations in both Forest executables. Intersect these capabilities with source coverage and deployed builder availability. Do not infer support from a filename, version ordering or an adjacent unchecked JSON file. The installed 6.0.0 contract alone does not establish hourly support.
 
@@ -120,7 +138,7 @@ Show availability and reasons in Builder. Persist one validated choice in the ex
 **C2 · ERA5-Land builder, R7–R9.** WEPPpy owns acquisition and preparation. Begin with the prior [ERA5-Land timing experiment](../20261225_climate_v2/timing/README.md) and [six-airport results](../20261225_climate_v2/package.md). The cligen-rs H4 handoff is local revision `b63800b` on `feat/observed-hourly-parquet`, specification `docs/specifications/SPEC-OBSERVED-HOURLY-PARQUET.md`. Verify a published capable executable before deployment.
 
 1. Build one reusable hourly 2 m air-temperature pipeline for **Daymet, gridMET and historic PRISM**, using existing centroid and spatially distributed daily adapters. Record product, provider, retrieval identity, coordinates, sampling rule, elevation, input units, timezone, masks, dates and checksums. Select and record one consistent donor mapping per series. Compare nearest cell with interpolation on relief and boundary cases before freezing the rule. Deduplicate by source cell, time span and revision. Batch by tile and time block, support resumable acquisition, bound concurrency and measure requests, bytes, storage and wall time.
-2. Preserve the daily source's precipitation, extrema, solar, wind, humidity and observation masks. Document Daymet calendar padding and vapor pressure handling, gridMET RH endpoints and dew-point policy, and PRISM daily dew point and the validated treatment of VPD. Reject reversed extrema and diagnose unsupported humidity pairs at the producer. Freeze the **same** daily transformations, seed and station across each comparison. Verify scaling and any existing floors exactly once. No hidden precipitation adjustment.
+2. Preserve the daily source's precipitation, extrema, solar, wind, humidity and observation masks. Document calendar padding and enforce the [daily humidity rules](#daily-humidity-extrema-for-both-choices) before publishing either choice. Reject reversed extrema and diagnose unsupported humidity pairs at the producer. Freeze the **same** daily transformations, seed and station across each comparison. Verify scaling and any existing floors exactly once. No hidden precipitation adjustment.
 3. Prepare one daily Parquet and, for hourly only, one ordered hourly Parquet per distinct series. Bind column names and units through the generator runspec. Include UTC padding for local year boundaries, then slice exact interval starts. Use a fixed local standard offset, 24 slots per Gregorian date, leap days and complete end dates. Reject gaps, duplicates, nonfinite values, DST drift and time shifts. Preserve daily mask semantics. Archive the actual files, station, runspec, source identities and digests for offline regeneration.
 4. CLIGEN-RS alone bounds and smooths donor temperature to the daily extrema. Forest consumes the standalone output offline. This first hourly option changes air temperature timing for snow, frost and phase. Rainfall timing stays with CLIGEN. Humidity retains its daily-source reconstruction. Hourly precipitation, measured hourly humidity, new radiation forcing and ET revisions remain separate decisions.
 
@@ -142,15 +160,17 @@ Use a paired attribution sequence on Forest. First compare R5 scratch and produc
 
 ## Decisions for review
 
+The operator settled two requirements on 29 December 2026. Preserve existing vegetation cover over outcrop-bearing terrain and require daily humidity extrema for both climate options. The implementation choices below remain open.
+
 | Decision | Recommendation | Needed by |
 | --- | --- | --- |
 | Scope of R1 | Full transition union and matched controls. Include every contact and all original slope segments. | R0 manifest |
 | How to represent uncertain connectivity | Start with lower and upper bounds. Require evidence before selecting a fractional interception rule or bedrock leakage parameter. | R5 |
-| What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Keep manual land use and canopy unless supported by evidence. | R5 |
+| What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Preserve assigned vegetation and manual land use. | R5 |
 | Meaning of v1 and v2 | Name the UI choices Daily and Hourly temperature. Use typed schemas v2 and v3 respectively. Keep historical text as a separate compatibility route. | R6 |
 | Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |
 | ERA5 product and variables | Begin with ERA5-Land temperature only. Confirm coverage, sampling and data hosting. Preserve each daily supplier's precipitation and humidity. | R6 |
-| Revised map and preset | Use a versioned derivative of disturbed-rs for disturbed-oss. Decide which classes and manual selections change after R3. | R6 |
+| Revised map and preset | Use a versioned derivative of disturbed-rs for disturbed-oss. Review armor eligibility on natural Bare after R3. Keep forest selections intact. | R6 |
 | Deployment and acceptance | Confirm Forest target and owner, Blackwood protection margins, cost budget and independent validation basin. | Before R10 packaging |
 
 These recommendations remain open for review. This roadmap schedules work and makes no change to production defaults.
