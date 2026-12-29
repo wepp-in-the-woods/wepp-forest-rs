@@ -1,5 +1,7 @@
 # HBP 3.0 · Hillslope recharge contract
 
+For the optional watershed read strategy, see [compressed read-ahead](hbp-read-ahead.md). The 3.0 byte contract is unchanged.
+
 **Frozen GW2 contract · 28 December 2026 · [Groundwater design](groundwater.md#pass-boundary)**
 
 Use **major 3, minor 0** of the hillslope binary pass (HBP) for one

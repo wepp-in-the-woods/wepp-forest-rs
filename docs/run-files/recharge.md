@@ -35,6 +35,23 @@ initial_shallow_fraction = 0.0
 local_return_fraction = 1.0
 ```
 
+## Reading passes on network storage
+
+The 3.0 watershed reader validates every pass and keeps its first year decoded. By default it reopens each hill file once for every later year. Raising `--pass-memory-mib` alone raises the admission limit for a large decoded year. It leaves that read schedule unchanged.
+
+For NFS or other storage with expensive file opens, add `--pass-read-ahead` once after the paths. Both commands accept the flag before or after `--threads N` and `--pass-memory-mib N`.
+
+```sh
+wepp-forest-rs watershed runs/pw0.run.toml output --pass-read-ahead --pass-memory-mib 4096 --threads 8
+wepp-forest-rs watershed-resume runs/pw0.run.toml output/interchange/1981-01-01.groundwater.restart.json resumed --pass-read-ahead
+```
+
+The second example assumes a 1980 start and an annual checkpoint with the paired channel file. The same executable can restart across different buffer settings. Keep the binary that produced the checkpoint. A change of executable changes its identity.
+
+The flag retains consecutive compressed years in memory and decodes one year at a time. The nominal budget defaults to 1,024 MiB with a minimum of 512 MiB. Leave extra room for validation, worker scratch space, routing and reports. A history that fits needs one open per hill. A longer history needs another open per hill at each refill. Large local runs may prefer the lower memory footprint of the default. See the [buffer contract](../requirements/hbp-read-ahead.md) and [measurements](../work-packages/20261228_groundwater/read_ahead/README.md).
+
+This is a standalone operational flag. It has no run-file setting, environment variable, effect on HBP bytes or role in choosing a groundwater model. Existing launchers can continue omitting it. Older executables may reject the new spelling. HBP 2.x already batches years automatically.
+
 ## Reports, restart and rollback
 
 Read `H<ID>.recharge.parquet` for bottom drainage, `reach_groundwater.parquet` for the reach ledger and `gauge_groundwater.parquet` and `gauge_interval.parquet` for discharge, sediment and concentration. All water amounts are m³. Deep storage is cumulative loss since initialization. Counting both deep seepage and its storage increment in a basin budget would double count the water. See [field definitions](../work-packages/20261228_groundwater/gw7a/interfaces.json).

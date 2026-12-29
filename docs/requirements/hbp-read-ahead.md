@@ -8,6 +8,32 @@ second on-disk copy of the passes. A larger memory allowance should buy
 more consecutive years per read. The [pass store](../../src/pass_store.rs)
 uses the routing pool at year boundaries. No dedicated reader thread is required.
 
+## HBP 3.0 extension · 29 December 2026
+
+The [recharge reader](hbp-recharge.md) uses the same annual planner when
+`--pass-read-ahead` is present on `watershed` or `watershed-resume`.
+The flag takes no value. HBP 2.x always uses the existing planner.
+The memory target and read strategy are operational. Neither changes
+a generation receipt, model setting or checkpoint identity.
+
+- By default 3.0 charges the largest decoded year for admission. A decoder
+  reads one later block into transient workspace and releases it on decode.
+  Increasing the target alone does not enable caching.
+- With read-ahead, reserve the largest decoded year in each batch plus the
+  original compressed ranges retained for it. The validation pass already
+  decoded year one, so its compressed length contributes zero. Start with
+  the longest common prefix that fits. As further hills are validated,
+  trim previously retained prefixes to the new common end. The final end
+  is independent of worker count. Release all old buffers before refilling.
+- Each subsequent batch requires one contiguous read per hill. The 3.0
+  parser validates block adjacency. Decode only the current year and
+  check it against its preflight SHA-256, including on cache hits.
+  A failed load leaves the calendar unchanged. Retry the failed year
+  with fresh bytes. The diagnostic `pass-boundary` command remains annual.
+
+See [release checks and measured opens](../work-packages/20261228_groundwater/read_ahead/README.md).
+The original 2.x design and common requirements follow.
+
 ## Workloads and boundaries
 
 - Optimize first for watersheds with **1–1,000 hillslopes**. Include short

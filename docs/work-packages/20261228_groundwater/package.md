@@ -2,6 +2,8 @@
 
 **29 December 2026 · [GW8](gw8/README.md) complete · Awaiting operator review**
 
+**[HBP 3.0 read-ahead](read_ahead/README.md)** · Pre-merge follow-up at `a5f9c2bc`. Both watershed commands accept `--pass-read-ahead`. Annual reads remain the 3.0 default. On Blackwood Rule, a 4 GiB pass budget reduced HBP opens from 27,646 to 601 with identical model output. The GW8 report below retains its original revisions.
+
 **[Interactive qualification report](qualification.html)** · [Methods](gw8/methods.md) · [Timing evidence](gw8/results/runtime.csv) · [New-project contract](../../run-files/recharge.md)
 
 Recommend the revised 3.0 return for new eligible projects. All eight speed tests passed and 37,867,830 common hill-days matched. Daily discharge responses depend on the lower boundary and evaluation period. All 15 Blackwood comparisons miss the observed events of at least 100 tonnes. This change preserves the groundwater contribution to channel hydraulics. It does not resolve sediment delivery.

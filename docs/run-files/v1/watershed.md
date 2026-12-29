@@ -174,6 +174,11 @@ To inspect incoming fluxes without routing, run `wepp-forest-rs pass-boundary ru
 
 ### Pass memory
 
+V1 controls retain automatic HBP 2.x read-ahead. The new
+`--pass-read-ahead` switch has no additional effect on those passes.
+See [HBP 3.0](../recharge.md#reading-passes-on-network-storage) for the
+opt-in behavior on recharge projects.
+
 To change the nominal target for stored HBP data and one decoded year,
 append `--pass-memory-mib N` once after the two paths. It can precede or
 follow `--threads N`. Use an integer of at least 512 MiB. Omitting the

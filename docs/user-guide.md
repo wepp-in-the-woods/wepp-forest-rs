@@ -283,17 +283,20 @@ Within each reach, the model still advances in order with two sediment
 updates per flowing ten-minute interval. The shape of the channel network
 limits how many workers can run at once.
 
-The watershed reader validates the original HBP files, then reads as many
-adjacent years together as fit its target. It keeps one decoded year for
-routing. Both input and output can be on NFS. No pass scratch directory
-or cleanup job is needed. Allow disk space for reports and publication.
+The watershed reader validates the original HBP files and keeps one
+decoded year for routing. HBP 2.x reads adjacent years together automatically.
+[HBP 3.0](run-files/recharge.md#reading-passes-on-network-storage) reads one
+year at a time by default. Add `--pass-read-ahead` to `watershed` or
+`watershed-resume` to retain compressed years and reduce file opens on NFS.
+Neither mode needs pass scratch files. Allow disk space for reports and publication.
 
 Use `--pass-memory-mib N` after the paths to change the **nominal pass
 buffer target**. The default is 1,024 MiB and the minimum is 512 MiB.
 For example, on a host with room for 4 GiB of pass data plus model overhead,
-run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8 --pass-memory-mib 4096`.
+run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8 --pass-read-ahead --pass-memory-mib 4096`.
 
-The estimate covers stored bytes and one decoded year. Total memory can
+The estimate covers retained compressed bytes and one decoded year. In the
+3.0 default it covers only the decoded year. Total memory can
 exceed the target. Leave room for validation, parser workspace, indexes,
 allocator overhead, channels and reports. If one year exceeds the target,
 the command stops before creating reports and prints an estimated minimum.
