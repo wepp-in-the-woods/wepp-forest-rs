@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R0 complete · Awaiting review before R1 · No production changes**
+**29 December 2026 · R1 complete · Awaiting review before R2 · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -14,7 +14,11 @@ Keep the forcing fixed through the scientific decision. Introduce the new climat
 
 The Cedar Map control reproduces the earlier screening estimates. The survey implies 8.00% outcrop by area. Removing the mineral storage assigned to that share would remove 80.2 mm of capacity. Direct liquid supply after subtracting proportional existing exports represents 11.1% of the signed autumn flood deficit. The remaining question is how much upslope water could resurface and how much would infiltrate again.
 
-**Next action** — Review R0 before starting R1. Carry all 64 majority hills and retain four additional plurality cases separately. Include hill 1 and matched controls. Preserve forest management and use the [frozen controls](r0/README.md#control-histories) for comparisons. Planning baseline is Forest-RS `ff3f2ddb`. Record the executable and settings of every new replay.
+**R1 decision** — [Explore the paired hills](r1/hillslopes.html) · [Methods and replay](r1/README.md) · [Cohort results](r1/results/impact.csv) · [Cover reconstruction](cover.md#r1-reconstruction)
+
+All 102 historical passes reproduced GW8. Among 68 candidates, assigning the leading survey unit to each OFE increased cumulative autumn surface plus lateral delivery 1.59% by area. Delivery rose on 25 hills, fell on 34 and held steady on nine. The change equals 5.52 mm spread over Cedar before routing. Hills 612 and 733 show opposite September water changes exceeding 200 mm despite less than 5 mm change in pore capacity. Both assignments still give mineral storage to bedrock. Preserve each as a control.
+
+**Next action** — Review R1 before R2. Start the zero-depth receiver checks on a small plane. Compare geological changes against spatial assignment B across all 68 candidates, 33 controls and hill 1. Trace terminal arrival on 149 and interior arrival on 793 with vegetation fixed. Preserve the [GW8 settings](r0/README.md#control-histories) and record every experimental revision.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -23,7 +27,7 @@ Use archived outputs first, then scratch inputs and experimental Forest-RS build
 | Stage | Work and exit evidence | Interactive report |
 | --- | --- | --- |
 | R0 | Reproduce the current soil assignments, survey inventory, area and flood controls. Publish a keyed transition list with exceptions. | [Inventory](r0/inventory.html) · Watershed maps, component tables and storage accounting |
-| R1 | Reconstruct the **full identified hillslope set** with spatial soil assignments and complete controls. Explain differences by terrain, location and material. | `r1/hillslopes.html` · Linked maps, longitudinal profiles, horizon sections and event selector |
+| R1 | Reconstruct the **full identified hillslope set** with spatial soil assignments and complete controls. Explain differences by terrain, location and material. | [Hillslopes](r1/hillslopes.html) · [Methods](r1/README.md) · Linked maps, longitudinal profiles, horizon sections and event selector |
 | R2 | Isolate soil depth, local rock supply and lateral resurfacing. Follow water to the next infiltrating soil or hill outlet. | `r2/transfers.html` · Hourly flux diagrams and cumulative volume ledgers by OFE and cell |
 | R3 | Compare surface armor over the same geology with [vegetation cover held fixed](cover.md). Quantify water and sediment supply. | `r3/armor.html` · Paired water, energy, erosion, deposition and transport plots |
 | R4 | Route retained candidates across Cedar. Compare event shape, seasonal storage, annual partition, sediment, speed and memory. | `r4/cedar.html` · Observed and simulated outlet hydrographs, duration curves and event distributions |
@@ -170,7 +174,7 @@ The operator settled two requirements on 29 December 2026. Preserve existing veg
 
 | Decision | Recommendation | Needed by |
 | --- | --- | --- |
-| Scope of R1 | [68 candidates](r0/results/transitions.csv), diagnostic hill 1 and matched controls. Include every contact and all original slope segments. | R1 kickoff |
+| R2 reference | Retain A and measure the geological effect relative to [spatial assignment B](r1/README.md). Carry all 102 hills. | R1 review |
 | How to represent uncertain connectivity | Start with lower and upper bounds. Require evidence before selecting a fractional interception rule or bedrock leakage parameter. | R5 |
 | What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Preserve assigned vegetation and manual land use. | R5 |
 | Meaning of v1 and v2 | Name the UI choices Daily and Hourly temperature. Use typed schemas v2 and v3 respectively. Keep historical text as a separate compatibility route. | R6 |

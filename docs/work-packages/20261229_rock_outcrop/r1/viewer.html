@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R1 · 29 Dec 2026 · Forest-RS babcf255 · Cedar GW8 Map · 102 paired hills, 1980–2003">
+<title>Cedar Creek · Where does the water go?</title>
+<style>
+@@STYLE@@
+.wrap,
+main {
+  width: min(1160px, 94%);
+  margin: auto;
+}
+header {
+  background: var(--mast);
+  color: white;
+  padding: 18px 0 28px;
+}
+header h1 {
+  font: 700 clamp(28px, 4vw, 42px) / 1.2 system-ui;
+  letter-spacing: -0.035em;
+  margin: 26px 0 10px;
+}
+header p {
+  color: #e3eeee;
+  max-width: 90ch;
+}
+header a,
+header a:hover {
+  color: #b5f1db;
+}
+nav,
+.controls,
+.legend,
+.metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+}
+nav {
+  font-size: 13px;
+}
+.metrics {
+  gap: 16px 30px;
+  margin-top: 20px;
+}
+.metrics div {
+  font-size: 13px;
+}
+.metrics strong {
+  display: block;
+  font-size: 25px;
+  color: #a1eed6;
+}
+section {
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  margin: 17px 0;
+  padding: clamp(12px, 2vw, 24px);
+}
+h2 {
+  font-size: 21px;
+  margin: 0 0 8px;
+}
+h2 span {
+  color: var(--pine);
+  margin-right: 10px;
+}
+h3 {
+  font-size: 16px;
+  margin: 14px 0 8px;
+}
+p {
+  max-width: 96ch;
+}
+.note,
+figcaption,
+.legend {
+  color: var(--muted);
+  font-size: 13px;
+}
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.cols > * {
+  min-width: 0;
+}
+.controls {
+  margin: 12px 0;
+}
+label {
+  font-weight: 600;
+  font-size: 13px;
+}
+select,
+button {
+  max-width: 100%;
+  color: var(--pine);
+  font: 600 13px system-ui;
+  padding: 7px 9px;
+}
+button:disabled {
+  color: #647778;
+  cursor: default;
+}
+.box {
+  overflow: auto;
+  max-height: 342px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: right;
+}
+th,
+td {
+  padding: 7px;
+  border-bottom: 1px solid #e0e8e9;
+}
+td {
+  white-space: nowrap;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: #edf4f4;
+  z-index: 1;
+}
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+tr.active,
+tbody tr:hover {
+  background: #e0f5ec;
+}
+figure {
+  margin: 0;
+}
+figcaption {
+  margin-top: 8px;
+}
+canvas,
+svg.plot {
+  width: 100%;
+  display: block;
+}
+canvas {
+  background: #f3f6f7;
+  cursor: crosshair;
+}
+.legend i {
+  display: inline-block;
+  width: 13px;
+  height: 10px;
+  margin-right: 4px;
+}
+.legend {
+  gap: 4px 12px;
+  margin: 8px 0;
+}
+svg.plot text {
+  font: 13px system-ui;
+  fill: #345364;
+}
+svg.plot g[tabindex] {
+  cursor: pointer;
+}
+svg.plot g[tabindex]:hover,
+svg.plot g[tabindex]:focus {
+  outline: 2px solid #084b46;
+  outline-offset: 1px;
+}
+svg.plot g[tabindex]:hover .hit,
+svg.plot g[tabindex]:focus .hit {
+  fill: #0b796613;
+}
+.callout {
+  border-left: 4px solid var(--pine);
+  background: #f0f8f5;
+  padding: 12px 15px;
+  max-width: none;
+}
+#profileTitle {
+  color: var(--pine);
+}
+.a {
+  color: var(--amber);
+}
+.b {
+  color: var(--rust);
+}
+#mapDetails {
+  margin-top: 6px;
+}
+#summary {
+  margin-top: 14px;
+}
+#impact {
+  max-height: none;
+}
+#timeline {
+  background: #f4f8f9;
+  border-radius: 7px;
+  padding: 10px;
+}
+#link {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#survey {
+  max-width: 100%;
+}
+@media (max-width: 830px) {
+  .cols {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .metrics div {
+    width: 43%;
+  }
+  .metrics {
+    gap: 14px;
+  }
+  .controls {
+    gap: 6px;
+  }
+  th,
+  td {
+    padding: 6px;
+  }
+  svg.plot text {
+    font-size: 16px;
+  }
+  select,
+  button {
+    padding: 7px;
+  }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav><b>WEPP FOREST &nbsp; / &nbsp; R1</b><a href="../package.md">Rock outcrop campaign</a><a href="../r0/inventory.html">R0 inventory</a><a href="README.md">Reproduction</a><a href="#terrain">Terrain</a><a href="#flood">Floods</a><a href="#cohort">All contacts</a><a href="#cover">Canopy</a></nav>
+<h1>Where does Cedar Creek’s hillslope water go?</h1>
+<p>29 December 2026 · Oregon · Forest-RS babcf255 · Paired histories, 1980–2003</p>
+<p>Assigning soil separately to each segment raised autumn delivery by 1.59% across the study area. Individual hills responded in opposite directions. The clearest differences involved the water already in the soil when the rains arrived.</p>
+<div class="metrics"><div><strong>68</strong>candidate hills</div><div><strong>71</strong>entries into rocky units</div><div><strong>13</strong>terminal entries</div><div><strong>33 + 1</strong>controls and diagnostic</div></div></div></header>
+<main>
+<section id="decision">
+<h2>The same survey, two ways to assign soil</h2>
+<p><b class="a">A · Historical</b> assigns one map unit to every segment of a hill. <b class="b">B · Spatial</b> assigns the leading survey unit to each overland flow element (OFE). Both retain the historical mineral-soil interpretation of rock, including the 1,520 mm profile on unit 61829. Weather, vegetation and mapped basal conductivity are identical within each pair.</p>
+<div id="summary" class="callout"></div>
+<div class="controls"><label>Group <select id="group"><option value="all">All 68 candidates</option><option value="majority">64 majority</option><option value="plurality">4 plurality</option><option value="61829">8 entering 61829</option><option value="61859 only">60 entering only 61859</option><option value="control">33 controls</option><option value="diagnostic">Hill 1</option></select></label>
+<label>Weight <select id="weight"><option value="area">Hill area</option><option value="hill">Equal hills</option></select></label>
+<button id="saveSummary">Download results</button></div>
+<div class="box" id="impact"></div>
+<p class="note">Depths in mm over the selected hills. Annual means cover 1982–2003. Autumn totals sum 23 separate seven-day windows. Both columns count terminal surface and lateral export once. Recharge enters groundwater separately. The experiment ends at the hillslope outlet. The 68 candidates represent 12.51% of the modeled basin. Their combined change is equivalent to 5.52 mm spread over Cedar, before routing. Counts use the stored differences. Two annual liquid differences below 0.000001 mm reflect numerical precision.</p>
+<h3>Why the average hides large differences</h3>
+<div class="cols"><figure>
+<label>Compare autumn export with <select id="stock"><option value="d_september">September soil water</option><option value="d_fc">Field capacity</option><option value="d_capacity">Saturated capacity</option></select></label>
+<div id="stockPlot"></div><figcaption id="stockPoint" aria-live="polite"></figcaption>
+</figure><div><p>All 68 candidate hills appear here. Each point compares B with A on the same hill. Select one to follow the water through its OFEs. Nine unchanged hills overlap at zero.</p>
+<p id="stockNote"></p>
+<p><button id="h612">612 · wetter</button> Lastance gives way to Zygore over the lower three OFEs. Pore capacity rises only 3 mm, but mean September water rises 244 mm. Across the autumn windows the hill exports 1,222 mm more.</p>
+<p><button id="h733">733 · drier</button> Kinzel and Lastance replace part of a Zygore profile. September water falls 205 mm and export falls 1,091 mm.</p></div></div>
+<p class="note">Changes in field capacity, conductivity, soil depth and other profile properties travel together. These paired comparisons cannot isolate any one property. All 102 historical passes matched GW8 exactly, as did all 43 spatial replays with unchanged numerical inputs.</p>
+</section>
+<section id="terrain">
+<h2><span>01</span>Follow a hillslope from ridge to channel</h2>
+<div class="controls"><label>WEPP hill <select id="hill"></select></label>
+<button id="h149">149 · terminal</button><button id="h793">793 · interior</button><button id="h790">790 · two entries</button><button id="h1">1 · diagnostic</button>
+<label>Segment <select id="ofe"></select></label></div>
+<div class="cols">
+<figure><label>Map <select id="mapLayer"><option>Study hills</option><option>Survey outcrop share</option></select></label>
+<canvas id="map" role="img" aria-label="North-up Cedar map. Use the WEPP hill and segment selectors to inspect the same hills."></canvas><div class="legend" id="mapLegend"></div>
+<figcaption>10 m pixels · 8.23 km across · north up. Select a colored study hill. Component shares apply to map units. The survey cannot locate individual patches of rock.</figcaption></figure>
+<div><h3 id="hillName" aria-live="polite"></h3><div class="box" id="slopeTable"></div>
+<p class="note" id="mapDetails"></p><div id="link"><button id="partner"></button><span class="note" id="match"></span></div>
+<p class="note">D8 follows the mapped flow path to a channel. The channel distance range brackets entry at either end of the receiving reach. The slope file represents an idealized plane. Its integrated relief can differ from the elevation grid.</p></div>
+</div>
+<div class="cols"><figure>
+<h3>Elevation and local gradient</h3><div id="profile"></div>
+<figcaption>Distance along the model plane, m. The line integrates the recorded grades and is anchored to mean terrain elevation. Dots show separate OFE means from the elevation grid. Shading marks the selected OFE.</figcaption>
+</figure>
+<figure>
+<h3>Soil sections · vertical depth exaggerated</h3>
+<div id="section"></div><div class="legend" id="soilLegend"></div>
+<figcaption>Both sections use the same horizontal coordinates and depth scale. Horizontal lines mark model horizons. The red edge marks a survey contact at the surface. Neither run removes mineral storage there.</figcaption>
+</figure></div>
+<h3 id="profileTitle"></h3>
+<p id="segment"></p>
+<div class="cols"><div><div class="box" id="soil"></div><p class="note">K is saturated conductivity. FC is the input water fraction at field capacity. Fragments occupy volume inside a soil horizon. Outcrop and rubble are separate survey components.</p></div>
+<div><div class="box" id="mix"></div><p class="note" id="mixture"></p></div></div>
+<h3>How comparable are the controls?</h3>
+<p>Of the 68 candidates, 53 have a forested comparison hill within 100 m elevation and 10 percentage points of slope. The 15 others have a nearest hill for inspection only. Fourteen distinct controls supply the 53 matches. All have Lastance as the leading soil throughout. Material, position and climate can still differ.</p>
+<div class="box" id="controls"></div>
+<p class="note">Historical A, equal weight per supported candidate. Depths in mm. Use the same-hill A and B comparison to estimate the effect of reassignment.</p>
+<button id="saveHill">Download OFEs</button> <button id="saveSlope">Download slope points</button>
+</section>
+<section id="flood">
+<h2><span>02</span>Track autumn water delivery</h2>
+<div class="controls"><label>Observed peak <select id="storm"></select></label><button id="oct">October 1994</button><button id="nov">November 1999</button><button id="saveDays">Download daily values</button></div>
+<p>Compare 149 and 793. In November 1999, incoming lateral water at the last OFE of 149 rose from 60.9 to 148.0 mm, yet the hill exported 39.2 mm less. At 793 the second OFE received 53.8 mm in both runs and the hill exported 54.5 mm more. In October 1994 the changes in hill export reversed sign. Water passing an internal boundary is a poor proxy for additional channel delivery.</p>
+<p id="timeline"></p>
+<div class="cols"><figure><h3 id="eventTitle"></h3><div id="series"></div><div id="seriesLegend" class="legend"></div>
+<figcaption id="readout" aria-live="polite"></figcaption></figure>
+<div><h3>Seven days at the hill outlet · mm</h3><div id="budget" class="box"></div>
+<p class="note">Surface plus lateral is the direct hillslope contribution. No channel routing or groundwater return was recomputed. Gauge observations set the event dates. No measured hydrographs exist for these individual OFEs in the study.</p></div></div>
+<p id="window" class="callout"></p><h3 id="eventOfe"></h3><div id="flows" class="box"></div>
+<p class="note">Opening water and incoming lateral depth use each OFE’s own area. Throughflow can cross more than one segment. Do not sum incoming volumes as new hillslope supply.</p>
+</section>
+<section id="cohort">
+<h2><span>03</span>How much water reaches a change in material?</h2>
+<p>Historical incoming volume tracked upslope area (rank correlation +0.73) more closely than receiver grade (+0.08). Flattening contacts received more depth on average than steepening contacts. The slope groups also differ in source area and position. Each point is a transition. The plotted flux averages the 23 autumn weeks. Click a point or use the table to inspect the corresponding receiver. View the same incoming volume over receiver area or upslope area to separate source size from water yield.</p>
+<div class="controls"><label>Horizontal axis <select id="axis"></select></label><label>Vertical axis <select id="response"></select></label><button id="saveContacts">Download contacts</button></div>
+<div class="cols"><figure><div id="scatter"></div><div class="legend" id="pointLegend"></div><figcaption id="point"></figcaption></figure>
+<div><p class="callout" id="relation"></p>
+<label>Group means <select id="groupWeight"><option value="receiver_area">Receiver area</option><option value="hill">Equal hills within group</option></select></label>
+<div class="box" id="shapes"></div>
+<p class="note">Grade change is receiver mean minus donor mean in percentage points. The third of contacts nearest zero define “least change” (within 7.04 points). These labels describe this sample. They have no role in the solver.</p></div>
+</div>
+<div class="box" id="contacts"></div>
+<p class="note">The 7 and 54 reported hill counts are reproducible with entirely forested donor pixels. Hill 790 overlaps. The original 54 identities are unavailable. Also retain four forest-managed hills with mixed donor cover and four plurality receivers. Hills 615, 640 and 790 have two entries each.</p>
+</section>
+<section id="cover">
+<h2><span>04</span>Can forest and outcrop coexist?</h2>
+<p>Hold vegetation fixed. A forest classification describes a pixel. A rock share describes a mixture within a soil unit. Canopies can extend across the soil boundary.</p>
+<label>Basin <select id="basin"><option value="cedar">Cedar Creek</option><option value="blackwood">Blackwood Creek</option></select></label>
+<div class="cols"><figure><h3>Forest-classified area on majority-rock units</h3><div id="forest"></div><figcaption>Annual NLCD and the project’s ever-forest 2024 layer. The historical annual layers and ever-forest use different classification histories.</figcaption></figure>
+<figure><h3>Tree and shrub estimates in 2021</h3><div id="canopy"></div><div class="legend" id="coverLegend"></div><figcaption>Area-weighted hill means on forest-assigned hills. These groups use the historical project soil assignment. They differ from the transition cohort.</figcaption></figure></div>
+<h3>Terrain-matched difference from hills with no recorded outcrop</h3>
+<div class="box" id="matched"></div><p class="note">Percentage points, rocky minus matched. Controls can recur. Matching uses elevation, gradient and circular aspect. Historical RAP is the 1995–2003 mean. Estimated tree and shrub cover are separate. Blackwood excludes two forest hills with incomplete survey shares. The dominant groups are small.</p>
+</section>
+<section><h2>What this experiment can establish</h2>
+<p>With 13 terminal entries and 58 interior entries, the next experiment should trace both direct delivery and downstream reinfiltration. Preserve both histories as controls. Historical soil processing assigns mineral properties to R horizons. Giving each OFE its leading unit tests the location of those profiles. The next question is what happens to water at a verified geological contact, especially when soil returns farther downslope.</p>
+<p>All 102 paired histories begin in January 1980 and run through December 2003. Both use distributed D6, gridMET ×1.00, hourly Harder–Pomeroy, single-layer pack, frost, Kcb 0.80 and the GW8 Map lower boundary. GW8 outlet context uses router 831319f3. Report date 29 December 2026. Blackwood appears only in the vegetation comparison.</p>
+<a href="README.md">Methods and controls</a> · <a href="../package.md">Campaign and decisions</a> · <a href="../r0/inventory.html">Cedar control</a></section>
+</main>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id),
+  D = JSON.parse($("data").textContent),
+  pick = (id) => $(id).value,
+  set = (id, v) => ($(id).textContent = v);
+const fmt = (v, n = 1) => (v == null ? "—" : v.toFixed(n)),
+  pct = (v) => fmt(100 * v) + "%",
+  signed = (v, n = 1) => (v > 0 ? "+" : "") + fmt(v, n);
+const amber = "#ab4606",
+  teal = "#00745d",
+  ink = "#172f39",
+  blue = "#3e54a9",
+  muted = "#638596";
+const sum = (a, k) => a.reduce((s, r) => s + r[k], 0);
+function options(id, pairs) {
+  $(id).replaceChildren(...pairs.map(([k, v]) => new Option(v, k)));
+}
+function legend(id, keys) {
+  $(id).innerHTML = keys
+    .map(([k, c]) => '<span><i style="background:' + c + '"></i>' + k + "</span>")
+    .join("");
+}
+function table(id, head, rows, selected = -1) {
+  $(id).innerHTML =
+    "<table><thead><tr>" +
+    head.map((k) => '<th scope="col">' + k + "</th>").join("") +
+    "</tr></thead><tbody>" +
+    rows
+      .map(
+        (r, j) =>
+          '<tr class="' +
+          (selected === j ? "active" : "") +
+          '">' +
+          r.map((x) => "<td>" + x + "</td>").join("") +
+          "</tr>",
+      )
+      .join("") +
+    "</tbody></table>";
+}
+function csv(name, rows) {
+  const keys = Object.keys(rows[0]),
+    quote = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
+  const s = [keys.join(","), ...rows.map((r) => keys.map((k) => quote(r[k])).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([s], { type: "text/csv" }));
+  a.download = name + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function svg(id, h, body, label) {
+  $(id).innerHTML =
+    '<svg viewBox="0 0 540 ' +
+    h +
+    '" class="plot" role="group" aria-label="' +
+    label +
+    '">' +
+    body +
+    "</svg>";
+}
+const text = (x, y, v, align = "start") =>
+  '<text text-anchor="' + align + '" x="' + x + '" y="' + y + '">' + v + "</text>";
+const line = (x, y, b, c, color = "#cfdcdd", dash = "", width = 1) =>
+  '<path d="M' +
+  x +
+  " " +
+  y +
+  " L" +
+  b +
+  " " +
+  c +
+  '" stroke="' +
+  color +
+  '" stroke-width="' +
+  width +
+  '" stroke-dasharray="' +
+  dash +
+  '"/>';
+const box = (x, y, w, h, color) =>
+  '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + color + '"/>';
+const dot = (x, y, r, color) =>
+  '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + color + '" stroke="white"/>';
+const hit = (x, y, w, h) =>
+  '<rect class="hit" fill="transparent" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/>';
+function interact(id, show, open) {
+  $(id)
+    .querySelectorAll("g[tabindex]")
+    .forEach((g, i) => {
+      g.onfocus = g.onmouseenter = () => show(i);
+      g.onclick = () => open(i);
+      g.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open(i);
+        }
+      };
+    });
+}
+function axis(x0, x1, top, base, lo, hi, n, dp = 0) {
+  let s = "";
+  for (let i = 0; i <= n; i++) {
+    let y = base - (i * (base - top)) / n;
+    s += line(x0, y, x1, y) + text(x0 - 7, y + 5, fmt(lo + ((hi - lo) * i) / n, dp), "end");
+  }
+  return s;
+}
+let impacts = [];
+function impact() {
+  const names = [
+    "Pore capacity",
+    "Field capacity",
+    "September soil water",
+    "Annual surface",
+    "Annual lateral",
+    "Annual recharge",
+    "Annual ET",
+    "Annual rain + melt",
+    "Autumn surface",
+    "Autumn lateral",
+    "Autumn surface + lateral",
+  ];
+  impacts = D.impact.filter((r) => r.group === pick("group") && r.weight === pick("weight"));
+  table(
+    "impact",
+    ["Measure · mm", "A", "B", "B − A", "Hills lower", "Hills higher"],
+    impacts.map((r, i) => [names[i], fmt(r.A, 2), fmt(r.B, 2), signed(r.delta, 2), r.lower, r.higher]),
+  );
+  const a = impacts.at(-1),
+    s = impacts.at(-3),
+    l = impacts.at(-2);
+  set(
+    "summary",
+    a.hills +
+      (a.hills === 1 ? " hill" : " hills") +
+      " · Across the autumn windows the change in terminal surface export was " +
+      signed(s.delta, 2) +
+      " mm and the change in lateral export was " +
+      signed(l.delta, 2) +
+      " mm. Their sum changed by " +
+      signed(a.delta, 2) +
+      " mm (" +
+      signed((a.delta / a.A) * 100, 2) +
+      "%).",
+  );
+}
+$("weight").onchange = $("group").onchange = impact;
+$("saveSummary").onclick = () => csv("paired-hills", impacts);
+impact();
+const [ny, nx, rle] = D.grid,
+  grid = new Int32Array(nx * ny),
+  canvas = $("map"),
+  ctx = canvas.getContext("2d");
+canvas.width = nx;
+canvas.height = ny;
+for (let k = 0, i = 0; i < rle.length; i += 2) {
+  grid.fill(rle[i], k, k + rle[i + 1]);
+  k += rle[i + 1];
+}
+const cell = (v) => D.terrain[Math.floor((v - 1) / D.units.length) - 1];
+let hill = 793,
+  ofe = 2,
+  O = [],
+  partner = null;
+function map() {
+  const layer = $("mapLayer").selectedIndex,
+    img = ctx.createImageData(nx, ny),
+    pal = layer
+      ? ["#dce8e6", "#9ccfc5", "#5daba0", "#087568", amber]
+      : ["#dce8e6", teal, amber, blue, "#775786"];
+  const rgb = pal.map((c) => [1, 3, 5].map((j) => parseInt(c.slice(j, j + 2), 16)));
+  let x = 0,
+    y = 0,
+    n = 0;
+  grid.forEach((v, i) => {
+    if (!v) return;
+    const r = cell(v),
+      k = layer
+        ? [0, 0.02, 0.06, 0.25, 0.55].indexOf(D.units[(v - 1) % D.units.length].rock)
+        : !r
+          ? 0
+          : ["", "majority", "plurality", "control", "diagnostic"].indexOf(r.role);
+    if (r && r.hill === hill && r.ofe === ofe) {
+      x += i % nx;
+      y += Math.floor(i / nx);
+      n++;
+    }
+    img.data.set(r && r.hill === hill ? (r.ofe === ofe ? [13, 28, 35] : [90, 91, 100]) : rgb[k], i * 4);
+    img.data[i * 4 + 3] = 255;
+  });
+  ctx.putImageData(img, 0, 0);
+  ctx.beginPath();
+  ctx.arc(x / n, y / n, 12, 0, Math.PI * 2);
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+  ctx.fillStyle = ink;
+  ctx.font = "bold 15px system-ui";
+  ctx.fillText("1 km", 16, ny - 26);
+  ctx.fillRect(16, ny - 18, 100, 3);
+  legend(
+    "mapLegend",
+    (layer
+      ? ["0%", "2%", "6%", "25%", "55%"]
+      : ["Other", "Majority", "Plurality", "Controls", "Hill 1"]
+    ).map((s, i) => [s, pal[i]]),
+  );
+}
+canvas.onclick = (e) => {
+  const r = canvas.getBoundingClientRect(),
+    o = cell(
+      grid[
+        Math.floor(((e.clientY - r.top) * ny) / r.height) * nx +
+          Math.floor(((e.clientX - r.left) * nx) / r.width)
+      ],
+    );
+  if (o) choose(o.hill, o.ofe);
+};
+$("mapLayer").onchange = map;
+function terrain() {
+  const o = O[ofe - 1],
+    K = D.knots[hill],
+    length = sum(O, "length_m"),
+    X = (x) => 58 + (x * 462) / length;
+  const lo = Math.floor(Math.min(...K.map((k) => k[3]), ...O.map((t) => t.mean_elev_m)) / 20) * 20;
+  const hi = Math.ceil(Math.max(...K.map((k) => k[3]), ...O.map((t) => t.mean_elev_m)) / 20) * 20;
+  const max = Math.ceil(Math.max(...K.map((k) => k[2])) / 20) * 20;
+  const Z = (z) => 148 - (117 * (z - lo)) / (hi - lo),
+    G = (v) => 306 - (v * 110) / max;
+  let p =
+    box(X(o.slope_start_m), 23, (462 * o.length_m) / length, 285, "#e0f4ef") +
+    text(8, 15, "Elevation · m") +
+    axis(58, 520, 31, 148, lo, hi, 2) +
+    text(8, 181, "Grade · %") +
+    axis(58, 520, 196, 306, 0, max, 2);
+  const colors = {
+    Zygore: "#c89760",
+    Lastance: "#9bbd9d",
+    Kinzel: "#bfc6cc",
+    "Bull Run": "#9c80b4",
+    "Rock outcrop": "#475767",
+  };
+  const soil = (k) =>
+    D.terrain.find((v) => v.mode === k)?.component ||
+    D.units.find((u) => u.mukey === k).muname.split(" ")[0];
+  let sec = "",
+    keys = new Set();
+  for (const [arm, top] of [
+    ["A", 32],
+    ["B", 188],
+  ]) {
+    sec += text(4, top - 16, arm === "A" ? "A · Historical depth (m)" : "B · Spatial depth (m)");
+    for (let i = 0; i <= 2; i++) sec += text(50, top + 65 * 0.8 * i + 4, fmt(0.8 * i), "end");
+    for (const r of O) {
+      const x = X(r.slope_start_m),
+        w = (462 * r.length_m) / length;
+      let last = 0,
+        mat = soil(arm === "A" ? r.assigned : r.mode);
+      keys.add(mat);
+      for (const l of D[arm].filter((v) => v.hill === hill && v.ofe === r.ofe)) {
+        const fill = colors[mat] || muted;
+        sec +=
+          box(x, top + last * 0.065, w, (l.depth_mm - last) * 0.065, fill) +
+          line(x, top + last * 0.065, x + w, top + last * 0.065, "white");
+        last = l.depth_mm;
+      }
+      sec += line(x, top, x, top + last * 0.065, "white") + text(x + w / 2, top + 127, r.ofe, "middle");
+      if (arm === "B" && r.contact_cm === 0) sec += line(x, top, x + w, top, "#b52d23", "", 5);
+      if (r.ofe === ofe)
+        sec +=
+          '<rect x="' +
+          (x + 1) +
+          '" y="' +
+          top +
+          '" width="' +
+          (w - 2) +
+          '" height="' +
+          last * 0.065 +
+          '" fill="none" stroke="' +
+          ink +
+          '" stroke-width="2" stroke-dasharray="4 3"/>';
+    }
+  }
+  for (let i = 1; i < K.length; i++) {
+    const a = K[i - 1],
+      b = K[i];
+    p +=
+      line(X(a[1]), Z(a[3]), X(b[1]), Z(b[3]), ink, "", 2) +
+      line(X(a[1]), G(a[2]), X(b[1]), G(b[2]), teal, "", 2);
+  }
+  O.forEach((r) => {
+    const x = X(r.slope_start_m),
+      w = (462 * r.length_m) / length;
+    p +=
+      line(x, 23, x, 306, "#739196", "3 4") +
+      dot(x + w / 2, Z(r.mean_elev_m), 4, amber) +
+      text(x + w / 2, 165, "#" + r.ofe, "middle");
+    const zone =
+      '<g tabindex="0" role="button" aria-label="Select OFE ' + r.ofe + '">' + hit(x, 20, w, 290) + "</g>";
+    p += zone;
+    sec += zone;
+  });
+  for (let i = 0; i <= 4; i++) {
+    let tick = text(X((i * length) / 4), 332, fmt((i * length) / 4, 0), "middle");
+    p += tick;
+    sec += tick;
+  }
+  svg("profile", 345, p, "Elevation and grade along slope");
+  svg("section", 345, sec, "Horizon depths by OFE");
+  legend(
+    "soilLegend",
+    [...keys].map((k) => [k, colors[k] || muted]),
+  );
+  for (const id of ["profile", "section"])
+    interact(
+      id,
+      () => {},
+      (i) => choose(hill, i + 1),
+    );
+  set("profileTitle", "Hill " + hill + " · OFE " + ofe + " · " + o.specialization + " · " + o.component);
+  set(
+    "segment",
+    "Starts " +
+      fmt(o.slope_start_m) +
+      " m downslope (" +
+      pct(o.relative_start) +
+      "). Upslope area " +
+      fmt(o.upslope_m2 / 10000, 2) +
+      " ha. " +
+      (ofe > 1
+        ? "Grade change " +
+          signed(o.grade_change_pp) +
+          " percentage points, immediate boundary jump " +
+          signed(o.face_change_pp, 2) +
+          " points. "
+        : "") +
+      fmt(o.toe_to_channel_m) +
+      " m remains to the channel, equivalent to " +
+      fmt(o.downslope_soil_m) +
+      " m after weighting by the downstream non-outcrop share. " +
+      (o.contact_cm === null
+        ? "No restriction row for the selected component."
+        : o.kind + " at " + o.contact_cm + " cm for the selected component.") +
+      " Basal K " +
+      fmt(o.bottom_k_mm_h, 4) +
+      " mm/h.",
+  );
+  table(
+    "soil",
+    ["Profile", "Bottom mm", "K mm/h", "FC fraction", "Anisotropy", "Fragments %"],
+    ["A", "B"].flatMap((a) =>
+      D[a]
+        .filter((v) => v.hill === hill && v.ofe === ofe)
+        .map((v) => [
+          a + " · " + v.layer,
+          v.depth_mm,
+          fmt(v.k_mm_h, 2),
+          fmt(v.fc, 3),
+          v.anisotropy,
+          fmt(v.fragments_pct),
+        ]),
+    ),
+  );
+  table(
+    "mix",
+    ["Map unit", "Pixels", "Footprint", "Unit rock"],
+    D.foot
+      .filter((t) => t.hill === hill && t.ofe === ofe)
+      .map((t) => [
+        t.mukey,
+        t.pixels,
+        pct(t.pixels / o.pixels),
+        pct(D.units.find((u) => u.mukey === t.mukey).rock),
+      ]),
+  );
+  set(
+    "mixture",
+    "Across the entire OFE, estimated rock is " +
+      pct(o.outcrop) +
+      " and rubble is " +
+      pct(o.rubble) +
+      ". Forest pixels occupy " +
+      pct(o.forest_pixels_fraction) +
+      ".",
+  );
+}
+function stocks() {
+  const k = pick("stock"),
+    name = $("stock").selectedOptions[0].text;
+  const a = D.paired.filter((r) => ["majority", "plurality"].includes(r.role));
+  const limit = Math.ceil(Math.max(...a.map((r) => Math.abs(r[k]))) / 50) * 50;
+  const X = (x) => 68 + (429 * (x + limit)) / (limit * 2),
+    Y = (y) => 139 - (110 * y) / 1400;
+  let s =
+    axis(68, 497, 29, 249, -1400, 1400, 4) +
+    text(10, 16, "Change in autumn export · mm") +
+    line(68, Y(0), 497, Y(0), ink) +
+    line(X(0), 29, X(0), 249, ink, "4 4") +
+    text(280, 306, "Change in " + name.toLowerCase() + " · mm", "middle");
+  for (let i = -2; i <= 2; i++) s += text(X((limit * i) / 2), 273, fmt((limit * i) / 2, 1), "middle");
+  const describe = (r) =>
+    "Hill " + r.hill + " · " + name + " " + signed(r[k]) + " mm · export " + signed(r.d_autumn) + " mm";
+  for (const r of a) {
+    const x = X(r[k]),
+      y = Y(r.d_autumn);
+    s +=
+      '<g tabindex="0" role="button" aria-label="' +
+      describe(r) +
+      '">' +
+      dot(x, y, 5, r.d_autumn < 0 ? amber : r.d_autumn > 0 ? teal : muted) +
+      "</g>";
+    if (r.hill === hill)
+      s +=
+        '<circle cx="' +
+        x +
+        '" cy="' +
+        y +
+        '" r="9" stroke="' +
+        ink +
+        '" stroke-width="2" fill="none" pointer-events="none"/>';
+  }
+  svg("stockPlot", 320, s, "Change in storage and export on 68 hills");
+  const selected = a.find((r) => r.hill === hill);
+  set("stockPoint", selected ? describe(selected) : "Choose a candidate hill to view changes.");
+  set(
+    "stockNote",
+    "Spearman ρ = " +
+      signed(D.responses.find((r) => r.measure === k).d_autumn, 2) +
+      " between changes in " +
+      name.toLowerCase() +
+      " and total autumn surface plus lateral export. The September mean covers 1982–2003. Individual storms can respond differently.",
+  );
+  interact(
+    "stockPlot",
+    (i) => set("stockPoint", describe(a[i])),
+    (i) => jump(a[i].hill),
+  );
+}
+function jump(i) {
+  choose(i);
+  $("terrain").scrollIntoView();
+}
+$("stock").onchange = stocks;
+for (const id of [612, 733]) $("h" + id).onclick = () => jump(id);
+table(
+  "controls",
+  ["Metric · mm", "Candidates", "Controls", "Mean difference", "Median paired difference"],
+  D.paired_controls.map((r, i) => [
+    ["Pore capacity", "September water", "Annual surface", "Annual lateral", "Autumn export"][i],
+    fmt(r.candidate),
+    fmt(r.control),
+    signed(r.mean_delta),
+    signed(r.median_delta),
+  ]),
+);
+function choose(id, j) {
+  hill = +id;
+  O = D.terrain.filter((r) => r.hill === hill);
+  ofe = +j || D.contacts.find((t) => t.hill === hill)?.ofe || 1;
+  $("hill").value = hill;
+  options(
+    "ofe",
+    O.map((r) => [r.ofe, "OFE " + r.ofe]),
+  );
+  $("ofe").value = ofe;
+  const f = O[0],
+    m = D.matches.find((d) => d.hill === hill);
+  set("hillName", "Hill " + hill + " · TOPAZ " + f.topaz + " · " + f.role);
+  table(
+    "slopeTable",
+    ["OFE", "Length m", "Grade %", "A → B", "Rock", "D8 m"],
+    O.map((r) => [
+      r.ofe,
+      fmt(r.length_m),
+      fmt(r.mean_grade),
+      r.assigned + " → " + r.mode,
+      pct(r.mapped_rock),
+      fmt(r.mean_d8_m, 0),
+    ]),
+    ofe - 1,
+  );
+  set(
+    "mapDetails",
+    fmt(sum(O, "area_m2") / 1e4, 2) +
+      " ha · " +
+      fmt(sum(O, "length_m")) +
+      " m · reach " +
+      f.reach +
+      " · " +
+      fmt(f.channel_min_m / 1000, 2) +
+      "–" +
+      fmt(f.channel_max_m / 1000, 2) +
+      " km by channel to outlet.",
+  );
+  if (m) {
+    partner = hill;
+    set("partner", (m.eligible ? "Control " : "Closest hill ") + m.reference);
+    set(
+      "match",
+      (m.eligible ? m.eligible + " eligible" : "Outside matching limits") +
+        " · " +
+        signed(m.dz_m, 0) +
+        " m · " +
+        signed(m.dg_pp) +
+        " pp",
+    );
+  } else {
+    set("partner", partner ? "Return to " + partner : "No paired candidate");
+    set(
+      "match",
+      hill === 1 ? "Historical diagnostic · some mapped rock" : "No mapped outcrop in hill pixels",
+    );
+  }
+  $("partner").disabled = !m && !partner;
+  map();
+  terrain();
+  flood();
+  scatter();
+  stocks();
+}
+$("partner").onclick = () => choose(D.matches.find((d) => d.hill === hill)?.reference || partner);
+options(
+  "hill",
+  D.paired.map((h) => [h.hill, h.hill + " · " + h.role]),
+);
+$("hill").onchange = () => choose(pick("hill"));
+$("ofe").onchange = () => choose(hill, pick("ofe"));
+for (const id of [149, 793, 790, 1]) $("h" + id).onclick = () => choose(id);
+$("saveHill").onclick = () => csv("hill-" + hill, O);
+$("saveSlope").onclick = () =>
+  csv(
+    "knots-" + hill,
+    D.knots[hill].map(([j, x, g, z]) => ({ hill, ofe: j, distance_m: x, grade_pct: g, elevation_m: z })),
+  );
+options(
+  "storm",
+  D.events.map((e, i) => [i, e.date + (e.estimated ? " *" : "")]),
+);
+$("storm").value = D.events.findIndex((e) => e.date === "1999-11-25");
+$("storm").onchange = flood;
+for (const [id, date] of [
+  ["oct", "1994-10-27"],
+  ["nov", "1999-11-25"],
+])
+  $(id).onclick = () => {
+    $("storm").value = D.events.findIndex((e) => e.date === date);
+    flood();
+  };
+function flood() {
+  const j = +pick("storm"),
+    e = D.events[j];
+  const w = D.windows.find((r) => r.event === e.date && r.weight === "area");
+  set(
+    "window",
+    "Across all 68 candidates this week, area-weighted surface plus lateral export went from " +
+      fmt(w.quick_A, 2) +
+      " to " +
+      fmt(w.quick_B, 2) +
+      " mm (" +
+      signed(w.d_quick, 2) +
+      " mm). " +
+      w.lower +
+      " hills exported less, " +
+      w.higher +
+      " exported more and " +
+      (68 - w.lower - w.higher) +
+      " were unchanged.",
+  );
+  const days = ["A", "B"].map((a) => D["days" + a][hill].slice(7 * j, 7 * j + 7));
+  const dates = days[0].map((_, i) =>
+    new Date(Date.parse(e.first) + 86400000 * i).toISOString().slice(0, 10),
+  );
+  set("eventTitle", "Hill " + hill + " · surface + lateral, mm/day");
+  set(
+    "timeline",
+    e.first +
+      " to " +
+      e.last +
+      " · USGS 14139700 observed peak date " +
+      e.date +
+      " · " +
+      e.estimated +
+      " estimated gauge days (*). Observed basin depth " +
+      fmt(e.obs_mm) +
+      " mm, historical GW8 " +
+      fmt(e.gw8_mm) +
+      " mm. These provide basin context only.",
+  );
+  const mx = Math.max(1, ...days.flat().map((d) => d[0] + d[1])),
+    top = Math.ceil(mx / 4) * 4;
+  const X = (i) => 55 + i * 76,
+    Y = (v) => 229 - (206 * v) / top;
+  let s = axis(55, 511, 23, 229, 0, top, 4);
+  days.forEach((a, k) => {
+    a.forEach((r, i) => {
+      const y = Y(r[0] + r[1]),
+        c = k ? teal : amber;
+      if (i) s += line(X(i - 1), Y(a[i - 1][0] + a[i - 1][1]), X(i), y, c, k ? "" : "6 4", 3);
+      s += k ? dot(X(i), y, 4, c) : box(X(i) - 5, y - 5, 10, 10, c);
+    });
+  });
+  const desc = (i) =>
+    dates[i] +
+    " · A " +
+    fmt(days[0][i][0] + days[0][i][1], 2) +
+    " · B " +
+    fmt(days[1][i][0] + days[1][i][1], 2) +
+    " mm/day";
+  dates.forEach((d, i) => {
+    s +=
+      text(X(i), 253, d.slice(5), "middle") +
+      '<g tabindex="0" aria-label="' +
+      desc(i) +
+      '">' +
+      hit(X(i) - 29, 14, 58, 218) +
+      "</g>";
+  });
+  svg("series", 267, s, "Daily surface and lateral export");
+  legend("seriesLegend", [
+    ["A · dashed squares", amber],
+    ["B · solid circles", teal],
+  ]);
+  const show = (i) => set("readout", desc(i));
+  interact("series", show, show);
+  show(3);
+  const totals = days.map((ds) => [sum(ds, 0), sum(ds, 1), sum(ds, 0) + sum(ds, 1), sum(ds, 2), ds[6][3]]);
+  table(
+    "budget",
+    ["Measure", "A", "B", "B − A"],
+    ["Surface", "Lateral", "Combined", "Basal recharge", "Closing soil water"].map((k, i) => [
+      k,
+      fmt(totals[0][i], 2),
+      fmt(totals[1][i], 2),
+      signed(totals[1][i] - totals[0][i], 2),
+    ]),
+  );
+  set("eventOfe", "Hill " + hill + " · seven-day OFE depths, mm");
+  table(
+    "flows",
+    [
+      "OFE",
+      "Opening A",
+      "Opening B",
+      "Liquid A",
+      "Liquid B",
+      "Incoming A",
+      "Incoming B",
+      "Outgoing A",
+      "Outgoing B",
+      "Basal A",
+      "Basal B",
+    ],
+    O.map((r, i) => {
+      const k = i * D.events.length + j,
+        a = D.localA[hill][k],
+        b = D.localB[hill][k];
+      return [i + 1, ...[0, 3, 1, 2, 4].flatMap((n) => [fmt(a[n]), fmt(b[n])])];
+    }),
+    ofe - 1,
+  );
+  $("saveDays").onclick = () =>
+    csv(
+      "hill-" + hill + "-" + e.date,
+      dates.map((date, i) => ({
+        hill,
+        date,
+        surface_A: days[0][i][0],
+        lateral_A: days[0][i][1],
+        basal_A: days[0][i][2],
+        surface_B: days[1][i][0],
+        lateral_B: days[1][i][1],
+        basal_B: days[1][i][2],
+      })),
+    );
+}
+const axes = {
+  upslope_m2: "Upslope area · m²",
+  grade_change_pp: "Mean grade change · pp",
+  mean_grade: "Receiver grade · %",
+  relative_start: "Relative position · fraction",
+  channel_mid_m: "Channel midpoint to outlet · m",
+  downslope_soil_m: "Downslope soil equivalent · m",
+  mapped_rock: "Outcrop share · fraction",
+  mean_elev_m: "Elevation · m",
+};
+const responses = {
+  arrival_A: "A · incoming depth · mm",
+  received_m3: "A · volume received · m³",
+  source_mm: "A · depth over source · mm",
+  d_arrival: "B − A · incoming · mm",
+  d_opening: "B − A · opening water · mm",
+};
+options("axis", Object.entries(axes));
+options("response", Object.entries(responses));
+const pal = { steepening: teal, flattening: amber, "least change": blue };
+function scatter() {
+  const k = pick("axis"),
+    v = pick("response"),
+    C = D.contacts;
+  const span = (f) => [Math.min(0, ...C.map((r) => r[f])), Math.max(0, ...C.map((r) => r[f]))];
+  const [l, r] = span(k),
+    [b, t] = span(v),
+    X = (d) => 68 + (431 * (d - l)) / (r - l || 1),
+    Y = (d) => 247 - (222 * (d - b)) / (t - b || 1);
+  let s =
+    axis(68, 499, 25, 247, b, t, 4, t - b < 20 ? 2 : 0) +
+    text(14, 15, responses[v]) +
+    text(280, 305, axes[k], "middle");
+  if (b < 0) s += line(68, Y(0), 499, Y(0), ink, "4 4");
+  for (let i = 0; i <= 4; i++)
+    s += text(68 + (431 * i) / 4, 272, fmt(l + ((r - l) * i) / 4, r - l < 2 ? 2 : 0), "middle");
+  const label = (m) =>
+    "Hill " + m.hill + " · OFE " + m.ofe + " · " + m.shape + " · " + fmt(m[k], 2) + " / " + fmt(m[v], 2);
+  C.forEach((m) => {
+    const x = X(m[k]),
+      y = Y(m[v]),
+      c = pal[m.shape];
+    s +=
+      '<g tabindex="0" role="button" aria-label="' +
+      label(m) +
+      '">' +
+      (m.terminal ? box(x - 5, y - 5, 10, 10, c) : dot(x, y, 5, c)) +
+      "</g>";
+  });
+  const active = C.find((m) => m.hill === hill && m.ofe === ofe);
+  if (active)
+    s +=
+      '<circle cx="' +
+      X(active[k]) +
+      '" cy="' +
+      Y(active[v]) +
+      '" r="9" stroke="' +
+      ink +
+      '" stroke-width="2" fill="none" pointer-events="none"/>';
+  svg("scatter", 318, s, "Incoming lateral transport and terrain");
+  const go = (i) => {
+    const c = C[i];
+    choose(c.hill, c.ofe);
+    $("terrain").scrollIntoView();
+  };
+  interact("scatter", (i) => set("point", label(C[i])), go);
+  legend("pointLegend", Object.entries(pal));
+  set("point", active ? label(active) : "Squares end at the channel. Circles have another OFE below.");
+  const rho = D.relations.find((a) => a.predictor === k && a.response === v);
+  set(
+    "relation",
+    "Spearman ρ = " +
+      signed(rho.spearman, 2) +
+      " across 68 hill means. Squares mark terminal receivers, circles mark interior receivers. Each hill contributes once to the correlation, even with two entries. The association can reflect material and location as well as slope.",
+  );
+  table(
+    "shapes",
+    ["Group", "Entries", "A · mm", "B · mm", "Source mm"],
+    D.groups
+      .filter((g) => g.weight === pick("groupWeight") && ["shape", "mode", "terminal"].includes(g.variable))
+      .map((g) => [
+        g.variable === "terminal"
+          ? String(g.group).toLowerCase() === "true"
+            ? "Terminal"
+            : "Interior"
+          : g.group,
+        g.contacts,
+        fmt(g.arrival_A),
+        fmt(g.arrival_B),
+        fmt(g.source_mm),
+      ]),
+  );
+  table(
+    "contacts",
+    ["Hill / OFE", "Unit", "Terrain", "Δ grade pp", "A · mm", "B · mm", "Rock", "Remaining m"],
+    C.map((m, i) => [
+      '<button data-contact="' + i + '">' + m.hill + " / " + m.ofe + "</button>",
+      m.mode,
+      m.shape,
+      signed(m.grade_change_pp),
+      fmt(m.arrival_A),
+      fmt(m.arrival_B),
+      pct(m.mapped_rock),
+      fmt(m.toe_to_channel_m),
+    ]),
+    C.indexOf(active),
+  );
+  $("contacts").onclick = (e) => {
+    if (e.target.dataset.contact != null) go(+e.target.dataset.contact);
+  };
+}
+$("axis").onchange = $("response").onchange = $("groupWeight").onchange = scatter;
+$("saveContacts").onclick = () => csv("contacts", D.contacts);
+function bars(id, rows, colors) {
+  let s = "";
+  for (let i = 0; i <= 4; i++)
+    s +=
+      text(130 + 80 * i, 20, i * 25 + "%", "middle") +
+      line(130 + 80 * i, 27, 130 + 80 * i, 27 + rows.length * 52);
+  rows.forEach(([label, a], i) => {
+    const y = 36 + i * 52;
+    s += text(4, y + 18, label);
+    a.forEach((n, j) => {
+      s += box(130, y + j * 14, 3.2 * n, 10, colors[j]) + text(137 + 3.2 * n, y + 10 + j * 14, fmt(n));
+    });
+  });
+  svg(id, 40 + rows.length * 52, s, "Percentage cover by group");
+}
+function cover() {
+  const b = pick("basin"),
+    t = D.cover_summary.filter((g) => g.basin === b && g.group !== "incomplete");
+  const rows = ["none", "minor", "mixed", "dominant"].map((k) => t.find((d) => d.group === k));
+  bars(
+    "forest",
+    D.nlcd
+      .filter((r) => r.basin.toLowerCase() === b)
+      .map((r) => [r.year === "ever" ? "Ever-forest" : r.year, [r.forest_pct]]),
+    [muted],
+  );
+  bars(
+    "canopy",
+    rows.map((r) => [r.group + " (" + r.hills + ")", [r.mrlc, r.tree2021, r.shrub2021]]),
+    [blue, teal, amber],
+  );
+  legend("coverLegend", [
+    ["MRLC tree", blue],
+    ["RAP tree", teal],
+    ["RAP shrub", amber],
+  ]);
+  table(
+    "matched",
+    ["Group", "Matched", "Distinct controls", "MRLC tree", "RAP tree", "RAP shrub", "Historical tree"],
+    rows
+      .slice(2)
+      .map((r) => [
+        r.group,
+        r.matched + " / " + r.hills,
+        r.distinct,
+        signed(r.mrlc_delta),
+        signed(r.tree2021_delta),
+        signed(r.shrub2021_delta),
+        signed(r.tree_history_delta),
+      ]),
+  );
+}
+$("basin").onchange = cover;
+cover();
+choose(793, 2);
+</script></body></html>

@@ -8,12 +8,12 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review the [Cedar cohort](docs/work-packages/20261229_rock_outcrop/r0/README.md#transition-cohort) before [R1](docs/work-packages/20261229_rock_outcrop/package.md#r1--full-cohort-and-terrain). Reconstruct all 68 candidates, hill 1 and matched controls. | Preserve all contacts, slope breakpoints, management and control histories. |
-| Next | R2–R5 · Separate hydraulic and Armored Bare effects, then replay Cedar with fixed weather. | Six interactive reports and an operator decision on mechanisms and cost. |
+| Now | Review [Cedar’s paired hills](docs/work-packages/20261229_rock_outcrop/r1/hillslopes.html) and [evidence](docs/work-packages/20261229_rock_outcrop/r1/README.md) before R2. | Confirm spatial assignment B as the geological comparison and retain both controls. |
+| Next | R2–R5 · Verify a soil-free receiver on a plane, trace transfers across the 102 hills, isolate armor and then route Cedar under fixed weather. | Six interactive reports and an operator decision on mechanisms and cost. |
 | After R5 | [R6–R10](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Implement the accepted soil design. In parallel, complete the CLIGEN-RS and ERA5-Land workflow. | A pinned release set and a reproducible local `disturbed-oss` project pass both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
-**Stop here** — Await operator review before R1. Keep the R5 review ahead of cross-repository implementation. Carry open work in the package when clearing this board for merge.
+**Stop here** — Await operator review before R2. Keep the R5 review ahead of cross-repository implementation. Carry open work in the package when clearing this board for merge.
 
 ## Board rules
 
