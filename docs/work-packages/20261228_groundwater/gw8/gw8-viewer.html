@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="wepp-study" content="28 December 2026 · GW8 · Blackwood Rule, original R3 · 1980–92 · Forest-RS e9065ccf control and 831319f3 candidate · wepp_260430 historical reference">
+<meta name="wepp-study" content="28–29 December 2026 · GW8 · Blackwood 1980–2025 and Cedar 1980–2003, original R3 · Forest-RS e9065ccf control and 831319f3 candidate · wepp_260430 historical reference">
 <title>Groundwater return and sediment events | Blackwood Creek and Cedar</title>
 <style>__THEME__
 .wrap{max-width:1140px;margin:auto;padding:0 20px}header{background:var(--mast);color:white;padding:16px 0 28px}
@@ -21,13 +21,14 @@ figure{margin:14px 0}svg{display:block;width:100%;touch-action:pan-y}svg text{fo
 @media(max-width:680px){.grid{grid-template-columns:1fr;gap:5px}.metric{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:8px}.metric b{font-size:19px}.wrap{padding:0 9px}.panel{padding:12px}.controls{gap:8px}h2{font-size:19px}.key{font-size:12px}}
 </style></head>
 <body>
-<header><div class="wrap"><nav><a href="package.md">← Groundwater work package</a><span>GW8 &nbsp; / &nbsp; 28 December 2026</span></nav>
+<header><div class="wrap"><nav><a href="package.md">← Groundwater work package</a><span>GW8 &nbsp; / &nbsp; 28–29 December 2026</span></nav>
 <h1>Where groundwater reaches the stream</h1>
-<p>Blackwood Creek · Observed streamflow and suspended sediment · Original channel parameters</p></div></header>
+<p>Blackwood Creek and Cedar · Streamflow, suspended sediment and storage · Original R3</p></div></header>
 <main class="wrap">
 <section class="panel"><div class="num">01 &nbsp; WHAT CHANGED</div>
-<h2>Local groundwater return improves discharge. Large sediment events remain scarce.</h2>
+<h2>Groundwater return shifts streamflow. Large sediment events remain scarce.</h2>
 <p>The previous model released baseflow from hillslopes. HBP 3.0 carries restrictive-layer drainage to a shallow store at each receiving reach. Spring water and overflow enter the stream there. Water lost to the deep aquifer never returns to the gauge.</p>
+<p><strong>Blackwood pilot, 1982–92.</strong> The new return improves daily discharge over the sediment record. Over 44 evaluation years on Rule, daily NSE falls from 0.744 to 0.728 while KGE rises from 0.774 to 0.788. Cedar’s low weeks are too wet. <a href="#full">Compare all four complete histories</a>.</p>
 <div class="grid" id="summary"></div>
 <p>Both runs use 601 hills, 315 reaches, distributed D6, Harder–Pomeroy with the hourly snowpack, Daymet precipitation ×1.20, anisotropy 25 and the Rule lower boundary. The channel model retains R3, including the original 19 Pa critical shear. The fit study varied sediment parameters separately.</p>
 <p class="note">The new store starts empty. Reserve 0.6 m over each channel footprint, then allocate the rest of the 100 mm basin allowance by directly attached hill area. The 30-day recession returns all ordinary drainage locally in this trial. Overflow bypasses recession and enters the following day. Full local return makes deep seepage zero.</p>
@@ -61,10 +62,45 @@ figure{margin:14px 0}svg{display:block;width:100%;touch-action:pan-y}svg text{fo
 <p>The timing diagnostic measures hourly bottom drainage over the same history. Once cumulative recharge exceeds even the space that a full day of withdrawal can create, that excess can safely enter the next hour. All remaining spill stays in the next-day queue. This experiment keeps the same channel parameters and turnover.</p>
 <div class="table" id="pilot"></div>
 <p>Moving 62.70 million m³ of spill earlier changes the storm-window load by 4.3 t over the sediment record. Daily volumes shift by as much as 77,061 m³ on 16 February 1986. Total discharge changes by less than 1 m³ over 13 years. All three Rust schedules miss every event above 100 t.</p>
-<p class="small">The explicit trial uses the earlier inventory areas. The automatic allocation uses areas in HBP. Basin residuals are signed sums over the complete 1980–92 history. Compare the diagnostic with the automatic allocation.</p></section>
-<div id="full"></div>
+<p class="small">The 13-year and 46-year Rule runs differ by up to 1.733 m³ of water and 3.18 g of sediment in one day over their shared period. The cause is unresolved. The explicit trial uses the earlier inventory areas. The automatic allocation uses areas in HBP. Basin residuals are signed sums over the complete 1980–92 history. Compare the diagnostic with the automatic allocation.</p></section>
+<section id="full" class="panel" hidden>
+<div class="num">05 &nbsp; COMPLETE HISTORIES</div>
+<h2>How does the same groundwater rule behave across basins?</h2>
+<p>Use the paired control for each hillslope setup. Blackwood D10 and D25 use anisotropy 10 and 25 with the archived restrictive layer. Rule uses 25 with survey conductivity or 0.10 mm/h where no restriction is mapped. Cedar Map retains its own 864 hills, 371 reaches and soil map. Cedar tests discharge only.</p>
+<div class="controls">
+<label>Watershed and soils<select id="basin"><option value="Rule">Blackwood · Rule</option><option value="D10">Blackwood · D10</option><option value="D25">Blackwood · D25</option><option value="Map">Cedar · Map</option></select></label>
+<label>Compare with HBP 2.2<select id="case"><option value="f100">HBP 3.0 · 100% local</option><option value="f50">HBP 3.0 · 50% local</option><option value="f0">HBP 3.0 · 0% local</option><option value="footer">HBP 2.2 · channel bed change only</option></select></label>
+<button id="getAnnual">Download annual budgets</button></div>
+<h3 id="period"></h3><div id="seasonKey" class="key"></div>
+<figure><svg id="season" tabindex="0" role="img" aria-label="Mean discharge by calendar month. Use left and right arrow keys to inspect monthly values."></svg><output class="hover" id="seasonRead"></output>
+<figcaption>Monthly mean discharge uses the same reported days in each series. The recession ratio compares flow seven days apart during declining summer weeks. An elevated ratio means slower recession.</figcaption></figure>
+<div id="performance" class="table"></div>
+<p class="small">The bed-only control removes the generated channel restriction with groundwater still on the hills. All HBP 3.0 runs keep that change. Local return applies to drainage of the shallow store. Even at 0% local return the channel still receives overflow. Deep seepage accumulates outside the gauge boundary.</p>
+<h3>Water movement over the complete simulation</h3>
+<div id="water" class="table"></div>
+<p class="small">Volumes in million m³ include initialization from January 1980. Gross input combines hill drainage and channel recharge. Channel recharge can include water that entered the stream earlier. Counting it as independent supply would overstate water availability. Closing shallow storage includes spill awaiting release.</p>
+<h3>Sediment origin and retention</h3>
+<div id="origin" class="table"></div>
+<p class="small">Masses in tonnes over the same unbroken history. For each source, subtract final loose bed and suspended mass from cumulative supply. A grain redeposited several times counts once. This accounting attributes simulated sediment. It cannot identify the origin of the observed suspended load.</p>
+<div id="screen"><h3>Blackwood sediment over the observation period</h3>
+<div id="networkEvents" class="table"></div>
+<p class="small">Each series uses the 95th percentile of measured daily sediment and two clear days for separation. Storm windows are the same 36 measured episodes used in section 03. The independent event count allows the simulated dates to differ.</p></div>
+<h3>What carries over?</h3>
+<p>Full return improves Blackwood Rule’s matched summer low week, yet its daily NSE falls and its summer recession slows. On Cedar, the simulated low week already exceeds observations. Full return increases this difference. Half return reduces the low-week error in both but loses water needed elsewhere in the year. Neither basin independently establishes the deep loss fraction.</p>
+<p>Blackwood Rule spills 33.5% of gross recharge at full local return. Cedar Map, D10 and D25 never fill an individual store enough to spill in that run. The shared 100 mm allowance and 30-day turnover therefore have different effects across these soils.</p>
+<p class="small">All 37,867,830 hill-days matched on the shared pass fields. The largest daily basin residual was 0.244 m³. No ten-minute interval carried sediment without water. The largest difference between source-inferred and routed sediment was below 0.000027 kg for a complete history.</p>
+</section>
+<section id="speed" class="panel" hidden>
+<div class="num">06 &nbsp; WATERSHED COST</div>
+<h2>How much time does the new route add?</h2>
+<div class="table" id="times"></div>
+<p>Each row uses a fresh control and five measured pairs after warm-up. The percentage change is the median of the paired wall-time ratios. Durations are medians and resident memory is the maximum in the five trials. The 2% target and 5% ceiling apply to each row separately. Hill generation is timed separately.</p>
+<p>All eight comparisons meet the 2% target. The mandatory groundwater ledgers increase the size of Blackwood Rule outputs from 701 MB to 1,264 MB. Peak resident memory for the same comparison falls from 3,367 MiB to 585 MiB.</p>
+<p class="small">Wet Blackwood hill 581, 1980–2025, one core, three measured pairs after warm-up. Median wall time was 33.91 s for HBP 2.2 and 34.02 s for 3.0. All repeated hill files matched their respective generations.</p><button id="costs">Download paired timings</button></section>
+
 <section class="panel"><h2>Study records</h2>
-<p><a href="gw8/README.md">Decision record</a> · <a href="gw8/methods.md">Methods</a> · <a href="../../run-files/recharge.md">Run-file contract</a> · <a href="return.html">Location experiment</a> · <a href="../20261228_sediment/fit/fit.html">Separate calibration</a> · <a href="valley/valley.html">Valley experiment</a></p>
+<p>29 December 2026 · Source candidate ready for operator review. All runtime checks passed. Keep the original sediment settings and test the large-event deficit with independent basin records.</p>
+<p><a href="gw8/README.md">Decision record</a> · <a href="gw8/methods.md">Methods</a> · <a href="return.html">Location experiment</a> · <a href="../20261228_sediment/fit/fit.html">Separate calibration</a> · <a href="valley/valley.html">Valley experiment</a></p>
 <p>These are in-sample comparisons. Neither a hydrograph fit nor a closed water balance identifies spring locations or validates channel sediment supply. The valley transport experiment and fitted settling response are excluded.</p></section></main>
 <script>
 const D=__DATA__;
@@ -73,7 +109,7 @@ const ink={observed:"#172f39",obs:"#172f39",legacy:"#ab4606",default:"#00745d",e
 const dash={legacy:"7 3",F:"2 3",earlier:"8 3 2 3"};
 const fmt=(n,d=2)=>n===""||n==null||!Number.isFinite(+n)?"—":(+n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const label=r=>names[r.run]||r.run;
-const key=(id,keys)=>by(id).innerHTML=keys.map(k=>'<span><i class="sw" style="border-top-color:'+ink[k]+';border-top-style:'+(dash[k]?"dashed":"solid")+'"></i>'+names[k]+'</span>').join("");
+const key=(id,keys,labels=names)=>by(id).innerHTML=keys.map(k=>'<span><i class="sw" style="border-top-color:'+ink[k]+';border-top-style:'+(dash[k]?"dashed":"solid")+'"></i>'+labels[k]+'</span>').join("");
 const table=(id,head,rows)=>by(id).innerHTML="<table><thead><tr>"+head.map(s=>"<th>"+s+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
 function csv(name,rows){
  const fields=Object.keys(rows[0]),text=[fields.join(","),...rows.map(r=>fields.map(k=>r[k]).join(","))].join("\n");
@@ -92,7 +128,7 @@ function plot(id,groups,axis,units,log,tooltip){
    draw+='<path d="M'+x0+' '+y(v)+'H'+right+'" stroke="#dfe6e6"/><text x="'+(x0-7)+'" text-anchor="end" y="'+(y(v)+4)+'">'+fmt(v,v>=100?0:v<1&&v>0?2:1)+'</text>'
  }
  let prev=-100;
- axis.forEach((label,i)=>{if(label&&x(i)-prev>(w<520?53:49)&&x(i)<right-5){
+ axis.forEach((label,i)=>{if(label&&x(i)-prev>(w<520?53:49)&&(x(i)<right-5||id==="season")){
  draw+='<text x="'+x(i)+'" y="'+(b+20)+'" text-anchor="middle">'+label+'</text>';prev=x(i)}});
  for(const k of keys){
    const v=groups[k],color=ink[k];
@@ -144,6 +180,50 @@ table("pilot",["Rule","Routed (million m³)","Peak (m³/s)","Advanced spill (mil
 for(let y=1982;y<=1992;y++)by("year").add(new Option(y,y,false,y===1986));
 for(const k of ["pct","gap","scale"])by(k).onchange=events;
 for(const k of ["year","span","measure"])by(k).onchange=daily;
-function render(){events();daily()}
+const paths={legacy:"HBP 2.2",footer:"2.2 · bed only",f0:"3.0 · 0% local",f50:"3.0 · 50% local",f100:"3.0 · 100% local"};
+function fullHistory(){
+ if(!D.flow)return;
+ by("full").hidden=false;
+ const prefix=by("basin").value+"-",choice=by("case").value;
+ const own=r=>r.run.startsWith(prefix),path=r=>paths[r.run.slice(prefix.length)];
+ const rates=D.flow.filter(own),ref=rates[0],yrs=D.budgets.filter(own);
+ const years=yrs.filter(r=>r.run===ref.run);
+ by("period").textContent=ref.start+" to "+ref.end+" · "+fmt(ref.days,0)+" days, "+fmt(ref.estimated,0)+" estimated";
+ const seasonalNames={...names,default:paths[choice]};
+ const months=Array.from({length:12},(_,i)=>new Date(2000,i,1).toLocaleString("en-US",{month:"short"}));
+ const pick=(id,k)=>D.months.filter(r=>r.run===prefix+id).map(r=>Number(r[k]));
+ const lines={obs:pick("legacy","obs"),legacy:pick("legacy","sim"),default:pick(choice,"sim")};
+ key("seasonKey",Object.keys(lines),seasonalNames);
+ plot("season",lines,months,"m³/s",false,i=>months[i]+" · "+Object.keys(lines).map(k=>seasonalNames[k]+" "+fmt(lines[k][i],3)).join(" · "));
+ table("performance",["Discharge","NSE","KGE","Volume bias","Low-week MAE (m³/s)","Recession","Max daily (m³/s)","Day"],rates.map(r=>[path(r),fmt(r.nse,3),fmt(r.kge,3),fmt(r.bias_pct,1)+"%",fmt(r.low_mae,3),fmt(r.rec_sim,3),fmt(r.peak_sim),r.peak_sim_date]).concat([["Observed","—","—","—","—",fmt(ref.rec_obs,3),fmt(ref.peak_obs),ref.peak_obs_date]]));
+ const million=v=>fmt(v/1e6,2),tonnes=v=>fmt(v/1000,1);
+ table("water",["1980–"+years.at(-1).year,"Hill input","Channel recharge","Spring","Spill","Spill / input","Deep loss","Closing shallow","Gauge"],rates.slice(2).map(r=>{
+  const annual=yrs.filter(v=>r.run===v.run),end=annual.at(-1),sum=k=>annual.reduce((a,v)=>a+Number(v[k+"_m3"]),0);
+  const hills=sum("hill_recharge"),channel=sum("channel_recharge"),spill=sum("spill_admitted");
+  return [path(r),million(hills),million(channel),million(sum("spring")),million(spill),fmt(100*spill/(hills+channel),1)+"%",million(sum("deep_seepage")),million(+end.closing_shallow_m3 + +end.closing_spill_m3),million(sum("delivery"))]
+ }));
+ table("origin",["Origin (t)","Hill input","Fresh channel","Hill export","Channel export","Bed at close","Suspension at close"],D.closure.filter(own).map(r=>[path(r),tonnes(r.input_hill_kg),tonnes(r.input_channel_kg),tonnes(r.export_hill_kg),tonnes(r.export_channel_kg),fmt(r.final_bed_t,1),tonnes(+r.suspended_hill_kg + +r.suspended_channel_kg)]));
+ by("screen").hidden=by("basin").value==="Map";
+ if(!by("screen").hidden){
+   const counts=D.network.filter(r=>r.pct==="95"&&r.clear==="2"&&(own(r)||r.run==="observed"));
+   const measured=counts.find(r=>r.run==="observed");
+   table("networkEvents",["Series","Events","≥100 t","Storms (t)","Other days (t)","All days (t)"],counts.map(r=>{
+     const field=r===measured?"observed_t":"model_t";
+     const w=D.windows.filter(v=>v.run===(r===measured?ref.run:r.run));
+     const ordinary=Number(w.find(v=>v.event==="0")[field]);
+     const storm=w.filter(v=>v.event!=="0").reduce((a,v)=>a+Number(v[field]),0);
+     return [r===measured?"Observed":path(r),r.events,r.above_100t,fmt(storm,1),fmt(ordinary,1),fmt(r.total_t,1)]
+   }));
+ }
+ by("getAnnual").onclick=()=>csv("annual-"+by("basin").value,yrs);
+}
+if(D.runtime){
+ by("speed").hidden=false;
+ by("costs").onclick=()=>csv("gw8-timing",D.runtime);
+ table("times",["Deck","Path","Wall change","Worst pair","Control (s)","Candidate (s)","Candidate CPU (s)","Peak RSS (MiB)","Output (MB)"],D.runtime.map(r=>[r.deck,r.path,fmt(100*(r.ratio-1))+"%",fmt(100*(r.worst-1))+"%",fmt(r.baseline_s),fmt(r.candidate_s),fmt(r.candidate_cpu,1),fmt(r.candidate_peak_kib/1024,1),fmt(r.candidate_output_bytes/1e6,1)]));
+}
+for(const id of ["basin","case"])by(id).onchange=fullHistory;
+function render(){events();daily();fullHistory()}
+
 window.addEventListener("resize",render);render();
 </script></body></html>

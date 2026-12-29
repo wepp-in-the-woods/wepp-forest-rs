@@ -368,7 +368,9 @@ def full(x, gw0, dest, cases):
                 out / "interchange/sediment.channel.daily.parquet",
                 filters=[("year", "<=", 1992), ("wepp_id", "in", [739, 759, 821])],
             )
-            bed["date"] = pd.to_datetime(bed.year * 1000 + bed.julian, format="%Y%j")
+            bed["date"] = pd.to_datetime(
+                bed.year.astype("int64") * 1000 + bed.julian, format="%Y%j"
+            )
             for event, period in loads.groupby("event"):
                 g = d.loc[period.index]
                 peak = g.q.idxmax()

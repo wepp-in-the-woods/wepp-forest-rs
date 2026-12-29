@@ -1,6 +1,6 @@
 # Groundwater storage, channel exchange and outlet baseflow
 
-**GW8 source candidate · 28 December 2026 · Contract review at `8cda1aaa` · Archived Forest-RS runs `ae3db413`**
+**[GW8 qualification complete](../work-packages/20261228_groundwater/gw8/README.md) · 29 December 2026 · Contract review at `8cda1aaa` · Archived Forest-RS runs `ae3db413`**
 
 The [recharge project contract](../run-files/recharge.md) moves groundwater calculations to the watershed executable.
 It leaves the [closed D6–D7 studies](../work-packages/20261227_subsurface_hydrology/package.md),

@@ -63,6 +63,9 @@ def summarize(dest, deck, folder, old=None):
             for i in trials
         ]
         record = dict(deck=deck, path=path, ratio=st.median(ratios), worst=max(ratios))
+        record.update(
+            {f"ratio_{i}": ratio for i, ratio in zip(trials, ratios, strict=True)}
+        )
         for role in ("baseline", "candidate"):
             record[role + "_s"] = median(role, "wall_s")
             record[role + "_cpu"] = st.median(

@@ -96,3 +96,23 @@ Compute source attribution from the terminal per-class bed and suspended invento
 Use contiguous measured sediment days from January 1982 through 29 September 1992. Count events independently at the 90th, 95th and 99th observed daily percentiles with one, two or three clear days. The central comparison uses the 95th percentile and two clear days. Retain the original 36 windows as a second view. Discharge uses the full available record beginning in 1982, including estimated days. Compute low-week errors on the dates of the lowest observed July–September seven-day mean each year. Compute the median seven-day discharge ratio ending on stretches of seven successive observed daily decreases within summer.
 
 Use the [runtime protocol](../../../requirements/groundwater.md#watershed-runtime-budget). The first pair warms the builds. Score the next five pairs using the median of within-pair ratios. Pinned D2 uses CPUs 16–23 and 512 MiB. The long decks use CPUs 16–25 and 4096 MiB. Compare output hashes for legacy parity and deterministic repeats. Compare a timed recharge history with its independently audited full history. Preserve failures. Rebuild the standalone page with `python3 -B docs/work-packages/20261228_groundwater/gw8/report.py` after copying the reduced result tables into the package.
+
+### Timing environment and identities
+
+The host had 48 logical CPUs, Intel Xeon E5-2697 v2 at 2.70 GHz, Linux 6.8.0-155-generic and rustc 1.92.0. Use locked release builds and local storage. Pin D2 to CPUs 16–23 at eight workers and 512 MiB, full watersheds to 16–25 at ten workers and 4,096 MiB, and hill 581 to CPU 16. Run the comparisons serially. For hill 581, repeat 0 warms the executables, then three pairs alternate order. For watersheds, repeat 1 warms the executables and repeats 2–6 give the five ratios. D2 archive and paired correspond to legacy and recharge.
+
+The baseline SHA-256 is `56d7979f8546c42976868e2df1cb5c4f2998ca6e9c92421ad0595c8259837180`, the full hill generator is `b15192bc41e39b5aedcfd06ed190077672a088950f0af90c62fb845fa94ffbfd` and the final candidate is `e9b8887ee134091758bef93e820b3978f49e2913491e18277f8ecb23d016f565`. D2 and the wet hill use the final candidate. Legacy comparisons use unmodified pass bytes. The stored GW1 reference runs are the local controls previously checked against GW0. D2 uses its matched GW6 pair. The first analysis attempt overflowed a short integer when composing the year and Julian day for the three reach examples. Widen the year before multiplying by 1,000. The repeated reduction reads unchanged outputs.
+
+For the requested-duration comparison and publication, run the following after the complete scientific checks. The network event files have a separate directory to preserve the pilot.
+
+```sh
+"$py" -B "$p/overlap.py" "$x/short/d100/out" "$x/full/Rule/f100/output" "$x/results/overlap.csv"
+"$exe" write-pass "$x/spill2/runs/p16.run.toml" > "$x/short16.hbp"
+cmp "$x/short16.hbp" "$passes/H16.hbp"
+mkdir -p "$p/results/network"
+cp "$x"/prefix/{daily,loads,discharge,events,patterns}.csv "$p/results/"
+cp "$x"/science/{flow,months,budgets,closure,windows,sections,reaches}.csv "$p/results/"
+cp "$x"/science/{events,patterns,annual,duration}.csv "$p/results/network/"
+cp "$x"/results/{pilot,inputs,overlap,runtime}.csv "$x"/results/*-samples.csv "$x/results/D2-audit.json" "$x/wet/wet.csv" "$p/results/"
+"$py" -B "$p/report.py"
+```

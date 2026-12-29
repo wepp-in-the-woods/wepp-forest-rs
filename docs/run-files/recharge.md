@@ -1,6 +1,6 @@
 # Recharge projects
 
-**Source candidate under [GW8 qualification](../work-packages/20261228_groundwater/gw8/README.md).** Use these schemas for a new distributed hourly recharge project. The [v1 guide](v1/README.md) remains the reference for earlier projects. Released executables retain their advertised contracts.
+**Source candidate awaiting review after [GW8 qualification](../work-packages/20261228_groundwater/gw8/README.md).** Use these schemas for a new distributed hourly recharge project. The [v1 guide](v1/README.md) remains the reference for earlier projects. Released executables retain their advertised contracts.
 
 ## What changes
 

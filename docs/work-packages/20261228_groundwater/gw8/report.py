@@ -31,6 +31,8 @@ def build():
         path = RESULTS / (file + ".csv")
         if path.exists():
             data[file] = read(path)
+    if "flow" in data:
+        data["network"] = read(RESULTS / "network/patterns.csv")
     for file in ("daily", "loads"):
         rows = read(RESULTS / (file + ".csv"))
         data[file] = {

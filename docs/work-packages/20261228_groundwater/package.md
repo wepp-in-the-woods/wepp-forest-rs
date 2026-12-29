@@ -1,6 +1,10 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · [GW8](gw8/README.md) in progress · Source candidate integrated · Qualification pending**
+**29 December 2026 · [GW8](gw8/README.md) complete · Awaiting operator review**
+
+**[Interactive qualification report](qualification.html)** · [Methods](gw8/methods.md) · [Timing evidence](gw8/results/runtime.csv) · [New-project contract](../../run-files/recharge.md)
+
+Recommend the revised 3.0 return for new eligible projects. All eight speed tests passed and 37,867,830 common hill-days matched. Daily discharge responses depend on the lower boundary and evaluation period. All 15 Blackwood comparisons miss the observed events of at least 100 tonnes. This change preserves the groundwater contribution to channel hydraulics. It does not resolve sediment delivery.
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
@@ -40,7 +44,7 @@ a finite jump at zero local baseflow. The [GW6 tests](gw6/dry-limit.csv)
 show that using incoming water to activate intake removes this jump on
 the connected path.
 
-**Next action** — Complete [GW8 qualification](gw8/README.md). The operator selected HBP 3.0 for new eligible projects. See the [migration contract](../../run-files/recharge.md). Keep existing v1 controls and approved installations reproducible. Preserve prior stage decisions below as historical evidence.
+**Next action** — Review the [GW8 evidence](gw8/README.md) and companion WEPPpy branch `feat/forest-gw7a-default` at `8b20cc79f` before opening integration PRs. The operator selected HBP 3.0 for new eligible projects. See the [migration contract](../../run-files/recharge.md). Keep existing v1 controls and approved installations reproducible. Preserve prior stage decisions below as historical evidence.
 
 ## Sequence and dependencies
 
@@ -54,7 +58,7 @@ the connected path.
 | GW5 | [Produce recharge passes](#gw5) | GW3 | [Verified hill debits and preserved water and class arrivals](gw5/README.md) |
 | GW6 | [Connect the watershed](#gw6) | GW4 and GW5 | [Verified exchange, dilution, replay and runtime](gw6/README.md) |
 | GW7 | [Integrate WEPPpy](#gw7) | GW6 | [Staged migration, pass reuse and exact rollback](gw7/README.md) |
-| GW7a | [One-way deep recharge](gw7a/README.md) | GW7 | Verified watershed v3. WEPPpy migration pending |
+| GW7a | [One-way deep recharge](gw7a/README.md) | GW7 | Verified watershed v3 and paired WEPPpy migration |
 | GW8 | [Qualify science and cost](#gw8) | GW7a integration | Paired full histories, transfer evidence and runtime decision for review |
 
 The [D7 handoff](../20261227_subsurface_hydrology/package.md#current-handoff)
@@ -332,7 +336,15 @@ writer, approved pair, public job flow and deployment remain unchanged.
 
 [Interactive comparison](qualification.html) · [Methods and replay](gw8/methods.md) · [Evidence and decision](gw8/README.md)
 
-The Rule pilot improves daily flow and the summer low week. Advancing guaranteed spill to the next hour leaves the event count unchanged. The original channel sediment settings still miss all 15 observed events of at least 100 t. Full histories and performance gates remain open.
+The Rule pilot improves daily flow and the summer low week. Advancing guaranteed spill to the next hour leaves the event count unchanged. The original channel sediment settings still miss all 15 observed events of at least 100 t. The full histories and all 96 timed watershed calls are complete. See the [paired results](gw8/README.md#paired-watershed-results) and [speed decision](gw8/README.md#speed-decision). The requirements below record the original plan.
+
+### Deferred decisions
+
+- Keep the [valley experiment](valley/README.md) and fitted settling response out of this release. Before promoting parameters, test discharge-conditioned loads and constrain spring locations independently.
+- When more Tahoe records are available, evaluate [channel storage and flushing](../20261228_sediment/tahoe/README.md) with consistent monitoring periods, event distributions and supply at comparable flows.
+- Keep the [D7 deferrals](../20261227_subsurface_hydrology/package.md#current-handoff) separate. Record any future explanation of the small [duration effect](gw8/results/overlap.csv). Public binaries, deployment and historical migrations require separate decisions.
+
+### Original qualification plan
 
 Run the full GW0 histories. Separate storage ownership, routing location,
 daily timing and channel footer effects in matched comparisons. Evaluate
