@@ -8,13 +8,13 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review the [Cedar watershed comparison](docs/work-packages/20261229_rock_outcrop/r4/cedar.html) and [evidence](docs/work-packages/20261229_rock_outcrop/r4/README.md). | Decide whether to carry D0 into synthesis with the flood timing, proxy soil and runtime limitations. |
-| Next | [R4a–d](docs/work-packages/20261229_rock_outcrop/performance.md) · Profile Cedar, then test clean return and confirmed zero export in parallel under HBP 3.0. | Show unchanged results and separate hill and routing costs. Decide if a compact pass format merits review. |
-| R5 | Synthesize hill, watershed and performance evidence. Keep runon partition deferred. | Operator selects mechanisms, execution budget and any HBP contract work before implementation. |
+| Now | Review the [R4a profile](docs/work-packages/20261229_rock_outcrop/r4a/performance.html) and [evidence](docs/work-packages/20261229_rock_outcrop/r4a/README.md). | Decide whether to skip R4b and prioritize memory in R4c. |
+| Next | [R4c–d](docs/work-packages/20261229_rock_outcrop/performance.md) · Test compact storage of validated zero-export events under HBP 3.0. | Verify unchanged outputs, peak memory and separate hill and route costs. Keep HBP 3.0 unchanged. |
+| R5 | Synthesize hill, watershed and performance evidence. Keep runon partition deferred. | Operator selects mechanisms, execution budget before implementation. |
 | After R5 | [R6–R10](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Implement the accepted soil design. In parallel, complete the CLIGEN-RS and ERA5-Land workflow. | A pinned release set and a reproducible local `disturbed-oss` project pass both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
-**Stop here** — Review R4 before starting R4a. Keep production and cross-repository changes behind R5 approval. Carry open work in the package when clearing this board for merge.
+**Stop here** — Review R4a before optimization. Keep production and cross-repository changes behind R5 approval. Carry open work in the package when clearing this board for merge.
 
 ## Board rules
 

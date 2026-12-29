@@ -2,7 +2,9 @@
 
 29 December 2026 · [R campaign](package.md) · [Cedar comparison](r4/cedar.html) · [R4 methods](r4/README.md)
 
-**Planned for scratch after R4 review.** Keep HBP 3.0 for both internal optimizations. Decide at R5 whether a smaller on-disk representation earns the cost of a coordinated migration. No new version is reserved.
+**R4a complete · [Interactive profile](r4a/performance.html) · [Evidence and replay](r4a/README.md)**
+
+Recommend skipping R4b. The existing sweep already avoids the erosion solve on pure returns. Prioritize R4c storage in scratch, then measure RSS and elapsed time separately. The operator chose to retain HBP 3.0 after the [file-size analysis](r4a/README.md#keep-the-hbp-30-format). Focus on decoding and in-memory processing. No writer change, schema revision or new event tag is scheduled.
 
 The hillslope can sometimes tell **before transfer** that a parcel carries only clean return water. It can establish **zero export for a surface event** only after solving the sediment balance. A clean parcel can cause erosion downstream. A day with zero export can include both erosion and deposition. These decisions belong at different points in the calculation.
 
@@ -50,28 +52,32 @@ Measure time in transfer, sediment, pass packing, compression, reads, validation
 
 ## R4b · Streamline known clean return
 
+**Recommend deferral.** Reopen if another workload shows consequential transfer overhead. The design below remains a contingency.
+
 Start at the [distributed transfer](../../../src/continuous/erosion/timed/distributed.rs). Reuse accepted return volume and its closing time. Avoid constructing or processing empty sediment records when the return is the only work due. Use the ordinary path for direct flow, coincident runon, live hydraulic state requiring advancement, suspended or queued sediment, erosion, deposition or uncertain eligibility. Derive eligibility from the state the transfer already owns.
 
 Preserve packet order, contact location, hour and day boundaries, next-day carry, downstream infiltration, potential detachment, class and source accounting. Continue all required soil, winter, vegetation and erosion updates. Test return alone, return plus a direct wave, a previously loaded receiver and a return at midnight. Compare the next OFE and next day, including pending stocks. Require byte-identical 3.0 passes. Leave rill and interrill partitioning unchanged.
 
 ## R4c · Compact confirmed zero export
 
-Run independently of R4b. Finish all physical updates and validate the event at the owning boundary. Require exactly zero exported mass in every daily class, all 24 hourly values and all five classes in each of 144 ten-minute intervals. Retain any positive amount, however small. Reject invalid or inconsistent data under the contract. A rounded daily total or missing array cannot establish zero.
+The in-memory test can proceed independently of R4b after review. Finish all physical updates and validate the event at the owning boundary. Require exactly zero exported mass in every daily class, all 24 hourly values and all five classes in each of 144 ten-minute intervals. Retain any positive amount, however small. Reject invalid or inconsistent data under the contract. A rounded daily total or missing array cannot establish zero.
 
 1. In the [watershed pass store](../../../src/pass_store.rs), compact validated 3.0 events in memory. Keep every water sample and supply logical zero class values without repeatedly expanding dense arrays. Account for transient decoding, retained data and [compressed read-ahead](../../requirements/hbp-read-ahead.md). Measure the peak with and without read-ahead at the same memory limit.
-2. If packing or compression matters, benchmark lossless writer improvements separately. Keep the 3.0 codec, layout, decoded bytes, validation and deterministic output. Regenerate artifact hashes and receipts for any changed compressed bytes.
+2. Measure the initial validation scan and subsequent annual decoding separately. Test whether redundant class reductions or copies can be avoided while preserving every validation, digest check and error path. Keep the original writer and compressed files.
 3. Verify gross detachment, deposition, pending mass, source and class ledgers, peak and timing, lateral delivery and bottom recharge. Route the full water history through MC4 and R3. Channels can mobilize stored sediment even when every hill exports clean water.
 
 ## R4d · Decide what to retain
 
-Compare unmodified D0, each retained optimization alone and their combination on identical D0 histories. Report compression separately. Repeat the winning combination on A to check ordinary use. Compare optimized D0 against the frozen A baseline for the campaign budget. Keep implementation savings and the cost of changing geology separate.
+Compare unmodified D0, each retained optimization alone and their combination on identical D0 histories. Hold compression fixed. Repeat the winning combination on A to check ordinary use. Compare optimized D0 against the frozen A baseline for the campaign budget. Keep implementation savings and the cost of changing geology separate.
 
 - Match release options, host, CPU allocation, storage, cache state, forcing, workers and outputs. Time fresh full hill batches at 22 workers and complete watershed commands at 10 threads and 4,096 MiB separately. Follow the [paired benchmark](../../requirements/groundwater.md#watershed-runtime-budget) with warm-up, five alternating pairs, no competing jobs and median within-pair ratios. Publish wall and CPU time, peak RSS per worker and process, pass size and read counts. Separate local and NFS results.
 - Target ≤1.02× for routing. Apply the proposed ≤1.05× ceiling independently to hill and watershed elapsed time. Show memory and throughput tradeoffs. Retain the simpler path where gains fall within run variability. If a stage misses budget, identify the remaining cost in that stage before expanding scope.
 - Require identical decoded water and sediment histories, stocks, balances, restart results and scientific outputs for each fixed physical case. Check A, D0 and lateral resurfacing D1, active and dry events, tiny exports, midnight and year boundaries, and both carryover cases. Report the first mismatch by date, hill, OFE or reach and quantity. Reject shortcuts that change results.
 - Publish one interactive R4 addendum with the counts, timings, memory, parity checks, methods, scripts, hashes and downloadable results. Preserve the original R4 report. Bring separate recommendations for clean return, memory, compression and wire format to R5.
 
-### Optional size experiment
+### Deferred size experiment
+
+The remainder records the original contingency for future reference. The R4a decision removes this experiment and migration from the active campaign.
 
 Only if pass I/O or decoding remains consequential, measure an isolated `WATER_ONLY` prototype against the best 3.0 implementation under a distinct scratch identity. Preserve the surface event timing, peak, daily class concentrations and fractions, gross detachment and deposition, lateral and tile flow, bottom recharge, all 25 state IDs and their snapshots, 24 hourly water values and 144 ten-minute water volumes. Omit only hourly sediment and ten-minute sediment class arrays. Reconstruct exact zeros only for this explicitly tagged kind. Keep ordinary events, calendar padding and recharge-only days unchanged.
 
@@ -79,7 +85,7 @@ The interval values alone shrink from 144 × 6 × 8 = 6,912 bytes to 144 × 8 = 
 
 ## Conditional HBP delivery
 
-**Only after R5 approval.** Apply [HBP version ownership](../../requirements/hbp-recharge.md#version-ownership). Never emit a new kind under 3.0. Treat 3.1 as a proposal for a compatible extension only. An incompatible layout requires a new major. Keep experimental bytes private until the profile is registered.
+**Deferred. A future format change requires a separate operator decision.** Apply [HBP version ownership](../../requirements/hbp-recharge.md#version-ownership). Never emit a new kind under 3.0. Treat 3.1 as a proposal for a compatible extension only. An incompatible layout requires a new major. Keep experimental bytes private until the profile is registered.
 
 | Stage | Required evidence if the new encoding advances |
 | --- | --- |
