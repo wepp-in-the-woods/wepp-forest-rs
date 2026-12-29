@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R4 complete · Awaiting review before R5 · No production changes**
+**29 December 2026 · R4 complete · R4a–d planned pending review · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -32,7 +32,7 @@ Carry D0 as the primary sensitivity for review. Across 23 autumn floods, intact 
 
 The proxy soil on 15 hills accounts for more of the hill sediment change than exposing the rock. Across the full history the channel share of outlet sediment increases from 43.3% to 53.5%. No matched sediment observations validate that shift. The hill batch took 7.6% longer and the median routing increase was 8.6%. Both exceed the proposed 5% allowance. No additional routing domains were introduced.
 
-**Next action** — Review R4 before R5. In the synthesis, separate geological classification, OFE assignment, the mineral remainder, fractional hydraulics, connectivity and armor. Keep the runon partition question deferred. Address execution cost before considering adoption. Keep Forest, WEPPpy, wepppyo3 and CLIGEN-RS implementation on hold.
+**Next action** — Review D0 and the [R4 performance plan](performance.md) before R4a. Measure known clean return and confirmed zero export independently in scratch. Preserve HBP 3.0. In the synthesis, separate geological classification, OFE assignment, the mineral remainder, fractional hydraulics, connectivity and armor. Keep the runon partition question deferred. Address execution cost before considering adoption. Keep Forest, WEPPpy, wepppyo3 and CLIGEN-RS implementation on hold.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -45,6 +45,7 @@ Use archived outputs first, then scratch inputs and experimental Forest-RS build
 | R2 | Isolate soil depth, local rock supply and lateral resurfacing. Follow water to the next infiltrating soil or hill outlet. | [Water paths](r2/transfers.html) · [Methods](r2/README.md) · Hourly flux diagrams and cumulative volume ledgers by OFE and cell |
 | R3 | Compare surface armor over the same geology with [vegetation cover held fixed](cover.md). Quantify water and sediment supply. | [Surface armor](r3/armor.html) · [Methods](r3/README.md) · Paired water, energy, erosion, deposition and transport plots |
 | R4 | Route retained candidates across Cedar. Compare event shape, seasonal storage, annual partition, sediment, speed and memory. | [Cedar outlet](r4/cedar.html) · [Methods](r4/README.md) · Observed and simulated outlet hydrographs, duration curves and event distributions |
+| R4a–d | [Profile, isolate and combine optimizations](performance.md) without changing water, sediment or timing. | One interactive performance addendum to R4 with workload counts, matched costs, parity and the format decision |
 | R5 | Synthesize evidence, sensitivity bounds, failed alternatives and costs. Identify the smallest defensible implementation. | `r5/decision.html` · Comparison matrix with linked cases, tradeoffs and unresolved questions |
 
 Follow the [viewer guide](../20261223_pages_viewer/package.md). Use shared report styling, dates, tested revisions, units, common scales, observation quality flags, keyboard controls, downloadable values and an offline copy. Provide links back to this package and between stages. Verify desktop, mobile and offline use. Reuse plotting code and reduced data. Keep detailed diagnostics in scratch.
@@ -105,9 +106,13 @@ Reproduce the 100 observed flood windows including the 23 October–November eve
 
 Keep nonnegative physical stocks, deterministic replay, equivalent management regrouping and closed water and sediment balances as hard checks. Compare matched release wall time, CPU and peak RSS on the full watershed and a demanding wet hill. Proposed target is at most 5% added execution time, with no new routing domains per rock fraction. Report producer, network and model costs separately. Refer to the [watershed benchmark protocol](../../requirements/groundwater.md#watershed-runtime-budget).
 
+In R5, report which costs remain after the two internal optimizations. Decide separately whether a new on-disk event kind warrants a joint contract. Require evidence of a benefit beyond compact in-memory storage.
+
 **Stop after R5.** Decide independently whether to retain geological classification, OFE reassignment, fractional hydraulics, lateral resurfacing and revised armor. Document uncertainty and rejected cases. A verified input error can merit correction even if it explains little of Cedar's flood deficit. No new fitted rock parameter or user-selectable runoff mechanisms.
 
 ## Phase 2 — Implementation
+
+Carry accepted internal optimizations into R8. Only if R5 authorizes a format revision, add the [joint HBP deliverables](performance.md#conditional-hbp-delivery) to R6–R10 and Forest verification.
 
 After R5 approval, establish one integration manifest across WEPPpy, wepppyo3, cligen-rs and Forest-RS. Pin source revisions, binary and sidecar digests, package versions, climate fixtures, preset, land-use mapping and schemas. Each repository owns its implementation plan and gates. Link them here. Soil and climate work can proceed in parallel after the contract checkpoint. Require both before R10.
 
@@ -124,7 +129,7 @@ After R5 approval, establish one integration manifest across WEPPpy, wepppyo3, c
 - Start from the [WEPPpy Forest survey contract](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/schemas/forest-rs-soil-producer-contract.md), [Forest soil reader](../../run-files/v1/soil.md), [Armored Bare policy](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/adrs/ADR-0179-armored-bare-pilot.md) and [selection decision](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/adrs/ADR-0180-armored-bare-soil-majority.md). Reconcile WEPPpy local Rosetta work `74df7e3d8`, [wepppyo3 9a3b669](https://github.com/wepp-in-the-woods/wepppyo3/commit/9a3b669cb6fda8afb36c900f1d3eba4262f4236c) and the GW8 runner against the actual integration base. Verify release status before depending on any checkout.
 - Preserve horizon designation, component identity and percentage, all applicable restriction kinds and measured depths, source vintage and units across cache and native boundary. Invalidate or reacquire incomplete caches explicitly. Distinguish a missing value from measured zero. Never send known consolidated rock through the mineral-soil estimator. Keep the conductivity rule for mineral horizons and prevent depth extension across a confirmed contact.
 - Keep geology on the immutable base. Mutations change specialization only. Test ordinary and multiple OFEs, Disturbed and override paths, NoDb soils, the soil database, `soils.parquet`, serialization, regenerated runs and output reports. Produce a versioned map derived from `disturbed-rs.json` and a key-by-key change list including natural Bare, forest, manual overrides and Armored Bare. Preserve historical maps and presets. Defer new fire-response physics.
-- If the accepted representation cannot round-trip through V7778, require a new soil schema and a direct Forest-RS reader path for that feature. Preserve the old reader and exact compatibility exports for representable profiles. Reject lossy staging of exposed rock as artificial soil. Verify this on the installed runner, which may still stage only `.sol`. Keep HBP unchanged unless the flux contract changes. Version any incompatible change explicitly.
+- If the accepted representation cannot round-trip through V7778, require a new soil schema and a direct Forest-RS reader path for that feature. Preserve the old reader and exact compatibility exports for representable profiles. Reject lossy staging of exposed rock as artificial soil. Verify this on the installed runner, which may still stage only `.sol`. Retain HBP 3.0 for unchanged layouts and semantics. Version any on-disk change to event structure even when all decoded fluxes agree.
 
 ### Climate delivery
 
@@ -192,6 +197,7 @@ The operator settled two requirements on 29 December 2026. Preserve existing veg
 | Surface armor | Keep canopy, assign no fresh mineral supply to intact rock and preserve manual management. Check active interrill conditions before extending the result to natural Bare. | R4–R6 |
 | How to represent uncertain connectivity | Start with lower and upper bounds. Require evidence before selecting a fractional interception rule or bedrock leakage parameter. | R5 |
 | What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Preserve assigned vegetation and manual land use. | R5 |
+| HBP event encoding | Prefer 3.0. Review measured incremental savings and migration cost before reserving any version. | R5 decision, R6 contract if approved |
 | Meaning of v1 and v2 | Name the UI choices Daily and Hourly temperature. Use typed schemas v2 and v3 respectively. Keep historical text as a separate compatibility route. | R6 |
 | Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |
 | ERA5 product and variables | Begin with ERA5-Land temperature only. Confirm coverage, sampling and data hosting. Preserve each daily supplier's precipitation and humidity. | R6 |
