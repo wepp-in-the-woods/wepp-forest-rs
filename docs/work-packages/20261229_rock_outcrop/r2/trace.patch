@@ -1,0 +1,130 @@
+--- a/src/continuous/d6.rs
++++ b/src/continuous/d6.rs
+@@ -190 +190 @@
+-#[derive(Default)]
++#[derive(Default, Clone)]
+@@ -200,0 +201 @@
++    pub fork:bool,
+@@ -382 +383 @@
+-    pub fn send_return(&self, index: usize, h: usize, return_m3: f64) {
++    pub fn send_return(&self, index: usize, h: usize, return_m3: f64, dye:[f64;3]) {
+@@ -388 +389 @@
+-                direct_m3: 0.,
++                direct_m3: 0., dye,
+@@ -419 +420,12 @@
+-            sweep(&mut self.batches.borrow_mut());
++            // Same incoming volume and state, one receiver at a time. Compare
++            // at the end of the eight drainage steps, before redistribution or ET.
++            let mut line=self.batches.borrow_mut();
++            for x in 0..line.len() {
++                if !line[x].fork {continue;}
++                let mut shadow=line.clone();
++                shadow[x].intercept=true;
++                sweep(&mut shadow);
++                let b=&shadow[x];
++                eprintln!("fork,{x},{},{},{},{}",b.diverted,b.deep*b.area,b.lateral()*b.area,b.state.iter().sum::<f64>()*b.area);
++            }
++            sweep(&mut line);
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -310,0 +311 @@
++        let fork=intercept=="2";
+@@ -1304,0 +1306,2 @@
++            let tagged=detail || d.year==1994 && (304..=310).contains(&julian) || d.year==1999 && (333..=339).contains(&julian);
++
+@@ -1323,0 +1327 @@
++                    batch.fork=fork && detail;
+@@ -1340 +1344 @@
+-                    line.send_return(index,h,f64::from(flux.1*area as Depth));
++                    line.send_return(index,h,f64::from(flux.1*area as Depth),if detail{[rock[h]*f64::from(area),divert[h]*f64::from(area),pore[h]*f64::from(area)]}else{[0.;3]});
+@@ -1365 +1369 @@
+-                    mineral,post,
++                    mineral,tagged,post,
+@@ -1703 +1707 @@
+-                    line.send_return(index, hour, f64::from(flux.1 * area as Depth));
++                    line.send_return(index,hour,f64::from(flux.1*area as Depth),if detail{[rock[hour]*f64::from(area),divert[hour]*f64::from(area),pore[hour]*f64::from(area)]}else{[0.;3]});
+@@ -2069,0 +2074,3 @@
++                if tagged {for (h0,v) in h.dyed.iter().enumerate(){
++                    eprintln!("dye,{},{julian},{},{h0},{}",d.year,index+1,v.iter().map(|x|x.to_string()).collect::<Vec<_>>().join(","));
++                }}
+--- a/src/continuous/hourly.rs
++++ b/src/continuous/hourly.rs
+@@ -39,0 +40 @@
++    pub dyed:[[f64;12];24],
+@@ -180 +181 @@
+-            1., async |h, supply, _| update.as_mut().map(|f| f(h, supply)).transpose(),
++            1.,false, async |h, supply, _| update.as_mut().map(|f| f(h, supply)).transpose(),
+@@ -201 +202 @@
+-        mineral:f64, mut post: impl AsyncFnMut(usize, f64, f64) -> Result<Option<f64>, String>,
++        mineral:f64, tagged:bool, mut post: impl AsyncFnMut(usize, f64, f64) -> Result<Option<f64>, String>,
+@@ -261,0 +263,8 @@
++        let mut dye=std::mem::take(&mut surface.dye);
++        surface.track_runon=tagged;
++        if tagged {
++            for k in 0..3 {
++                dye[0][0][k]+=opening.dye[k];
++                history.dyed[0][k]+=opening.dye[k];
++            }
++        } else {dye.fill([[0.;3];2]);}
+@@ -305,0 +315,6 @@
++                        if tagged {
++                            for k in 0..3 {
++                                dye[0][0][k]+=a.dye[k];
++                                history.dyed[h][k]+=a.dye[k];
++                            }
++                        }
+@@ -332,0 +348,18 @@
++                                // Transport origin volumes following the recorded accepted
++                                // water fractions, as in continuous/wq/runon.rs.
++                                let mut tracer=[0.;3];
++                                if tagged {
++                                    let take=|v:&mut f64,p:f64|{let x=*v*p;*v-=x;x};
++                                    for ((water,m),[mobile,retained]) in strips.iter().zip(mixing.unwrap()).zip(&mut dye){
++                                        for k in 0..3{
++                                            history.dyed[h][3+k]+=take(&mut retained[k],m.local_entry)+take(&mut mobile[k],m.reinfiltration);
++                                            let spill=take(&mut retained[k],m.spill);
++                                            retained[k]+=take(&mut mobile[k],m.capture);
++                                            mobile[k]+=spill;
++                                            let leaving=if water.out>0.{take(&mut mobile[k],water.out/water.mobile)}else{0.};
++                                            mobile[k]+=tracer[k];
++                                            tracer[k]=leaving;
++                                        }
++                                    }
++                                    for k in 0..3{history.dyed[h][6+k]+=tracer[k];}
++                                }
+@@ -335 +368 @@
+-                                        at_s,
++                                        at_s,dye:tracer,
+@@ -422,0 +456,3 @@
++                    if tagged {
++                        for pair in &dye {for k in 0..3{history.dyed[h][9+k]+=pair[0][k]+pair[1][k];}}
++                    }
+@@ -443,0 +480 @@
++            for k in 0..3{transit.dye[k]+=a.dye[k];}
+@@ -456,0 +494 @@
++        surface.dye=dye;
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -204 +204 @@
+-                            return_m3,
++                            return_m3,dye:[0.;3],
+--- a/src/continuous/wave.rs
++++ b/src/continuous/wave.rs
+@@ -44,0 +45 @@
++    pub dye:Vec<[[f64;3];2]>,
+@@ -57,0 +59 @@
++    pub dye:[f64;3],
+@@ -240 +242 @@
+-            track_runon: false,
++            track_runon: false, dye:vec![[[0.;3];2];n],
+--- a/src/continuous/wq/runon.rs
++++ b/src/continuous/wq/runon.rs
+@@ -125 +125 @@
+-                        return_m3: 0.,
++                        return_m3: 0.,dye:[0.;3],
+@@ -142 +142 @@
+-                        return_m3: 0.,
++                        return_m3: 0.,dye:[0.;3],
+@@ -154 +154 @@
+-                        return_m3,
++                        return_m3,dye:[0.;3],

@@ -1,0 +1,262 @@
+--- a/src/continuous/d6.rs
++++ b/src/continuous/d6.rs
+@@ -199,0 +200,6 @@
++    pub intercept: bool,
++    pub diverted: f64, // m3 at the closing hour
++    pub added: Layers,
++    pub perc: Layers,
++    pub received: Layers,
++
+@@ -202 +208 @@
+-    total: Layers,
++    pub total: Layers,
+@@ -239 +245 @@
+-        if x > 0 {
++        if x > 0 && c.n > 0 && !c.intercept {
+@@ -268 +274,3 @@
+-            if x > 0 {
++            if x > 0 && (c.n == 0 || c.intercept) {
++                c.diverted += volume.iter().sum::<f64>();
++            } else if x > 0 {
+@@ -270,0 +279 @@
++                    c.received[i] += add[i];
+@@ -337,0 +347,2 @@
++                c.added[i] += c.source[i]*dt;
++                c.perc[i] += down;
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -3,0 +4 @@
++thread_local! { static RECORD:RefCell<std::io::BufWriter<std::fs::File>>=RefCell::new(std::io::BufWriter::new(std::fs::File::create("water").unwrap())); }
+@@ -43,0 +45 @@
++    mineral:f64,
+@@ -95 +97 @@
+-    (soil::stock(&s.column)
++    (s.mineral*soil::stock(&s.column)
+@@ -102 +104 @@
+-        + s.frost.as_ref().map_or(0., |f| f64::from(f.thaw_storage())))
++        + s.mineral*s.frost.as_ref().map_or(0., |f| f64::from(f.thaw_storage())))
+@@ -298,0 +301,4 @@
++    let spec = std::fs::read_to_string("fractions")?;
++    let cases:Vec<_> = spec.lines().collect();
++    assert!(distributed && cases.len()==slope.ofes.len() && !with_quality && !irrigated);
++    let mut output=std::io::BufWriter::new(std::fs::File::create("terminal")?);
+@@ -302,0 +309,5 @@
++        let (m,intercept)=cases[index].split_once(' ').unwrap();
++        let mineral=m.parse::<f64>()?;
++        let intercept=intercept=="1";
++        assert!((0.0..=1.0).contains(&mineral));
++        let share=mineral as Depth;
+@@ -335 +346 @@
+-        let mut frost = if profile.ksflag || estimated_surface_ks {
++        let mut frost = if mineral>0. && (profile.ksflag || estimated_surface_ks) {
+@@ -553,0 +565 @@
++            mineral,
+@@ -1275 +1287 @@
+-            let initial_soil = if distributed { soil::stock(column) } else { 0. };
++            let initial_soil = if distributed { mineral*soil::stock(column) } else { 0. };
+@@ -1286,0 +1299,7 @@
++            let mut rock=[0.;24];
++            let mut divert=[0.;24];
++            let mut pore=[0.;24];
++            let mut profile_stock=[0.;24];
++            let mut perc=[0.;24];
++            let detail=(d.year==1994 && (297..=303).contains(&julian)) || (d.year==1999 && (326..=332).contains(&julian));
++            let tree=plant.cover;
+@@ -1294 +1313,2 @@
+-                let post = async |h: usize, supply: f64| -> Result<Option<f64>, String> {
++                let post = async |h:usize, supply:f64, local:f64| -> Result<Option<f64>,String> {
++                    rock[h]=local;
+@@ -1296,12 +1316,19 @@
+-                    line.submit(
+-                        index,
+-                        column.drainage_batch(supply, f64::from(area), gradient, length),
+-                    )
+-                    .await;
+-                    let mut batches = line.batches.borrow_mut();
+-                    let b = &mut batches[index];
+-                    column.settle_batch(b);
+-                    deep += b.deep as Depth;
+-                    // The last hour keeps evaporation before redistribution.
+-                    if h == 23 {
+-                        return Ok(Some(0.));
++                    let a=f64::from(area);
++                    let mut batch=if mineral==0. {
++                        assert_eq!(supply,0.);
++                        d6::Batch::default()
++                    } else {
++                        column.drainage_batch(supply/mineral,a*mineral,gradient,length)
++                    };
++                    batch.intercept=intercept;
++                    line.submit(index,batch).await;
++                    let mut batches=line.batches.borrow_mut();
++                    let b=&mut batches[index];
++                    divert[h]=b.diverted/a;
++                    if mineral>0. {column.settle_batch(b);}
++                    perc[h]=b.deep*mineral;
++                    deep+=perc[h] as Depth;
++                    if detail {
++                        for (j,l) in column.layers.iter().enumerate().filter(|_| mineral>0.) {
++                            eprintln!("cell,{},{julian},{},{h},{j},{},{},{},{},{},{},{},{},{}",d.year,index+1,l.dz,b.opening[j],b.added[j],b.received[j],b.perc[j],b.total[j],b.state[j],l.ice,l.wp);
++                        }
+@@ -1309,11 +1336,8 @@
+-                    let flux = column.close_distributed(entered, b, phase.pipe.as_ref());
+-                    line.send_return(index, h, f64::from(flux.1 * area as Depth));
+-                    drainage.post(h, flux, area as Depth, true);
+-                    Ok(Some(
+-                        column
+-                            .layers
+-                            .iter()
+-                            .take(2)
+-                            .map(|l| (f64::from(l.ul) - f64::from(l.ice) - f64::from(l.st)).max(0.))
+-                            .sum(),
+-                    ))
++                    if h==23 {return Ok(Some(0.));}
++                    let (lat,ret,tile)=if mineral>0. {column.close_distributed(entered/share,b,phase.pipe.as_ref())} else {(0.,0.,0.)};
++                    pore[h]=f64::from(ret)*mineral;
++                    let flux=(lat*share,(pore[h]+local+divert[h]) as Depth,tile*share);
++                    line.send_return(index,h,f64::from(flux.1*area as Depth));
++                    drainage.post(h,flux,area as Depth,true);
++                    profile_stock[h]=mineral*soil::stock(column);
++                    Ok(Some(mineral*column.layers.iter().take(2).map(|l|(f64::from(l.ul)-f64::from(l.ice)-f64::from(l.st)).max(0.)).sum::<f64>()))
+@@ -1324 +1348 @@
+-                        ks: f64::from(ks),
++                        ks: mineral*f64::from(ks),
+@@ -1326,2 +1350,2 @@
+-                        suction: f64::from(suction.max(0.)),
+-                        depression: f64::from(depression),
++                        suction: mineral*f64::from(suction.max(0.)),
++                        depression: mineral*f64::from(depression),
+@@ -1331 +1355 @@
+-                    capacity.into(),
++                    mineral*f64::from(capacity),
+@@ -1341 +1365 @@
+-                    post,
++                    mineral,post,
+@@ -1674,5 +1698,5 @@
+-                    let flux = column.close_distributed(
+-                        daily_fin,
+-                        &line.batches.borrow()[index],
+-                        phase.pipe.as_ref(),
+-                    );
++                    let (lat,ret,tile)=if mineral>0. {
++                        column.close_distributed(daily_fin/share,&line.batches.borrow()[index],phase.pipe.as_ref())
++                    } else {(0.,0.,0.)};
++                    pore[hour]=f64::from(ret)*mineral;
++                    let flux=(lat*share,(pore[hour]+rock[hour]+divert[hour]) as Depth,tile*share);
+@@ -1995,0 +2020,8 @@
++            if share!=1. {
++                // Vegetation interception covers the whole footprint. Mineral withdrawals
++                // per soil area apply only to the soil-bearing share.
++                ep=share*ep+(1.-share)*(plant_int-water.carry);
++                es=share*es+(1.-share)*residue_int;
++                assert_eq!(er,0.);
++            }
++            profile_stock[23]=mineral*soil::stock(column);
+@@ -2013,0 +2046,2 @@
++                // No soil withdrawal on bare rock. Do not recover zero by subtracting interception.
++                let et=if mineral==0. {assert_eq!((ep,es),(plant_int-water.carry,residue_int)); 0.} else {et};
+@@ -2018 +2052 @@
+-                    f64::from(entered),
++                    f64::from(entered)+rock.iter().sum::<f64>(),
+@@ -2032 +2066 @@
+-                    soil::stock(column),
++                    mineral*soil::stock(column),
+@@ -2035,0 +2070,13 @@
++                let ice=column.layers.iter().map(|l|f64::from(l.ice)).sum::<f64>()*mineral;
++                let line_in=lateral_in.iter().copied().map(f64::from).sum::<f64>()/a;
++                let sum=|v:&[f64;24]|v.iter().sum::<f64>();
++                let soil_res=(initial_soil+f64::from(entered)+line_in)-(sum(&divert)+sum(&pore)+f64::from(lateral)+f64::from(deep)+et+profile_stock[23]);
++                let values=[a, mineral, f64::from(liquid), f64::from(net), sum(&rock), f64::from(entered),sum(&h.rein),sum(&h.spill),sum(&h.accepted)/a,line_in,sum(&divert),sum(&pore),sum(&flow.water),f64::from(lateral),f64::from(deep),f64::from(ep+es+er),initial_soil,profile_stock[23],ice,f64::from(pack.swe()),h.film[23],state.event.transit.volume()/a,soil_res,f64::from(tree),f64::from(frost.as_ref().map_or(0.,frost::Frost::thaw_storage))*mineral,et];
++                assert!(values.iter().all(|x|x.is_finite()) && values[..22].iter().all(|&x| x>=0.));
++                if detail {
++                    for h0 in 0..24 {
++                        eprintln!("hour,{},{julian},{},{h0},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",d.year,index+1,h.rain_local[h0],rock[h0],h.accepted[h0]/a,h.intake_return[h0]/a,h.infiltration[h0],h.rein[h0],h.spill[h0],lateral_in[h0]/area as Depth,divert[h0],pore[h0],flow.water[h0],lateral_out[h0]/area as Depth,perc[h0],profile_stock[h0],h.film[h0],if h0==23{et}else{0.});
++                    }
++                }
++                // One process per scratch hill. Avoid retaining decades of diagnostic arrays.
++                RECORD.with(|out| {let mut out=out.borrow_mut();for x in values{out.write_all(&x.to_le_bytes()).unwrap();}});
+@@ -2693,0 +2741,3 @@
++                            for x in [f64::from(volume),f64::from(lateral),transfer.recharge_volume,det,dep,mass,r.det] {
++                                output.write_all(&x.to_le_bytes())?;
++                            }
+--- a/src/continuous/erosion/timed/distributed.rs
++++ b/src/continuous/erosion/timed/distributed.rs
+@@ -385,2 +385,5 @@
+-    let local = |rill: f64, splash: f64| -> Classes {
+-        std::array::from_fn(|k| rill * frac[k] + splash * fidel[k])
++    let mut generated=[0.;5];
++    let mut local = |rill: f64, splash: f64| -> Classes {
++        let mass=std::array::from_fn(|k| rill * frac[k] + splash * fidel[k]);
++        add(&mut generated,mass);
++        mass
+@@ -429,0 +433,14 @@
++    // Verify the source-resolved partition independently of the scalar solution.
++    let mut supplied=incoming.clone();
++    supplied.insert(source,generated);
++    let mut spent=deposit.clone();
++    spent.mix(&stock);
++    for (key,q) in &supplied.0 {
++        let actual=spent.0.iter().find(|(id,_)|id==key).unwrap().1;
++        for k in 0..5 {
++            assert!(q[k]>=0. && actual[k]>=0.);
++            let error=(q[k]-actual[k]).abs();
++            assert!(error <= (32*boundary.loads.len()) as f64*f64::EPSILON*q[k].max(actual[k]) + f64::MIN_POSITIVE);
++        }
++    }
++    assert_eq!(supplied.0.len(),spent.0.len());
+--- a/src/continuous/erosion.rs
++++ b/src/continuous/erosion.rs
+@@ -314,0 +315,2 @@
++    // The water delivered directly from rock has no local detachment.
++    let mineral = day.history.as_ref().map_or(1., |h|h.mineral);
+@@ -316 +318 @@
+-        soil.ki,
++        soil.ki * mineral,
+@@ -390 +392 @@
+-        kr_s_m: soil.kr,
++        kr_s_m: if mineral==0. {soil.kr} else {soil.kr*mineral},
+@@ -401 +403,2 @@
+-        surface_frozen: day.surface_frozen,
++        // PARAM's existing no-rill branch, used only for eta = 0.
++        surface_frozen: day.surface_frozen || mineral==0.,
+--- a/src/continuous/hourly.rs
++++ b/src/continuous/hourly.rs
+@@ -38,0 +39,9 @@
++    pub mineral: f64,
++    pub rein: Bins,
++    pub rain_local: Bins,
++    pub spill: Bins,
++    pub accepted: Bins,
++    pub intake_return: Bins,
++    pub infiltration: Bins,
++    pub film: Bins,
++
+@@ -171 +180 @@
+-            async |h, supply| update.as_mut().map(|f| f(h, supply)).transpose(),
++            1., async |h, supply, _| update.as_mut().map(|f| f(h, supply)).transpose(),
+@@ -192 +201 @@
+-        mut post: impl AsyncFnMut(usize, f64) -> Result<Option<f64>, String>,
++        mineral:f64, mut post: impl AsyncFnMut(usize, f64, f64) -> Result<Option<f64>, String>,
+@@ -246,0 +256,3 @@
++        history.mineral=mineral;
++        history.accepted[0]=opening.volume();
++        history.intake_return[0]=opening.return_m3;
+@@ -284,0 +297,2 @@
++                history.rain_local[h]+=water;
++                let water = water*mineral;
+@@ -292,0 +307,2 @@
++                        history.accepted[h]+=a.volume();
++                        history.intake_return[h]+=a.return_m3;
+@@ -351,0 +368,2 @@
++                        history.rein[h]+=flux.reinfiltration;
++                        history.spill[h]+=flux.excess;
+@@ -405 +423,5 @@
+-                    if let Some(room) = post(h, soil[h] + bypass).await? {
++                    history.rain_local[h]+=bypass;
++                    history.infiltration[h]=soil[h]+bypass*mineral;
++                    let film=surface.mean();
++                    history.film[h]=film.mobile_m+film.retained_m;
++                    if let Some(room) = post(h, history.infiltration[h], history.rain_local[h]*(1.-mineral)).await? {
+@@ -433 +455 @@
+-            partition.soil[h] = (*supply + net / N as f64) as f32;
++            partition.soil[h] = (*supply + net / N as f64 * mineral) as f32;
