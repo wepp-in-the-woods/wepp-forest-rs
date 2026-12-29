@@ -8,8 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| After [connected watershed review](docs/work-packages/20261228_groundwater/gw6/README.md) · [GW7](docs/work-packages/20261228_groundwater/package.md#gw7) | Verify WEPPpy preparation, preflight, migration, reporting and rollback. | Installed tools agree on capabilities. Mixed generations fail, watershed-only changes reuse hill passes and rollback reproduces the prior run. |
-| After GW7 · [GW8](docs/work-packages/20261228_groundwater/package.md#gw8) | Qualify Blackwood and Cedar histories. Separate spill timing, return location and channel soil effects. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
+| After [GW7 migration review](docs/work-packages/20261228_groundwater/gw7/README.md) · [GW8](docs/work-packages/20261228_groundwater/package.md#gw8) | Qualify Blackwood and Cedar histories. Separate spill timing, return location and channel soil effects. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
 
 **Stop here** — Review before adoption, new fitting, deployment or default changes. [D7 decisions and deferrals](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) remain in effect.
 

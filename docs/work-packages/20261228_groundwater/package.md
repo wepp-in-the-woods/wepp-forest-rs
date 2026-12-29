@@ -1,6 +1,6 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · GW0–GW6 complete · Review before GW7 · Production writer disabled**
+**28 December 2026 · GW0–GW7 complete · Review before GW8 · Production writer disabled**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
@@ -30,11 +30,10 @@ a finite jump at zero local baseflow. The [GW6 tests](gw6/dry-limit.csv)
 show that using incoming water to activate intake removes this jump on
 the connected path.
 
-**Next action** — Review the [connected watershed results](gw6/README.md)
-before [GW7 producer integration and rollback](#gw7). GW6 verified day
-and year transitions, dilution and both D2 runtime comparisons. Daily
-spill timing still matters for storms. Keep the writer and connected
-driver isolated until the producer-to-report path passes.
+**Next action** — Review the [staged migration and rollback](gw7/README.md)
+before [GW8](#gw8). Keep HBP 3.0 isolated. The synthetic network verifies
+the producer and consumers. Qualification still needs full histories,
+storm timing and the paired wall-time checks on each frozen deck.
 
 ## Sequence and dependencies
 
@@ -47,7 +46,7 @@ driver isolated until the producer-to-report path passes.
 | GW4 | [Verify the groundwater calculation](#gw4) | GW2, following GW3 | [Conservation, hourly debit, timing contrasts and year-end restart](gw4/README.md) |
 | GW5 | [Produce recharge passes](#gw5) | GW3 | [Verified hill debits and preserved water and class arrivals](gw5/README.md) |
 | GW6 | [Connect the watershed](#gw6) | GW4 and GW5 | [Verified exchange, dilution, replay and runtime](gw6/README.md) |
-| GW7 | [Integrate WEPPpy](#gw7) | GW6 | Installed producer-to-report replay, migration and rollback |
+| GW7 | [Integrate WEPPpy](#gw7) | GW6 | [Staged migration, pass reuse and exact rollback](gw7/README.md) |
 | GW8 | [Qualify science and cost](#gw8) | GW7 | Paired full histories, transfer evidence and runtime decision for review |
 
 The [D7 handoff](../20261227_subsurface_hydrology/package.md#current-handoff)
@@ -307,17 +306,17 @@ control immediately. Keep paired archived-footer tests diagnostic only.
 
 ### Integrate the producer and prove rollback
 
-Update WEPPpy channel preparation, run authoring, reader preflight and
-reporting against staged Forest-RS and wepppyo3 artifacts. Verify actual
-installed capabilities and [release sidecars](../../../tools/release_sidecars.py).
-Exercise a clean project, an old project and a deliberately mixed generation.
-Regenerate all hills from day one for migration. Change a watershed-only
-parameter and verify reuse of the same pass digests. Restore the complete
-prior generation and reproduce its original results.
+**Passed in isolation.** The [prepared-project replay](gw7/README.md)
+used the merged GW3 reader, installed wepppyo3 and a private pair with
+verified [sidecars](../../../tools/release_sidecars.py). All eight hills
+regenerated from the first day. Clean and migrated projects matched.
+A mixed final hill and an incompatible gauge report each stopped
+publication. Changing only the regional initial storage reused all eight
+passes. Rollback and a fresh legacy run recovered all 82 original files.
 
-Update examples, callers, migration guidance and tests together. Record
-the three repository revisions, artifact hashes and compatibility matrix.
-Do not advertise 3.0 until the complete producer-to-report path passes.
+The [evidence](gw7/evidence.json) records hashes and totals. Use the
+[manual replay](gw7/replay.sh) for the staged path. The production
+writer, approved pair, public job flow and deployment remain unchanged.
 
 ## GW8
 

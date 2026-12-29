@@ -347,6 +347,12 @@ before routing. There is no CLI or environment override.
 
 ### Distributed hydrology migration
 
+The [GW7 recharge migration](../../work-packages/20261228_groundwater/gw7/README.md)
+requires a separate experimental build. Keep production projects on
+their approved v1 controls and pass generation. The staged path must
+regenerate all hills from day one because a legacy groundwater withdrawal
+cannot supply the daily bottom drainage required by HBP 3.0.
+
 Hillslopes now default to [distributed hydrology](hillslope.md#distributed-hourly-model).
 Check `default_distributed_hydrology` in `capabilities --json`. To retain
 standard hydrology, put `distributed_hydrology = false` before `[inputs]`.
