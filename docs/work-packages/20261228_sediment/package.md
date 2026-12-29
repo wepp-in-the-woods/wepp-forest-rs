@@ -2,6 +2,14 @@
 
 **28 December 2026 · Blackwood GW7a recalibrated · Hold adoption**
 
+## Lake Tahoe follow-up
+
+[Multiyear storage and flushing hypothesis](tahoe/README.md) · [Source inventories](tahoe/inventory.csv)
+
+At least 971 t of hillslope material delivered in 1980–81 remained in the fitted Blackwood bed at the end of 1992. Across the February–March 1986 flood period the simulated network gained 273 t in bed and suspended storage. Test whether older deposits supply large exports in other Tahoe basins and whether the reported recent increase persists at comparable discharges.
+
+## Blackwood event comparisons
+
 [Event frequency, size and groundwater transmission](../20261228_groundwater/valley/valley.html) · [Evidence and recommendation](../20261228_groundwater/valley/README.md)
 
 Use independently detected episodes as the primary comparison. The earlier fit gives 37 events against 40 observed, yet its five events above 500 t last 33–68 days. Retain daily extremes, seasonal mass and duration alongside event mass. Keep the earlier 36 date windows for diagnosis.

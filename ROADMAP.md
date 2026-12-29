@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | Before GW8 | Review the [one-way deep aquifer](docs/work-packages/20261228_groundwater/gw7a/README.md) and align WEPPpy with watershed v3. | Reject stale gauge and restart generations. Preserve HBP 3.0 and verify migration and rollback. |
 | Before adopting fitted parameters | Review [valley transmission and event distributions](docs/work-packages/20261228_groundwater/valley/README.md). Check sediment loads at comparable flows and constrain spring locations independently. | Explain frequency, magnitude, duration and seasonal load. Use date matches for diagnosis. Keep the original R3 settings for qualification. |
+| When additional Tahoe records are available | Test [multiyear channel storage and flushing](docs/work-packages/20261228_sediment/tahoe/README.md) across basins. | Compare monitoring coverage, event distributions and sediment supply at comparable flows before proposing process changes. |
 | After GW7a integration · [GW8](docs/work-packages/20261228_groundwater/package.md#gw8) | Qualify Blackwood and Cedar histories. Separate spill timing, return location and channel soil effects. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
 
 **Stop here** — Review before adoption, new fitting, deployment or default changes. [D7 decisions and deferrals](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) remain in effect.
