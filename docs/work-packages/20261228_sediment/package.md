@@ -2,6 +2,8 @@
 
 **28 December 2026 · Blackwood summer flows and flood sediment reviewed · Hold calibration**
 
+**Boundary revision** · [GW7a](../20261228_groundwater/gw7a/README.md) retains deep seepage in a terminal deep aquifer. The GW7 studies below included return at the gauge. Their sediment mass and routed water remain comparable under fixed inputs, but their combined flow and concentration scores do not apply to GW7a.
+
 [Explore summer recession, flood sediment and bank surveys](recession/recession.html) · [Source accounting and replay](recession/README.md)
 
 The leading 50 mm, 30-day storage case delivered twice the measured flow on the eleven matched summer low weeks. Across 13 February – 11 March 1986 it delivered 83% of gauge water and 35 t of sediment against 5,247 t suspended. Even the entire opening loose bed plus new inputs totaled only 2,425 t. The contemporaneous surveys show bank retreat alongside bed fill. Check the spring storage history and event water and sediment sources before tuning channel coefficients. Preserve the GW8 controls.

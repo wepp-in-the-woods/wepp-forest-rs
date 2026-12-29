@@ -87,10 +87,12 @@ reference. The following differences define 3.0.
    slot 366 repeats the closing state with NO EVENT and zero recharge.
    Validate before skipping it. Leap-year day 366 advances storage normally.
 
-Follow the [v2 control contracts](../work-packages/20261228_groundwater/gw2/README.md#configuration-ownership).
+Keep the hill portion of the [v2 control contracts](../work-packages/20261228_groundwater/gw2/README.md#configuration-ownership).
 Require `outputs.pass_layout = "interval_recharge"` with a pass destination
-on a distributed hourly v2 hill. A v2 watershed requires `inputs.aquifer`
-and the versioned channel definition together. Reject legacy `inputs.gwcoeff`,
+on a distributed hourly v2 hill. The [GW7a watershed v3](../work-packages/20261228_groundwater/gw7a/README.md#interface-changes)
+requires channel groundwater v2 and rejects `inputs.aquifer`. Deep seepage
+goes only to the deep aquifer. The earlier v2 watershed returned that
+water to the gauge and is historical. Reject legacy `inputs.gwcoeff`,
 pollutants, SRC3 and daily routing at run-file validation. V1 stays unchanged.
 No flag, environment variable, file extension or automatic retry selects
 a schema. These settings are unavailable in current releases.
@@ -103,7 +105,7 @@ a schema. These settings are unavailable in current releases.
 | Forest-RS watershed | The [shared parser](../../third_party/openwepp/crates/openwepp-input-contract/src/parsers/hbp/layout_parser.rs), [network reader](../../src/pass_boundary.rs) and [annual replay](../../src/pass_store.rs) validate one homogeneous generation. Credit each real hill-day once to its mapped reach at day close. Preserve interval routing for all-dry histories. |
 | wepppyo3 | Both bytes and path readers enforce the same profile and return native hill ID, calendar date and binary64 recharge in m³ with the daily surface, lateral, tile and sediment values. Exclude padding. Reject 3.0 on APIs that can only represent withdrawals. |
 | WEPPpy | Preflight the installed executables and packaged reader. Stage the original HBP bytes, verify embedded IDs against expected hills and bind each digest to its generation. Publish reports only after the full set validates. |
-| Reporting and restart | Use the [GW2 reporting schemas](../work-packages/20261228_groundwater/gw2/README.md#reporting) and [generation keys](../work-packages/20261228_groundwater/gw2/README.md#generation-cache-and-restart). Preserve recharge as `bottom_drainage_m3` (Float64) in the new daily projection. Obtain baseflow, seepage and stocks only from the watershed ledger. Reject the old [independent reporting recurrence](../run-files/v1/reporting.md) and incompatible restarts. |
+| Reporting and restart | Use [GW7a gauge and restart identities](../work-packages/20261228_groundwater/gw7a/README.md#interface-changes) for watershed v3. Preserve recharge as `bottom_drainage_m3` (Float64) in the new daily projection. Obtain baseflow, seepage and stocks only from the watershed ledger. Reject the old [independent reporting recurrence](../run-files/v1/reporting.md) and incompatible restarts. |
 
 Keep the existing `hbp_schema_major`, `hbp_schema_minor` and
 `pollutants_hbp_schema` meanings for legacy profiles. Add explicit

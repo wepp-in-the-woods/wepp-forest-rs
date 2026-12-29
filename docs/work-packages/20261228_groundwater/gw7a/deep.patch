@@ -1,0 +1,345 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -1164,13 +1164,12 @@
+     if topology.summary.impoundment_count > 0 {
+         return Err("watershed impoundment routing is unsupported".into());
+     }
+-    let definition = i
+-        .aquifer
+-        .as_ref()
+-        .map(|_| connected::Definition::read(&dir.join(&i.channel), topology.rows.len()))
++    let definition = run
++        .recharge()
++        .then(|| connected::Definition::read(&dir.join(&i.channel), topology.rows.len()))
+         .transpose()?;
+     if resume.is_some() && definition.is_none() {
+-        return Err("expected v2 for recharge restart".into());
++        return Err("expected v3 for recharge restart".into());
+     }
+     let hydraulic = definition
+         .as_ref()
+--- a/src/connected.rs
++++ b/src/connected.rs
+@@ -1,4 +1,4 @@
+-// Isolated GW6 coupling. All exchange volumes and stores are cubic metres.
++// Isolated GW7a coupling. All exchange volumes and stores are cubic metres.
+ use super::*;
+ use crate::pass_store::PassStore;
+ use chrono::NaiveDate;
+@@ -31,7 +31,7 @@
+     pub(super) fn read(path: &Path, n: usize) -> Result<Self> {
+         let mut d: Self = toml::from_str(&fs::read_to_string(path)?)?;
+         d.reaches.sort_unstable_by_key(|r| r.reach_id);
+-        if d.schema != "wepp-forest-channel-groundwater-v1"
++        if d.schema != "wepp-forest-channel-groundwater-v2"
+             || d.reaches.len() != n
+             || d.reaches
+                 .iter()
+@@ -47,13 +47,12 @@
+ pub(super) struct System {
+     laws: Vec<gw::Reach>,
+     stocks: Vec<gw::Stock>,
+-    aquifer: gw::Aquifer,
+-    regional: f64,
++    deep: f64,
+     area: f64,
+     opening: f64,
+     ledger: reports::Table<13>,
+-    gauge: reports::Table<13>,
+-    intervals: reports::Table<4>,
++    gauge: reports::Table<11>,
++    intervals: reports::Table<3>,
+     checkpoint: restart::Checkpoint,
+ }
+ impl System {
+@@ -100,17 +99,12 @@
+         {
+             return Err("expected unique hill assignments and a single terminal reach".into());
+         }
+-        let a = run.inputs.aquifer.as_ref().unwrap();
+-        let area = passes.catchment();
+-        let aquifer = gw::Aquifer::new(area, a.recession_per_mm_day)?;
+-        let regional = aquifer.initial(a.initial_storage_mm)?;
+         let dir = stage.join("interchange");
+         Ok(Self {
+             laws,
+             stocks,
+-            aquifer,
+-            regional,
+-            area,
++            deep: 0.,
++            area: passes.catchment(),
+             opening: 0.,
+             ledger: reports::Table::new(&dir, "ledger")?,
+             gauge: reports::Table::new(&dir, "gauge")?,
+@@ -127,7 +121,7 @@
+         })
+     }
+     pub(super) fn open(&mut self, channels: &mut [ChannelState]) -> Result<()> {
+-        self.opening = self.regional;
++        self.opening = 0.;
+         for ((ch, law), &stock) in channels.iter_mut().zip(&self.laws).zip(&self.stocks) {
+             ch.water.receiver = Some(law.open(stock)?);
+             self.opening += stock.shallow() + stock.pending() + ch.reach.storage + ch.water.stock();
+@@ -146,7 +140,9 @@
+     ) -> Result<()> {
+         let date = NaiveDate::from_yo_opt(year, j.into()).ok_or("invalid day")?;
+         let stamp = (date - NaiveDate::from_ymd_opt(1970, 1, 1).unwrap()).num_days() as i32;
+-        let mut balances = Vec::with_capacity(channels.len());
++        // One-way recharge to a terminal deep aquifer, in resolved reach order.
++        let mut seepage = 0.;
++        let mut correction = 0.;
+         let mut basin = self.opening;
+         for (i, ch) in channels.iter_mut().enumerate() {
+             let mut hill = 0.;
+@@ -185,7 +181,10 @@
+                 None,
+             )?;
+             self.stocks[i] = next;
+-            balances.push(b);
++            let add = b.seepage - correction;
++            let sum = seepage + add;
++            correction = (sum - seepage) - add;
++            seepage = sum;
+             basin += w.soil_supply
+                 - w.soil_et
+                 - w.stock()
+@@ -193,62 +192,64 @@
+                 - next.shallow()
+                 - next.pending();
+         }
+-        let a = self.aquifer.advance(self.regional, &balances)?;
++        let closing = self.deep + seepage;
++        if !closing.is_finite() {
++            return Err("invalid deep aquifer storage".into());
++        }
+         let outlet = results.last().unwrap().get().unwrap();
+         // Drainage leaving terminal channel soil has no downstream column.
+         basin -= outlet.flux.drainage_m3.iter().sum::<f64>();
+         let loads = &outlet.intervals.as_ref().unwrap().load;
+         let mut routed = 0.;
+-        let mut total = 0.;
+         let mut classes = [0.; 5];
+         let mut flagged = false;
+-        for (i, gain) in gw::intervals(a.gain).enumerate() {
++        for (i, load) in loads.iter().enumerate() {
+             let q = 0.5 * f64::from(DT) * (f64::from(outlet.out[i]) + f64::from(outlet.out[i + 1]));
+-            let kg = loads[i].iter().sum::<f64>();
+-            flagged |= q + gain == 0. && kg > 0.;
++            let kg = load.iter().sum::<f64>();
++            let dry_load = q == 0. && kg > 0.;
++            flagged |= dry_load;
+             self.intervals.push(
+                 stamp,
+                 (i * STEP_SECONDS) as u32,
+-                [q, gain, q + gain, kg],
+-                Some((loads[i], flagged && q + gain == 0. && kg > 0.)),
++                [q, q, kg],
++                Some((*load, dry_load)),
+             )?;
+-            for (c, m) in classes.iter_mut().zip(loads[i]) {
++            for (c, m) in classes.iter_mut().zip(load) {
+                 *c += m;
+             }
+             routed += q;
+-            total += q + gain;
+         }
+         let peak = f64::from(outlet.peak);
+-        let residual = self.regional + a.seepage - a.closing - a.gain;
+-        basin -= total + a.closing;
++        // Count the deep stock change exactly once in the full balance.
++        let deep_change = closing - self.deep;
++        let residual = seepage - deep_change;
++        basin -= routed + deep_change;
+         self.gauge.push(
+             stamp,
+             0,
+             [
+                 self.area,
+-                self.regional,
+-                a.seepage,
+-                a.closing,
++                self.deep,
++                seepage,
++                closing,
+                 residual,
+                 routed,
+-                a.gain,
+-                total,
++                routed,
++                peak,
+                 peak,
+-                peak + a.gain / 86400.,
+                 classes.iter().sum(),
+-                routed + a.gain - total,
+                 basin,
+             ],
+             Some((classes, flagged)),
+         )?;
+-        self.regional = a.closing;
++        self.deep = closing;
+         if last || date.succ_opt().unwrap().year() != year {
+             self.checkpoint.boundary(
+                 date.succ_opt().unwrap(),
+                 channels,
+                 &self.laws,
+                 &mut self.stocks,
+-                &mut self.regional,
++                &mut self.deep,
+                 last,
+             )?;
+         }
+--- a/src/groundwater_reports.rs
++++ b/src/groundwater_reports.rs
+@@ -1,4 +1,4 @@
+-// Bounded Arrow batches. Schema order and names come from the frozen GW2 contract.
++// Bounded Arrow batches. Schema order and names come from the GW7a contract.
+ use super::*;
+ use arrow_array::{
+     ArrayRef, BooleanArray, Date32Array, Float64Array, RecordBatch, UInt32Array,
+@@ -25,10 +25,10 @@
+ impl<const K: usize> Table<K> {
+     pub(super) fn new(dir: &Path, role: &str) -> Result<Self> {
+         let tables: serde_json::Value = serde_json::from_str(include_str!(
+-            "../docs/work-packages/20261228_groundwater/gw2/interfaces.json"
++            "../docs/work-packages/20261228_groundwater/gw7a/interfaces.json"
+         ))?;
+         let ids: serde_json::Value = serde_json::from_str(include_str!(
+-            "../docs/work-packages/20261228_groundwater/gw2/ids.json"
++            "../docs/work-packages/20261228_groundwater/gw7a/ids.json"
+         ))?;
+         let table = &tables["tables"][role];
+         let fields = table["fields"]
+@@ -98,7 +98,7 @@
+         let field = |i: usize| -> ArrayRef {
+             Arc::new(Float64Array::from_iter_values(r.iter().map(|a| a.water[i])))
+         };
+-        let scalars = if self.gauge { K - 2 } else { K };
++        let scalars = if self.gauge { K - 1 } else { K };
+         arrays.extend((0..scalars).map(field));
+         if r[0].load.is_some() {
+             let mut classes =
+@@ -107,7 +107,7 @@
+             for a in r {
+                 classes.values().append_slice(&a.load.unwrap().0);
+                 classes.append(true);
+-                let volume = a.water[if self.gauge { 7 } else { 2 }];
++                let volume = a.water[if self.gauge { 6 } else { 1 }];
+                 if volume > 0. {
+                     concentration.append_value(1000. * a.water[scalars - 1] / volume)
+                 } else {
+--- a/src/groundwater_restart.rs
++++ b/src/groundwater_restart.rs
+@@ -80,13 +80,13 @@
+         inputs.insert("channel.hydraulics", hash(&fs::read(hydraulic)?));
+         inputs.insert("run", hash(&fs::read(deck)?));
+         let key = record(json!([
+-            "wepp-forest-recharge-cache-v1",
++            "wepp-forest-recharge-cache-v2",
+             receipt["receipt"]["sha256"],
+-            "wepp-forest-watershed-runfile-v2",
+-            "wepp-forest-channel-groundwater-v1",
++            "wepp-forest-watershed-runfile-v3",
++            "wepp-forest-channel-groundwater-v2",
+             "wepp-forest-reach-groundwater-v1",
+-            "wepp-forest-gauge-groundwater-v1",
+-            "wepp-forest-gauge-interval-v1",
++            "wepp-forest-gauge-groundwater-v2",
++            "wepp-forest-gauge-interval-v2",
+             hash(&fs::read(std::env::current_exe()?)?),
+             inputs.into_iter().collect::<Vec<_>>()
+         ]));
+@@ -121,7 +121,7 @@
+         channels: &[ChannelState],
+         laws: &[gw::Reach],
+         stocks: &mut [gw::Stock],
+-        regional: &mut f64,
++        deep: &mut f64,
+         last: bool,
+     ) -> Result<()> {
+         let prefix = date.to_string();
+@@ -149,8 +149,8 @@
+             prefix,
+             state
+         ]))?;
+-        let handoff = json!({"watershed":self.key,"restart":record(json!(["wepp-forest-recharge-restart-v1",self.key["sha256"],prefix,
+-            stocks.iter().map(|s|bits(s.shallow())).collect::<Vec<_>>(),stocks.iter().map(|s|bits(s.pending())).collect::<Vec<_>>(),bits(*regional),hash(&bytes)]))});
++        let handoff = json!({"watershed":self.key,"restart":record(json!(["wepp-forest-recharge-restart-v2",self.key["sha256"],prefix,
++            stocks.iter().map(|s|bits(s.shallow())).collect::<Vec<_>>(),stocks.iter().map(|s|bits(s.pending())).collect::<Vec<_>>(),bits(*deep),hash(&bytes)]))});
+         if let Some((saved, channel)) = &self.resume
+             && saved["restart"]["values"][2] == prefix
+         {
+@@ -165,7 +165,7 @@
+                     Ok(law.restore(decode(&v[3][i])?, decode(&v[4][i])?)?)
+                 })
+                 .collect::<Result<Vec<_>>>()?;
+-            *regional = decode(&v[5])?;
++            *deep = decode(&v[5])?;
+             stocks.copy_from_slice(&restored);
+             self.resume = None;
+         }
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -148,13 +148,13 @@
+   ],
+   "recharge_schemas": {{
+     "hill": "wepp-forest-hillslope-runfile-v2",
+-    "watershed": "wepp-forest-watershed-runfile-v2",
+-    "channel": "wepp-forest-channel-groundwater-v1",
++    "watershed": "wepp-forest-watershed-runfile-v3",
++    "channel": "wepp-forest-channel-groundwater-v2",
+     "projection": "wepp-forest-hill-recharge-v1",
+     "ledger": "wepp-forest-reach-groundwater-v1",
+-    "gauge": "wepp-forest-gauge-groundwater-v1",
+-    "interval": "wepp-forest-gauge-interval-v1",
+-    "restart": "wepp-forest-recharge-restart-v1"
++    "gauge": "wepp-forest-gauge-groundwater-v2",
++    "interval": "wepp-forest-gauge-interval-v2",
++    "restart": "wepp-forest-recharge-restart-v2"
+   }},
+   "hbp_supported": true,
+   "hbp_schema_major": 2,
+--- a/src/runfile.rs
++++ b/src/runfile.rs
+@@ -366,14 +366,7 @@
+
+ #[derive(Deserialize)]
+ #[serde(deny_unknown_fields)]
+-pub struct Aquifer {
+-    pub initial_storage_mm: f64,
+-    pub recession_per_mm_day: f64,
+-}
+-#[derive(Deserialize)]
+-#[serde(deny_unknown_fields)]
+ pub struct WatershedInputs {
+-    pub aquifer: Option<Aquifer>,
+     pub pass_layout: Option<PassLayout>,
+     pub structure: String,
+     pub channel: String,
+@@ -546,9 +539,13 @@
+ }
+
+ impl Watershed {
++    pub fn recharge(&self) -> bool {
++        self.schema == "wepp-forest-watershed-runfile-v3"
++    }
++
+     pub fn read(file: &Path) -> Result<Self> {
+         let mut run: Self = read(file, WATERSHED)?;
+-        let expected = if run.inputs.aquifer.is_some() {
++        let expected = if run.recharge() {
+             let controls: toml::Value = toml::from_str(&fs::read_to_string(file)?)?;
+             if run.inputs.gwcoeff.is_some()
+                 || run.inputs.pass_layout.is_some()
+@@ -558,9 +555,9 @@
+                     .is_some()
+                 || run.outputs.format != Format::Parquet
+             {
+-                return Err("aquifer requires Parquet with no gwcoeff, pass_layout or sediment_mode override".into());
++                return Err("recharge requires Parquet with no gwcoeff, pass_layout or sediment_mode override".into());
+             }
+-            "wepp-forest-watershed-runfile-v2"
++            "wepp-forest-watershed-runfile-v3"
+         } else {
+             WATERSHED
+         };

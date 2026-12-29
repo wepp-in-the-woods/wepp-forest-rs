@@ -1,8 +1,10 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · GW0–GW7 complete · Review before GW8 · Production writer disabled**
+**28 December 2026 · GW7a one-way deep recharge verified in isolation · Review before integration · Production writer disabled**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
+
+**Current boundary** · [GW7a](gw7a/README.md) credits deep seepage to the deep aquifer without any return to the gauge. Shallow baseflow and capacity spill enter the local reach. GW0–7 remain historical, including the published regional gain and its contracts.
 
 [Fresh Blackwood outlet calibration](../20261228_sediment/outlet/README.md) uses the staged GW7 pair in a separate observation-period pilot. The [capacity follow-up](../20261228_sediment/storage/README.md) finds strong sensitivity to storage location and summer bias. Keep the original sediment parameters for GW8.
 
@@ -32,10 +34,10 @@ a finite jump at zero local baseflow. The [GW6 tests](gw6/dry-limit.csv)
 show that using incoming water to activate intake removes this jump on
 the connected path.
 
-**Next action** — Review the [staged migration and rollback](gw7/README.md)
-before [GW8](#gw8). Keep HBP 3.0 isolated. The synthetic network verifies
-the producer and consumers. Qualification still needs full histories,
-storm timing and the paired wall-time checks on each frozen deck.
+**Next action** — Review the [isolated watershed v3 results](gw7a/README.md)
+and update WEPPpy preflight, generation, reporting and rollback for the
+revised identities before GW8. HBP 3.0 stays unchanged. Retain the
+original GW7 integration for historical reproduction.
 
 ## Sequence and dependencies
 
@@ -49,7 +51,8 @@ storm timing and the paired wall-time checks on each frozen deck.
 | GW5 | [Produce recharge passes](#gw5) | GW3 | [Verified hill debits and preserved water and class arrivals](gw5/README.md) |
 | GW6 | [Connect the watershed](#gw6) | GW4 and GW5 | [Verified exchange, dilution, replay and runtime](gw6/README.md) |
 | GW7 | [Integrate WEPPpy](#gw7) | GW6 | [Staged migration, pass reuse and exact rollback](gw7/README.md) |
-| GW8 | [Qualify science and cost](#gw8) | GW7 | Paired full histories, transfer evidence and runtime decision for review |
+| GW7a | [One-way deep recharge](gw7a/README.md) | GW7 | Verified watershed v3. WEPPpy migration pending |
+| GW8 | [Qualify science and cost](#gw8) | GW7a integration | Paired full histories, transfer evidence and runtime decision for review |
 
 The [D7 handoff](../20261227_subsurface_hydrology/package.md#current-handoff)
 still applies. D8 remains waived. Defer further hydrology fitting, Cedar
@@ -326,8 +329,8 @@ writer, approved pair, public job flow and deployment remain unchanged.
 
 Run the full GW0 histories. Separate storage ownership, routing location,
 daily timing and channel footer effects in matched comparisons. Evaluate
-local fractions 0, 0.5 and 1 at fixed turnover, capacity and regional
-recession. Use independently supported bounds for parameter perturbations.
+local fractions 0, 0.5 and 1 at fixed turnover and capacity. Count deep
+seepage once as deep storage, with no flow back to the gauge. Use independently supported bounds for parameter perturbations.
 Freeze groundwater assumptions from water evidence before assessing sediment.
 Preserve each basin's existing R3 settings.
 

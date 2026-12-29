@@ -11,18 +11,18 @@ equations below describe a candidate for testing.
 across Forest-RS, wepppyo3 and WEPPpy. Keep the [watershed wall-time
 increase](#watershed-runtime-budget) within 5% on each benchmark.
 
-**Keep groundwater below the bed until it resurfaces.** A hillslope can
-recharge groundwater without sustaining flow in the nearest channel.
-Only water that emerges in a modeled reach can affect its shear, sediment
-pickup and deposition. Water emerging below the last reach contributes to
-gauge discharge and dilution. Never subtract an estimated baseflow from
-water already routed through MC4 or give R3 a separate effective discharge.
+**Deep seepage recharges the deep aquifer once.** The transfer is a
+permanent loss from the stream system. No water returns from depth to
+the shallow store, the channel or the gauge. Only shallow baseflow and
+capacity spill can reenter the stream from groundwater. Both enter locally
+before channel soil exchange and routing. Use the same accepted MC4 water
+history for R3.
 
-The design asks three questions. How much water can the shallow material
-store? How quickly does it drain? Where does that drainage emerge? Use
-mapped storage, a drainage time and a local return fraction. Estimate the
-slower regional recession separately from low flows. Keep these decisions
-independent of the channel erosion fit.
+The [GW7a candidate](../work-packages/20261228_groundwater/gw7a/README.md)
+supersedes the returning regional reservoir tested in GW4–GW7. Keep
+those histories for comparison. The physical choices are the shallow
+capacity, turnover time and fraction of ordinary drainage returning
+locally. Establish those from water evidence before evaluating erosion.
 
 ### Why this matters for sediment
 
@@ -54,31 +54,21 @@ and interflow, so compare each case with its own unchanged passes.
 
 Each hillslope reports the water that crosses the bottom of its modeled soil.
 The receiving reach owns a finite shallow groundwater store. It drains into
-the stream locally and leaks into one aquifer shared by the watershed.
-**Deep seepage is the transfer from shallow groundwater to that aquifer.**
-The aquifer receives the transfer immediately and releases water gradually
-at the basin outlet.
+the stream locally and transfers deep seepage to a terminal deep aquifer.
 
-```text
-Hillslope bottom drainage → daily PASS ──┐
-Accepted channel soil drainage ──────────┴─► Shallow groundwater
-                                               ├─ spring + spill → local reach
-                                               └─ deep seepage   → shared aquifer
+    Hill bottom drainage + accepted channel soil drainage
+                            │
+                    Shallow groundwater
+                      ├── spring baseflow + queued spill → local reach → MC4 → gauge
+                      └── deep seepage → deep aquifer (no return)
 
-Hillslope runoff, soil return and lateral flow ──► Local reach → MC4 → gauge
-                                                     ↑   │               ↑
-                                      soil overflow  │   ↓ infiltration  │
-                                                  Channel soil           │
-Shared aquifer ─────────────────────── regional baseflow ─────────────────┘
-```
-
+Surface runoff and lateral flow still enter the local reach directly.
+Channel infiltration, soil return and downstream routing remain active.
 The shallow store represents drainable water in weathered rock and valley
-fill connected to a reach. The aquifer represents a slower regional system.
-This first design assumes one groundwater catchment coincident with the
-surface basin, one outlet and no external groundwater loss. It has no
-groundwater pumping, direct root uptake below the soil, interbasin flow or
-feedback on the hillslope water table. Those assumptions need review in
-basins with persistent unexplained gains or losses.
+fill connected to a reach. The deep stock measures cumulative recharge
+below the modeled stream system. It has no withdrawal, pumping, head
+feedback or travel time. This boundary is a modeling assumption.
+Observations of sustained low flow constrain the shallow pathway.
 
 ### Why change ownership?
 
@@ -95,7 +85,7 @@ change total generated baseflow. Summing the hillslope equations gives the
 same recurrence when the coefficients, initialization and recharge timing
 match. Location of admission can still change channel losses and timing.
 The proposed mechanisms that can change the response are finite local
-storage, variation in drainage time and delayed release from a common stock.
+storage, variation in shallow drainage time and permanent deep seepage.
 
 Recharge constrains the entire calculation. In the
 [Blackwood D7a1 comparison](../work-packages/20261227_subsurface_hydrology/d7a1/README.md),
@@ -187,10 +177,9 @@ to the existing withdrawal would count the same interface twice.
 
 ## 3. Inputs and ownership
 
-The [GW2 control contract](../work-packages/20261228_groundwater/gw2/README.md#configuration-ownership)
-fixes the v2 schemas, channel identity and validation boundaries for testing.
-The [reporting tables](../work-packages/20261228_groundwater/gw2/README.md#reporting)
-and restart keys travel with the same contract.
+Use the [GW7a watershed and restart contract](../work-packages/20261228_groundwater/gw7a/README.md#interface-changes).
+Keep the [GW2 hill contract](../work-packages/20261228_groundwater/gw2/README.md#configuration-ownership)
+and HBP 3.0 bytes unchanged.
 
 | Owner | Required information and responsibility |
 |---|---|
@@ -198,8 +187,8 @@ and restart keys travel with the same contract.
 | Watershed structure | Map each hill once to its local reach. Preserve tributary connections and the single terminal reach. |
 | Channel soil solver | Compute infiltration and hourly drainage potential. Debit only the volume accepted by the shallow store. Return soil overflow through the existing MC4 exchange. |
 | Channel definition | Own shallow capacity, turnover time, local return fraction and initial fill for each reach. Resolve current slope-file geometry once at load time. |
-| Watershed run file | Select one versioned channel definition through `inputs.channel`. Own regional aquifer initialization and recession under the v2 `inputs.aquifer` table. |
-| Watershed executable | Own all groundwater states, accepted transfers, outlet gain, restart and reporting. |
+| Watershed run file | Select one versioned channel definition through `inputs.channel`. Watershed v3 rejects `inputs.aquifer` and legacy `gwcoeff`. |
+| Watershed executable | Own all groundwater states, accepted transfers, deep storage, restart and reporting. |
 
 ### Pass boundary
 
@@ -243,7 +232,7 @@ independent tuning of thousands of reaches.
 |---|---|---|
 | `drainable_depth_m` | m, positive | Effective drainable volume per unit reference channel area |
 | `shallow_turnover_days` | d, positive | Time T for opening water to fall to 1/e of its initial volume during free recession |
-| `local_return_fraction` | dimensionless, 0 to 1 | Fraction f of ordinary shallow drainage that emerges locally. The remaining 1 − f enters the regional aquifer |
+| `local_return_fraction` | dimensionless, 0 to 1 | Fraction f of ordinary shallow drainage that emerges locally. The remaining 1 − f recharges the deep aquifer |
 | `initial_shallow_fraction` | 0 to 1 | Fraction of capacity occupied at the initial boundary |
 
 Start with one common T and f across the network. Allow a different
@@ -270,7 +259,7 @@ stream as predictors of the local response time. It supplies neither a
 hydraulic gradient nor a universal delay law. This proposal has no separate
 subsurface advection between reaches.
 
-### Separating return location from timing
+### Separating baseflow and seepage from timing
 
 The equivalent first-order rates are
 `k_spring = f/T` and `k_deep = (1 − f)/T`. These are derived quantities.
@@ -284,7 +273,7 @@ infiltration, the timing of free capacity and spill.
 | f = 0, no overflow | None from the shallow store. Ordinary drainage goes entirely to the aquifer. |
 | f = 0, full store with excess hillslope recharge | Only the queued excess resurfaces locally on the following day. |
 | 0 < f < 1 | The spring share of ordinary drainage plus queued excess. |
-| f = 1 | All ordinary drainage plus queued excess. The aquifer may still release its initial water. |
+| f = 1 | All ordinary drainage plus queued excess. Deep seepage is zero. |
 
 The fraction applies to a release, never to stream discharge, sediment
 load or incoming recharge. It is neither a target baseflow index nor a
@@ -292,26 +281,19 @@ fraction of the hillslope area. Water can return from a full store even
 where persistent spring flow is absent. Diagnose this explicitly by
 reporting how much local return came from spill.
 
-### Common aquifer
+### Deep aquifer
 
-Require finite `initial_storage_mm` ≥ 0 and `recession_per_mm_day` > 0
-in mm⁻¹ d⁻¹. For this contract use `A` in m² equal to the sum of unique mapped
-hill areas from the passes. Treat channel footprints as lying within this
-catchment for depth normalization. Do not add channel soil areas again.
-Keep storage and
-transfers in m³ internally. No additional aquifer transit time applies.
-The legacy `igwstrd`, `bfcoeff`, `dscoeff` and `bftharea` have no automatic
-conversion. In particular, a daily withdrawal fraction and a continuous
-rate have different meanings. Provide no duplicate flag or sidecar overrides.
-For communication, report the time to halve an opening depth s > 0 in a
-dry recession as `1/(a s)` days with `a = recession_per_mm_day`. Quote
-the depth alongside the time. The same coefficient implies a longer
-half-life when the aquifer is drier.
+Start cumulative storage B at zero m³. Each day add the sum of accepted
+deep seepage D in resolved reach order. Retain B across years and restart.
+This is a cumulative change from the start of the simulation. It does
+not estimate pre-existing groundwater or the remaining capacity of a
+geological formation. There is no aquifer recession coefficient or
+separate groundwater transmission delay. Shallow turnover and channel
+routing determine baseflow timing.
 
 ## 4. Daily conservative update
 
-Calculate recession once per reach per real day and once for the common
-aquifer. Check shallow storage acceptance within the existing hourly channel
+Calculate shallow recession once per reach per real day. Check shallow storage acceptance within the existing hourly channel
 soil loop. No additional surface routing steps are required.
 This first timing convention prevents drainage generated late in a storm
 from contributing to an earlier peak. Its cost is a delay at the day
@@ -324,7 +306,7 @@ boundary. Quantify that delay before adoption.
    `V = S × (−expm1(−dt/T))`. The spring receives `G = f V` and deep
    seepage receives `D = (1 − f) V`. Compute the smaller share directly
    and the other by subtraction from V. Debit `D` immediately
-   and credit the common aquifer in this step. Release `G` over the day.
+   and accumulate it for the daily deep credit. Release `G` over the day.
 3. Distribute `G + P` uniformly as local groundwater inflow over the
    day's accepted 600 s MC4 intervals. Reconcile the final interval to the
    daily volume. Admit it once as a reach source before channel intake.
@@ -346,24 +328,11 @@ boundary. Quantify that delay before adoption.
    and `P_next = U − S_next`. Only this final hillslope admission can
    produce new spill. Carry spill across year and restart boundaries.
    Today's recharge first participates in recession tomorrow.
-5. For opening common storage `B`, set `s = 1000 B/A` in mm. The proposed
-   recession law is `ds/dt = −a s²`, with `a = recession_per_mm_day`.
-   The exact release from opening storage is
-   `F = B × (a s dt)/(1 + a s dt)` in m³. Close with
-   `B_next = (B − F) + sum(D)`. Today's seepage is on today's balance
-   and first participates in the next recession update.
-6. Add `F` once as a uniform gain **downstream of the last modeled reach**
-   at the gauge. Retain both the routed series and the combined series.
-   Recompute outlet peaks and concentrations from the combined intervals.
-   This gain cannot change modeled reach shear or upstream sediment transport.
-
-The quadratic law gives a faster fractional recession when the aquifer
-is full. [Wittenberg and Sivapalan (1999)](https://doi.org/10.1016/S0022-1694(99)00040-2)
-provide evidence for nonlinear storage–discharge relationships in shallow
-unconfined groundwater. The exponent two and its use for a regional aquifer
-are hypotheses here. Test a matched linear recession as a diagnostic.
-The terminal gain assumes groundwater emerges near the gauge. Check that
-assumption against reach gains and low-flow sediment transport before use.
+5. Credit the deep aquifer once at day close. Set `B_next = B + sum(D)`.
+   For an active stream-system budget, count D as an export. In the full
+   ledger include the deep stock change instead. Never debit both.
+6. Gauge water and peak are exactly the terminal routed water and peak.
+   No groundwater enters below the last reach.
 
 ### Worked water balance
 
@@ -393,15 +362,12 @@ mobilize existing deposits or fresh substrate. Suspended sediment already
 in the channel retains its source and class. Keep groundwater out of local
 rainfall, raindrop detachment and the hillslope sediment supply.
 
-At the terminal boundary record routed interval volume `W_i`, regional
-gain `F_i` and exported mass `M_i` in kg. Sum the gains to F exactly at
-the reporting precision. Gauge volume is `W_i + F_i`. Gauge sediment mass
-is still `M_i`. Compute concentration in mg/L as
-`1000 M_i / (W_i + F_i)` for a positive volume in m³. Report concentration
+At the terminal boundary record routed interval volume `W_i` in m³ and
+exported mass `M_i` in kg. Gauge volume equals `W_i`. Compute concentration
+in mg/L as `1000 M_i / W_i` for positive volume. Report concentration
 as unavailable at zero volume and flag positive mass without water.
-Aggregate mass and volume before dividing. Use the same discharge support
-as the original peak calculation when adding the uniform regional rate.
-Never send gauge-adjusted water back through the terminal reach.
+Aggregate mass and volume before dividing. Deep seepage cannot dilute
+the load or change the peak.
 
 The current [channel intake decision](../../src/continuous/channel_water.rs)
 runs WSHIRS when warm rain, melt or positive admitted baseflow is present.
@@ -421,8 +387,8 @@ rounding. Sum in fixed reach order for reproducibility across worker counts.
 ```text
 channel soil bottom debit (m³) = J = sum(J_h)
 S + P + R + J      = S_next + P_next + (G + P) + D
-B + sum(D)         = B_next + F
-gauge volume       = terminal MC4 export + F
+B + sum(D)         = B_next
+gauge volume       = terminal MC4 export
 ```
 
 In the full basin ledger, cancel all internal transfers once. Include
@@ -433,50 +399,35 @@ source of recharge or a correction to outlet flow.
 
 - Publish reach opening and closing stocks, hillslope and channel recharge,
   gross spring flow, spill admitted and queued, deep seepage, channel intake
-  and channel soil return. Publish basin aquifer stocks, recharge, outlet
-  gain, routed volume, gauge volume and residuals. Distinguish generated
+  and channel soil return. Publish deep aquifer stocks, seepage,
+  routed volume, gauge volume and residuals. Distinguish generated
   groundwater from the portion surviving channel processing. A source
   fraction at the gauge requires source tracking through losses and storage.
 - Version [TotalWatSed and interchange reporting](../run-files/v1/reporting.md).
   Hillslope-only summaries can report recharge. Watershed baseflow requires
   the accepted watershed ledger. Never run the old independent recurrence or
-  assign shared aquifer discharge to an arbitrary subset of hills.
-- Keep water and constituent accounting separate. Spring, spill and terminal
-  gain add no eroded particles at entry. Check dilution and transport on
+  credit deep seepage to any streamflow report.
+- Keep water and constituent accounting separate. Spring and spill add no eroded particles at entry. Check dilution and transport on
   accepted water intervals. Require a defined groundwater solute mass
   contract before allowing pollutant runs with this layout.
-- Restart from reach storage, pending spill, common storage, the existing
+- Restart from reach storage, pending spill, deep storage, the existing
   channel states and the next physical date. Bind the restart to the same
   topology, parameters, passes and calendar.
 
 ## 6. How to test whether the change transfers
 
-**First isolate location with the passes already available.** In a diagnostic
-reroute, intercept each legacy groundwater admission once, before either
-weather preparation or routing. Preserve its day and volume. Compare the
-unchanged control with the same groundwater delivered entirely below the
-last reach. Include the intermediate half split to check direction. Hold
-the channel soil footer, weather, geometry, recharge generation and R3
-parameters fixed. Route from the original start date. Record pre-routing
-admission, channel losses, routing stocks and terminal gain separately.
-The total supplied water is fixed. Outlet volumes may differ through
-channel exchange and storage. This diagnostic bypasses the proposed
-stores and requires no new production option.
-
-Then introduce recharge passes and the two stores, initially retaining
-the archived channel soil restriction in an isolated diagnostic. Separate
-the effect of removing that restriction in a paired replay. At fixed T,
-capacity and regional recession, compare f = 0, 0.5 and 1. Track spill
-and channel recycling before interpreting changes in sediment. These are
-sensitivity contrasts for the investigation only. Use the location test to diagnose
-R3 and intake sensitivity. Its sediment response alone cannot decide
-whether groundwater should resurface locally or at the outlet.
+The [historical location experiment](../work-packages/20261228_groundwater/gw01/README.md)
+redirected water below the last reach to isolate sediment effects. GW7a
+instead sends deep seepage out of the stream system. Compare f = 0, 0.5
+and 1 at fixed T and capacity. Track spill and channel recycling. Verify
+that the deep stock is monotone and that the same reach inputs give the
+same routed volumes and loads as GW7 before its regional addition.
 
 | Evidence | Decision it can support |
 |---|---|
 | Valley geometry, drainable thickness and specific yield | Bound storage independently of channel width calibration. |
 | Paired low-flow gaugings, mapped springs, dry and perennial reaches | Constrain where water resurfaces and the local fraction. Avoid treating a dry channel as proof of zero recharge. |
-| Recession following recharge, then prolonged dry periods | Constrain shallow turnover and regional recession. Compare the linear and quadratic tails with the same opening water and initial discharge. |
+| Recession following recharge, then prolonged dry periods | Constrain shallow turnover, storage and the fraction lost to depth. Compare on the same observed low weeks. |
 | Outlet hydrograph alone | Check combined timing and volume. Leave unresolved splits as ranges. |
 | Sediment loads, bed inventories and particle sizes | Test the resulting hydraulic history and sources after freezing the water parameters. |
 
@@ -533,8 +484,7 @@ alone cannot validate sediment delivery.
    seepage runs, stage and well records where available.
 4. **Separate supply from routing.** Replay complete Blackwood 1980–2025 and
    Cedar 1980–2003 controls with fixed forcing, hillslope soils and management.
-   Compare linear pooling, finite reach storage and the common nonlinear
-   release offline. In matched watershed replays, isolate the change from
+   Compare linear pooling, finite reach storage and deep losses offline. In matched watershed replays, isolate the change from
    the archived channel footer to the capacity-limited boundary. Track gross
    infiltration, bottom drainage, soil return, shallow discharge and spill.
    Evaluate annual closure, seasonal timing, observed dry-weather
