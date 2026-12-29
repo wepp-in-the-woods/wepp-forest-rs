@@ -1,0 +1,8 @@
+--- a/src/continuous/erosion.rs
++++ b/src/continuous/erosion.rs
+@@ -327 +327 @@
+-    let (ki_factor,rill_share)=if mineral<1. && PROTECTED.get(){
++    let (ki_factor,rill_share)=if mineral<1. && !PROTECTED.get(){
+@@ -332 +332 @@
+-    }else{(adj.kiadjf,1.)};
++    }else{(adj.kiadjf,mineral+(1.-mineral)*RILL_RATIO)};

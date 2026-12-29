@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R3 · 29 Dec 2026 · Forest-RS babcf255 with R2 and experimental armor · Cedar GW8 Map · 1980–2003">
+<title>Cedar Creek · Sediment on exposed rock</title>
+<style>
+@@STYLE@@
+.wrap,main{width:min(1150px,94%);margin:auto}
+header{background:var(--mast);color:white;padding:18px 0 30px}
+header h1{font-size:clamp(28px,4vw,41px);max-width:880px;line-height:1.13;margin:26px 0 12px}
+header a,header a:hover{color:#aff0de}header p{color:#d4e9ef}
+p{max-width:95ch;margin:.65em 0}nav,.controls,.key,.flex{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.controls{margin:15px 0;align-items:end}
+.controls label{display:grid;gap:4px;font-size:13px;font-weight:600;max-width:100%}
+select{font-weight:400;font-size:14px}
+section{background:white;padding:clamp(14px,2vw,26px);border:1px solid var(--rule);border-radius:10px;margin:16px auto;scroll-margin-top:12px}
+h2{font-size:22px;letter-spacing:-.02em;margin:0 0 12px}h3{margin:20px 0 6px;font-size:16px}
+.kicker{font-size:12px;font-weight:bold;letter-spacing:.12em;color:var(--pine);text-transform:uppercase;margin-bottom:8px}
+.note,small,figcaption{color:var(--muted);font-size:13px}
+.call{padding:10px 14px;border-left:4px solid var(--pine);background:#edf8f5;max-width:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:12px 0}
+.cards div{border:1px solid var(--rule);border-radius:6px;padding:13px}
+.cards strong{display:block;font-size:26px;color:var(--pine)}
+.scroll{overflow-x:auto;margin:10px 0}
+table{border-collapse:collapse;font-size:13px;width:100%;white-space:nowrap}
+th,td{border-bottom:1px solid #dce5e7;text-align:right;padding:7px 9px}
+thead th{background:#edf3f4;color:#375461}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#f1f6f6}
+tbody tr:hover,tbody tr:focus-within{background:#e5f5ef}
+button[aria-pressed=true],.active{background:#006755;color:#fff}
+
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(390px,100%),1fr));gap:10px 25px}.cols>*{min-width:0}
+.row{display:grid;grid-template-columns:105px 1fr 88px;align-items:center;gap:6px;margin:5px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.track{background:#eef2f4}.row b{text-align:right}.row i{display:block;height:12px}.E{background:#00735f}.I{background:#53546e}.L{background:#a64808}.blue{background:#366b8b}
+.row i.E{background:repeating-linear-gradient(120deg,#00735f,#00735f 4px,#398e7f 4px,#398e7f 6px)}
+.row i.I{height:6px;margin:3px 0}main{padding-bottom:40px}details{margin-top:14px}summary{cursor:pointer;font-weight:bold}button{cursor:pointer}
+#profile button{min-width:100px;flex:1;padding:10px}#profile{display:flex;gap:6px;flex-wrap:wrap;padding:6px}
+#profile span{display:block;margin-top:5px;font-size:12px}
+#duration svg{width:100%;display:block}#rank{width:min(100%,540px);accent-color:#006755}
+@media(max-width:600px){.row{grid-template-columns:88px 1fr 78px;font-size:12px}.cards{grid-template-columns:1fr 1fr}.cards div{padding:8px;font-size:13px}.cards strong{font-size:20px}h2{font-size:20px}select{max-width:100%}}
+</style></head><body>
+<header><div class="wrap">
+<nav><a href="../package.md">← Rock outcrop campaign</a><a href="../r2/transfers.html">R2 water paths</a><a href="README.md">Methods &amp; replay</a></nav>
+<h1>How much sediment can exposed rock supply under forest?</h1>
+<p>Cedar Creek, Oregon · R3 surface armor experiment · 29 December 2026</p>
+<p>Forest-RS babcf255 with experimental R2 and R3 changes · GW8 Map forcing · 1980–2003</p>
+<nav><a href="#source">Source material</a><a href="#balance">Water and sediment</a><a href="#events">Events</a><a href="#profileView">Hillslopes</a><a href="#cover">Cover and selection</a></nav>
+</div></header>
+<main><p id="loading" role="status">Loading embedded results…</p>
+<section id="source"><div class="kicker">01 · Decision</div>
+<h2>Keep the canopy. Test the material underneath.</h2>
+<p>The survey places rock within forested map units. Water can cross these surfaces carrying sediment from uphill. The question here is how much new material the surface itself contributes. We replayed 68 hills with a downslope transition into a rocky map unit, 33 soil controls and one historical diagnostic.</p>
+<div id="metrics" class="cards"></div>
+<p class="note">Mean annual sediment leaving the 68 hills, 1982–2003. Local water from exposed rock bypasses mineral soil. Incoming lateral water enters the remaining soil (D0).</p>
+<p id="finding"></p>
+<p><b>One shrub element matters.</b> Hill <a href="#profileView" id="to143">143</a> accounts for 36% of the D0 reduction from loose to protected fines. Its final element has shrub management and an estimated 42.5% rock share. Excluding that hill still gives a 20.3% reduction.</p>
+<p class="call">Carry intact rock forward as the reference under existing forest cover. Use protected fines as a sensitivity where loose material is plausible. Changing the assumed erosion response leaves water delivery unchanged. No measurements here identify the amount of loose sediment on rock.</p>
+<div class="cols"><div>
+<h3>How the comparison works</h3>
+<p>Each overland flow element (OFE) has a soil share and a survey-derived rock share. The soil share keeps the same erodibility in all three cases. The same surface flow transports and deposits sediment across the element. Local water bypassing the soil joins at its lower edge without picking up extra sediment along the bypass.</p>
+<p>All three use the same rainfall, snow, canopy, ground cover, frost and infiltration. Each sediment calculation carries its own incoming load and deposits through the full history.</p>
+</div><div>
+<h3>Three assumptions on the rock share</h3>
+<p><b style="color:#a64808">L · Loose fines</b> allow the same detachment response as adjacent soil across the shared flow path.</p>
+<p><b style="color:#00735f">E · Protected fines</b> reduce rill erodibility by 90% and shield 90% of the remaining open ground from interrill erosion on rock. L versus E isolates this protection.</p>
+<p><b style="color:#53546e">I · Intact rock</b> supplies no fresh mineral sediment on its own share. This is the R2 endpoint. E versus I measures the cost of allowing residual fines.</p>
+</div></div>
+</section>
+<section id="balance"><div class="kicker">02 · Matched histories</div>
+<h2>Trace water, rainfall energy and sediment</h2>
+<p>Use D1 to test the opposite connectivity limit. At the 71 selected contacts it forces all incoming lateral water back to the surface. That can change soil storage and the water available to transport sediment. Within each setting the three sediment assumptions share the same water history.</p>
+<div class="controls"><label>Water path<select id="arm"><option value="D0">D0 · Admit to soil</option><option value="D1">D1 · Force return</option></select></label>
+<label>Hillslope set<select id="group"></select></label><label>Summary or peak-centered week<select id="period"></select></label>
+<button id="download">Download summary CSV</button></div>
+<div id="label" aria-live="polite"></div>
+<div class="cols"><div id="water"></div><div id="energy"></div></div>
+<p class="note">Generated surface water includes local excess and returns across the hill. Surface and lateral flows are measured at the toe. All three and basal recharge use equivalent depth. Rain energy is the model’s local intensity integral. The open-rock index weights it by rock share and uncovered ground. Protection reduces the index to a tenth and intact rock has zero susceptible area. The index describes exposure, not the energy dissipated by flowing water.</p>
+<div id="mass"></div><p id="change" class="call"></p>
+<div id="ledger"></div>
+<p class="note">Detachment − deposition − delivery = change in sediment in transit. Negative changes draw on earlier supply. Calculations use unrounded values. Classes below describe delivery at the hill toe.</p>
+<details><summary>Delivered sediment by particle class</summary><div id="classes"></div></details>
+</section>
+<section id="events"><div class="kicker">03 · Frequency and magnitude</div>
+<h2>Where does the load concentrate?</h2>
+<p id="dailycaption"></p>
+<div id="duration"></div>
+<label for="rank">Explore a day by loose-load rank</label><br><input id="rank" type="range" min="1" max="100" value="1">
+<div id="day" aria-live="polite"></div>
+<h3>Daily loads during autumn floods</h3>
+<p>These are daily hillslope exports for all 68 candidates on the selected water path. The dates come from the Cedar gauge record. D1 raised intact delivery in October 1994 and reduced it in November 1999. Choose any week in section 02 or use the two shortcuts below. The shortcuts also update the sediment balance and hillslope view.</p>
+<div class="controls"><button data-date="1994-10-27">October 1994</button><button data-date="1999-11-25">November 1999</button></div>
+<div id="flood"></div>
+</section>
+<section id="profileView"><div class="kicker">04 · Walk downslope</div>
+<h2>From sediment source to hill toe</h2>
+<p>Explore all 102 hills for the selected period. Hill 149 has a terminal rock transition. On 793, water passes the transition and returns to a soil-dominated footprint. Hill 143 includes a shrub element.</p>
+<div class="controls"><label>WEPP hillslope<select id="hill"></select></label><button data-h="149">Terminal · 149</button><button data-h="793">Interior · 793</button><button data-h="143">Shrub · 143</button></div>
+<div id="site"></div><div id="profile"></div><div id="detail"></div>
+<div id="sections"></div>
+<p class="note">Runon and surface outflow are volumes crossing an OFE boundary. Sediment leaving one OFE can deposit farther downslope. Only the last row gives hill delivery.</p>
+<h3>What did extra interrill shielding contribute?</h3>
+<p>On three hills we repeated D0 with rill protection alone, then compared it with both protections. The last column isolates the extra shielding after the rill change. Each row uses the selected period.</p><div id="rill"></div>
+<p class="call" id="explain">Both protections gave exactly the same result as rill protection alone on every day and element of these three hills. The model reported no interrill contribution in any of the 170 paired histories. This limits what we can conclude about shielding.</p>
+<h3>Why did raindrop shielding add nothing here?</h3>
+<p>In three further D0 replays (175, 190 and 862), 339,793 wet intervals retained positive effective rain intensity. The input random roughness was 100 mm. At that roughness the model delivers none of the material detached between rills to the rills. The delivery ratio stayed zero across all 1,909,146 intervals checked. Try a different roughness to inspect the formula. The control below never changes a simulation.</p>
+<label for="rr">Random roughness · mm</label> <input type="range" id="rr" min="0" max="100" value="100" step="0.1"><output id="factor" for="rr"></output>
+<p class="note">Particle delivery uses a common factor bounded between 0 and 1. It falls to zero at 49.6 mm. Particle size further affects delivery above zero. The three probes explain why this experiment cannot validate the shielding assumption for a smoother surface.</p>
+</section>
+
+<section id="cover"><div class="kicker">05 · Independent evidence</div>
+<h2>Why no Cedar OFE receives Armored Bare</h2>
+<p>WEPPpy 0f916a89 first requires natural Bare management and eligible survey evidence, including a verified profile. Eligible soil must cover more than half the footprint. It preserves explicit choices and exclusions. In Cedar, no OFE has Bare or key 998 and none of the 192,583 raster cells has a survey key on the verified list. Both Disturbed mappings return the same selections.</p>
+<div id="selection"></div>
+<p>The original land cover still shows forest on much of the area where a majority of the mapped unit consists of rock outcrop. Tree crowns can extend beyond the soil in which they root. A map-unit percentage cannot locate individual rock faces.</p>
+<div class="cols" id="coverplots"></div>
+<p class="note">NLCD measures forest area over majority-rock survey units. MRLC and RAP measure area-weighted canopy or tree cover on forest hills, grouped by survey composition. These are different spatial samples. The dominant groups have only eight hills in Cedar and seven in Blackwood. See the <a href="../cover.md">cover reconstruction</a> and <a href="../r1/hillslopes.html">terrain comparisons</a>.</p>
+<details><summary>Check the selection rule against six published Blackwood footprints</summary>
+<p>Starting from natural Bare (31), the reproduced screen assigns four of the six to Armored Bare (998). The gate uses eligible soil pixels divided by all footprint pixels. Joint pixels show the intersection with Bare. These are classification checks using archived counts.</p><div id="positive"></div>
+<p>Key 998 bundles surface conductivity of 1 mm/h in the pinned lookup. An earlier table at 414a40c1b gives 6 or 10 mm/h. Neither override enters this test. We borrowed the relative rill erodibility and a cover contrast only.</p>
+<div id="lookup"></div></details>
+</section>
+<section><div class="kicker">06 · Scope</div><h2>What to carry into watershed testing</h2>
+<p id="context"></p>
+<p>Run D0 and D1 with intact rock against the spatial assignment and proxy controls before interpreting a change in channel sediment. The geology here assumes an impermeable shortcut and a representative mineral soil on the remainder. Source availability, fractured rock, sediment storage on rock and actual connectivity remain uncertain.</p>
+<p>All 170 paired water histories match R2 byte for byte. The 33 soil controls also reproduce their entire hill passes. The rock experiments leave management, vegetation and climate settings untouched. We have yet to route these hills through Cedar or test them against measured sediment.</p>
+<p class="note">gridMET ×1.00 · distributed D6 · hourly Harder–Pomeroy and snowpack · frost enabled · Kcb 0.80 · 1980–81 initialization. The 23 seven-day windows follow observed discharge peaks at USGS 14139700. Seven daily observations carry estimated flags.</p>
+<nav><a href="../package.md">Campaign decisions</a><a href="README.md">Measurements, limitations and downloads</a></nav></section></main>
+<script>
+const $=id=>document.getElementById(id), put=(id,s)=>$(id).innerHTML=s;
+const fmt=(x,n=2)=>x.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const pct=(x,y)=>y?fmt(100*(x-y)/y,1)+'%':'—';
+const option=(k,v)=>`<option value="${k}">${v}</option>`;
+const table=(labels,rows)=>`<div class="scroll" tabindex="0"><table><thead><tr>${labels.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((x,i)=>i?`<td>${x}</td>`:`<th scope="row">${x}</th>`).join('')+'</tr>').join('')}</tbody></table></div>`;
+const keys=['L','E','I'], tags={L:'Loose',E:'Protected',I:'Intact'};
+function bars(title,rows,max=Math.max(...rows.map(x=>x[1])),dec=2){
+ return `<h3>${title}</h3>`+rows.map(([name,v,k])=>`<div class="row"><span>${name}</span><div class="track"><i class="${k}" style="width:${max?100*v/max:0}%"></i></div><b>${fmt(v,dec)}</b></div>`).join('');
+}
+const metrics=['det','dep','export'],labels=['Detachment','Deposition','Delivery'];
+const groupNames={candidate:'All transitions',majority:'Majority',plurality:'Plurality',terminal:'Terminal contact',interior:'Interior only',control:'Soil controls',diagnostic:'Diagnostic hill 1'};
+let D,summary,ranked,storm='1999-11-25';
+const arm=()=>$('arm').value,period=()=>$('period').value;
+const pick=(group,p,a)=>D.summary.find(r=>r.group===group&&r.period===p&&r.arm===a);
+function balance(){
+ const g=$('group').value;
+ const r=summary=pick(g,period(),arm())||pick(g,period(),'D0');
+ const event=D.storms.find(x=>x.date===period());
+ put('label',`<b>${r.arm} · ${r.hills} hills · ${fmt(r.area/1e4,1)} ha · ${fmt(100*r.rock_m2/r.area,1)}% rock</b> ${arm()!==r.arm?'· No selected contact, so D0 applies to both.':''}<p>${event?event.first+' through '+event.last+' · '+event.estimated+' estimated gauge days':$('period').selectedOptions[0].text}</p>`);
+ put('water',bars('Water · mm',['generated','surface','lateral','recharge'].map((k,j)=>[['Generated','Surface','Lateral','Recharge'][j],r[k]*1000/r.area,'blue'])));
+ const energy=r.incident/r.area/1000;
+ put('energy',bars('Rain energy and exposure · kJ/m²',[['Incident',energy,'blue'],['Rock share',r.rock_energy/r.area/1000,'blue'],['L · Open',r.exposed_index/r.area/1000,'L'],['E · Open',r.exposed_index/r.area/10000,'E'],['I · Open',0,'I']],energy,3));
+ const mass=metrics.map(k=>keys.map(t=>[tags[t],r[t+'_'+k],' '+t]));
+ const max=Math.max(...mass.flat().map(x=>x[1]));
+ put('mass',mass.map((v,i)=>bars(labels[i]+' · kg',v,max,1)).join(''));
+ const net=r.L_export-r.E_export,det=r.L_det-r.E_det;
+ put('change',`Protection changes delivery by <b>${fmt(-net)} kg (${pct(r.E_export,r.L_export)})</b> versus loose fines. Detachment changes by ${fmt(-det)} kg and deposition by ${fmt(r.E_dep-r.L_dep)} kg. Delivery falls on ${r.lower} hills, rises on ${r.higher} and stays unchanged on ${r.hills-r.lower-r.higher}.`);
+ put('ledger',table(['Material','Detached kg','Deposited kg','Delivered kg','Δ transit kg','Yield kg/ha'],keys.map(k=>{
+ const [a,b,c]=metrics.map(m=>r[k+'_'+m]);return [tags[k],fmt(a),fmt(b),fmt(c),fmt(a-b-c,4),fmt(c*1e4/r.area)];})));
+ put('classes',table(['Delivery kg','Clay','Silt','Small aggregate','Large aggregate','Sand'],['L','E'].map(k=>[tags[k],...['clay','silt','small','large','sand'].map(s=>fmt(r[k+'_'+s],3))]))+'<small>The archived intact run reports total mass here.</small>');
+}
+function hill(){
+ const h=+$('hill').value;
+ const a=D.hills.find(x=>x.hill===h&&x.period===period()&&x.arm===arm())||D.hills.find(x=>x.hill===h&&x.period===period());
+ const rows=D.ofes.filter(x=>x.hill===h&&x.arm===a.arm&&x.period===period());
+ const info=rows.map(x=>D.segments.find(j=>j.hill===h&&j.ofe===x.ofe));
+ put('site',`<p><b>Hill ${h} · TOPAZ ${info[0].topaz} · ${a.role} · ${a.arm}</b> · ${$('period').selectedOptions[0].text} · ${fmt(a.area/10000)} ha</p>`+bars('Hill delivery · kg',keys.map(k=>[tags[k],a[k+'_export'],k])));
+ put('profile',rows.map((r,i)=>`<button aria-pressed="false">OFE ${i+1}<span>${fmt(100*r.rock_fraction,1)}% rock</span><span>${fmt(info[i].slope_pct,1)}% grade</span></button>`).join(''));
+ const buttons=[...$('profile').children];
+ function select(j){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(j===i)));
+ const r=rows[j],s=info[j];
+ put('detail',`<p><b>OFE ${r.ofe}</b> · ${s.specialization} · ${fmt(s.length_m,1)} m · leading unit ${s.mode} (${fmt(s.share*100,1)}%)</p>
+ <p>${fmt(r.rock)} m³ of local rock supply and ${fmt(r.cut)} m³ of resurfaced lateral water. Mean local rain energy was ${fmt(r.incident/r.area/1000)} kJ/m².</p>`+
+ table(['OFE kg','Detachment','Deposition','Export','Interrill indicator'],['L','E'].map(k=>[tags[k],...['det','dep','export','splash'].map(m=>fmt(r[k+'_'+m],3))])));
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>select(i));
+ select(h===143?rows.length-1:rows.reduce((m,r,i)=>r.rock_fraction>rows[m].rock_fraction?i:m,0));
+ put('sections',table(['OFE','Runon m³','Outflow m³','Loose kg','Protected kg','Δ delivery kg'],rows.map(r=>[r.ofe,fmt(r.incoming),fmt(r.surface),fmt(r.L_export),fmt(r.E_export),fmt(r.E_export-r.L_export)])));
+ put('rill',table(['Hill · D0','Loose kg','Rill only kg','Both kg','Extra Δ kg'],D.trials.filter(x=>x.period===period()).map(x=>[x.hill,fmt(x.loose,3),fmt(x.rill_only,3),fmt(x.protected,3),fmt(x.protected-x.rill_only,3)])));
+}
+
+function displayDay(){
+ const n=+$('rank').value,x=ranked[n-1];
+ $('pointer').setAttribute('x',55+(n-1)*565/99);
+ put('day',`<p>Rank ${n} · <b>${x.date}</b> · ${keys.map(k=>tags[k]+' '+fmt(x[k+'_export'])+' kg').join(' · ')}</p>`);
+}
+function duration(){
+ ranked=D.daily.filter(x=>x.arm===arm()).sort((x,y)=>y.L_export-x.L_export);
+ const top=ranked.slice(0,100),max=Math.max(...top.flatMap(x=>keys.map(k=>x[k+'_export'])));
+ const total=ranked.reduce((s,x)=>s+x.L_export,0);
+ put('dailycaption',`The 100 largest loose-fines days account for ${fmt(100*top.reduce((s,x)=>s+x.L_export,0)/total,1)}% of the ${fmt(total/1000,1)} t delivered under that assumption. Each point uses the same date in all three histories. All 68 hills · ${arm()} · 1982–2003. Use arrow keys on the slider to read exact loads.`);
+ put('duration',`<svg viewBox="0 0 650 252" role="img" aria-label="Sediment in kilograms for the top 100 days ranked by loose delivery"><g font-size="14" fill="#334b5d"><text x="6" y="14">kg</text>${[0,1,2,3,4].map(i=>`<text x="48" y="${218-46*i}" text-anchor="end">${fmt(max*i/4,0)}</text><path stroke="#d4dfe4" d="M55 ${213-i*46}H620"/>`).join('')}
+${[1,20,40,60,80,100].map(i=>`<text text-anchor="middle" x="${55+(i-1)*565/99}" y="236">${i}</text>`).join('')}
+${keys.map((k,i)=>`<text x="${275+i*120}" y="16" fill="${['#a64808','#00735f','#53546e'][i]}">${['━','┄','···'][i]} ${tags[k]}</text><polyline stroke="${['#a64808','#00735f','#53546e'][i]}" stroke-dasharray="${['none','8 4','2 3'][i]}" stroke-width="2.3" fill="none" points="${top.map((x,j)=>[55+j*565/99,213-x[k+'_export']*184/max].join(',')).join(' ')}"/>`).join('')}
+<rect id="pointer" width="2" y="25" height="190" fill="#192936"/></g></svg>`);
+ $('duration').onclick=e=>{
+ const b=$('duration').querySelector('svg').getBoundingClientRect();
+ $('rank').value=Math.max(1,Math.min(100,1+Math.round(((e.clientX-b.left)/b.width*650-55)*99/565)));displayDay();
+ };
+ displayDay(); flood();
+}
+function flood(){
+ const f=D.storms.find(s=>s.date===storm);
+ const rows=D.daily.filter(x=>x.arm===arm()&&x.date>=f.first&&x.date<=f.last);
+ put('flood',table(['Date · '+arm(),'Surface m³','Lateral m³','Loose kg','Protected kg','Intact kg'],rows.map(x=>[x.date,...['surface','lateral','L_export','E_export','I_export'].map(k=>fmt(x[k]))])));
+ document.querySelectorAll('[data-date]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.date===storm)));
+}
+function cover(){
+ put('selection',table(['Land use','Disturbed class','Cedar OFEs'],D.selection.map(r=>[r.selected,r.disturbed,r.count])));
+ put('coverplots',['Cedar','Blackwood'].map(b=>{
+ const rows=D.cover.filter(x=>x.basin===b.toLowerCase()).reverse();
+ return `<div>${bars(b+' · NLCD forest area (%)',D.nlcd.filter(x=>x.basin===b).map(r=>[r.year==='ever'?'Ever-forest':r.year,r.forest_pct,'blue']),100,1)}
+ ${bars('2021 tree cover (%)',rows.flatMap(r=>[[r.group+'¹',r.mrlc,'I'],['↳ RAP',r.tree2021,'E']]),100,1)}
+ <small>¹ MRLC by rock group. RAP appears below each.</small></div>`;
+ }).join(''));
+ put('positive',table(['Hill','All pixels','Soil','Bare','Joint','Effective key'],D.positive.map(x=>[x.hill,x.cells,x.soil,x.bare,x.joint,x.effective])));
+ put('lookup',table(['Texture','Bare Kr (s/m)','998 Kr (s/m)','Bare K (mm/h)','998 K (mm/h)'],D.lookup.map(x=>[x.stext,x.kr_bare,x.kr_998,x.avke_bare,x.avke_998])));
+}
+function init(){
+ const r=pick('candidate','annual','D0'),u=pick('candidate','annual','D1');
+ put('metrics',keys.map(k=>`<div>${tags[k]}<strong>${fmt(r[k+'_export']/1000,2)} t/yr</strong></div>`).join('')+`<div>Protected vs loose<strong>${pct(r.E_export,r.L_export)}</strong></div>`);
+ put('finding',`Protection leaves ${fmt((r.E_export-r.I_export)/1000,2)} t/yr more sediment than intact rock. Forcing lateral inflow back to the surface (D1) changes the intact result by ${fmt((u.I_export-r.I_export)/1000,2)} t/yr. That comparison puts the armor effect in the context of the uncertainty in water paths.`);
+ put('context','The R2 spatial assignment delivered '+fmt(D.r2.find(x=>x.arm==='B').sediment/1000,2)+' t/yr. Substituting the mineral proxy alone gave '+fmt(D.r2.find(x=>x.arm==='M').sediment/1000,2)+' t/yr. Changing soil properties is a separate influence on delivery.');
+ put('group',Object.entries(groupNames).map(([k,v])=>option(k,v)).join(''));
+ put('period',option('annual','Annual mean · 1982–2003')+option('autumn','Total · 23 autumn weeks')+D.storms.map(x=>option(x.date,'Week of '+x.date)).join(''));
+ put('hill',D.hills.filter(x=>x.arm==='D0'&&x.period==='annual').map(x=>option(x.hill,x.hill+' · '+x.role)).join(''));
+ $('hill').value='793';
+ $('to143').onclick=()=>{$('hill').value='143';$('period').value='annual';$('arm').value='D0';$('group').value='candidate';$('arm').onchange()};
+ $('arm').onchange=()=>{balance();hill();duration()};
+ $('group').onchange=balance;
+ $('period').onchange=()=>{balance();hill();if(D.storms.some(x=>x.date===period())){storm=period();flood()}};
+ $('hill').onchange=hill;
+ $('rank').oninput=displayDay;
+ document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{$('hill').value=b.dataset.h;hill()});
+ document.querySelectorAll('[data-date]').forEach(b=>b.onclick=()=>{$('period').value=b.dataset.date;$('group').value='candidate';$('period').onchange()});
+ $('download').onclick=()=>{
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([Object.keys(summary).join(',')+'\n'+Object.values(summary).join(',')+'\n'],{type:'text/csv'}));
+ link.download=`cedar-${summary.arm}-${summary.group}-${summary.period}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+ };
+ $('rr').oninput=()=>{const v=+$('rr').value;put('factor',fmt(v,1)+' mm · roughness factor '+fmt(Math.min(1,Math.max(0,1.14-0.023*v)),3))};
+ $('rr').oninput();cover();balance();duration();hill();$('loading').hidden=true;
+}
+(async()=>{
+ const bytes=Uint8Array.from(atob('@@DATA@@'),c=>c.charCodeAt(0));
+ const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ D=Object.fromEntries(Object.entries(data).map(([k,t])=>[k,t.data.map(row=>Object.fromEntries(t.columns.map((col,j)=>[col,row[j]])))]));
+ init();
+})().catch(e=>{$('loading').textContent='Unable to display embedded results. '+e;throw e});
+</script></body></html>

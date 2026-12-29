@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R2 complete · Awaiting review before R3 · No production changes**
+**29 December 2026 · R3 complete · Awaiting review before R4 · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -22,7 +22,11 @@ All 102 historical passes reproduced GW8. Among 68 candidates, assigning the lea
 
 For the 68 transition hills, fractional exposure with lateral inflow admitted to the remaining soil (D0) raised cumulative autumn delivery by 322.92 mm relative to B. Returning all lateral arrivals at the 71 selected contacts (D1) raised it by only 10.52 mm. D1 began the weeks drier and stored an additional 311.2 mm over those weeks compared with D0. In November 1999 all 1,127 m³ diverted at hill 149 reached its toe. Only 25.1% of the 460 m³ diverted on hill 793 got there by day seven. No candidate has been routed through Cedar.
 
-**Next action** — Review R2 before R3. Keep D0 as the primary geology and D1 as a connectivity sensitivity. Retain C as a soil-free boundary check and M to isolate the large sediment response to substituting the soil proxy. Reproduce Armored Bare selection first. Hold cover, weather and geological area fixed when testing surface armor. Review cost and the assumed impermeable shortcut before any implementation.
+**R3 decision** — [Explore surface armor](r3/armor.html) · [Methods and checks](r3/README.md) · [Selection replay](r3/results/decisions.csv) · [Sediment budgets](r3/results/groups.csv)
+
+None of Cedar’s 1,904 OFEs qualifies for automatic Armored Bare. The existing canopy stays in place. Across 68 transition hills, D0 annual sediment delivery was 16.67 t with loose fines, 12.61 t with protected fines and 12.15 t on intact rock. Protection reduced delivery on 67 hills with identical water histories. Hill 143 accounted for 36% of the reduction. No paired history reported interrill sediment. At 100 mm random roughness the existing delivery factor was zero throughout three interval probes. These results establish sensitivity to rill erodibility. They cannot qualify raindrop shielding for smoother surfaces.
+
+**Next action** — Review R3 before R4. Carry intact rock under existing cover with D0 primary and D1 as the connectivity sensitivity. Preserve historical A, spatial B and proxy M to separate soil changes. Keep C as the zero-soil check. Verify the handoff before routing new passes. Compare autumn floods, summer storage and the annual water and sediment budgets at Cedar under fixed weather. Defer any new armor control and review lower-roughness evidence before generalizing to disturbed surfaces.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -33,7 +37,7 @@ Use archived outputs first, then scratch inputs and experimental Forest-RS build
 | R0 | Reproduce the current soil assignments, survey inventory, area and flood controls. Publish a keyed transition list with exceptions. | [Inventory](r0/inventory.html) · Watershed maps, component tables and storage accounting |
 | R1 | Reconstruct the **full identified hillslope set** with spatial soil assignments and complete controls. Explain differences by terrain, location and material. | [Hillslopes](r1/hillslopes.html) · [Methods](r1/README.md) · Linked maps, longitudinal profiles, horizon sections and event selector |
 | R2 | Isolate soil depth, local rock supply and lateral resurfacing. Follow water to the next infiltrating soil or hill outlet. | [Water paths](r2/transfers.html) · [Methods](r2/README.md) · Hourly flux diagrams and cumulative volume ledgers by OFE and cell |
-| R3 | Compare surface armor over the same geology with [vegetation cover held fixed](cover.md). Quantify water and sediment supply. | `r3/armor.html` · Paired water, energy, erosion, deposition and transport plots |
+| R3 | Compare surface armor over the same geology with [vegetation cover held fixed](cover.md). Quantify water and sediment supply. | [Surface armor](r3/armor.html) · [Methods](r3/README.md) · Paired water, energy, erosion, deposition and transport plots |
 | R4 | Route retained candidates across Cedar. Compare event shape, seasonal storage, annual partition, sediment, speed and memory. | `r4/cedar.html` · Observed and simulated outlet hydrographs, duration curves and event distributions |
 | R5 | Synthesize evidence, sensitivity bounds, failed alternatives and costs. Identify the smallest defensible implementation. | `r5/decision.html` · Comparison matrix with linked cases, tradeoffs and unresolved questions |
 
@@ -179,6 +183,7 @@ The operator settled two requirements on 29 December 2026. Preserve existing veg
 | Decision | Recommendation | Needed by |
 | --- | --- | --- |
 | R2 reference | Retain A and measure the geological effect relative to [spatial assignment B](r1/README.md). All 102 hills completed. | R2 |
+| Surface armor | Keep canopy, assign no fresh mineral supply to intact rock and preserve manual management. Check active interrill conditions before extending the result to natural Bare. | R4–R6 |
 | How to represent uncertain connectivity | Start with lower and upper bounds. Require evidence before selecting a fractional interception rule or bedrock leakage parameter. | R5 |
 | What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Preserve assigned vegetation and manual land use. | R5 |
 | Meaning of v1 and v2 | Name the UI choices Daily and Hourly temperature. Use typed schemas v2 and v3 respectively. Keep historical text as a separate compatibility route. | R6 |

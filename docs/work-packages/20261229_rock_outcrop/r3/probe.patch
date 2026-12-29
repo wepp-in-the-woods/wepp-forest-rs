@@ -1,0 +1,13 @@
+--- a/src/continuous/erosion/timed/distributed.rs
++++ b/src/continuous/erosion/timed/distributed.rs
+@@ -223,0 +224,10 @@
++                if !super::super::PROTECTED.get() && rain > 0. && excess > 0. {
++                    let gaining = peak as f64 * super::super::continuity_length(
++                        plane.slplen as f32, plane.slplen, peak as f64, qin) > qin;
++                    let rr=f64::from(day.surface.roughness_m);
++                    let classes=&super::super::particles(&day.top).unwrap();
++                    let ratio=erosion_interrill_delivery(true,rr,classes).unwrap().ratio;
++                    eprintln!("probe,{},{},{},{},{},{},{},{},{},{}",source.0,source.1,
++                        u8::from(day.melt),u8::from(direct>0.),u8::from(gaining),
++                        u8::from(boundary.intensity_m_s>0.),u8::from(splash>0.),u8::from(day.surface_frozen),u8::from(ratio>0.),(rr*1e6).round() as u32);
++                }
