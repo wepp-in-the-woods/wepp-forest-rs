@@ -26,6 +26,37 @@ def validate_pollutants(features):
         raise ValueError("missing or inconsistent pollutants v1 capabilities")
 
 
+def validate_recharge(features):
+    """Both roles come from one executable. A partial 3.0 claim is unusable."""
+    keys = ("hbp_write_profiles", "hbp_read_profiles", "recharge_schemas")
+    if not any(key in features for key in keys):
+        return
+    profile = dict(major=3, minor=0, producer="wepp-forest-rs/interval-recharge-v1", day_minor=0)
+    schemas = {
+        "hill": "wepp-forest-hillslope-runfile-v2",
+        "watershed": "wepp-forest-watershed-runfile-v2",
+        "channel": "wepp-forest-channel-groundwater-v1",
+        "projection": "wepp-forest-hill-recharge-v1",
+        "ledger": "wepp-forest-reach-groundwater-v1",
+        "gauge": "wepp-forest-gauge-groundwater-v1",
+        "interval": "wepp-forest-gauge-interval-v1",
+        "restart": "wepp-forest-recharge-restart-v1",
+    }
+    for name in keys[:2]:
+        entries = features.get(name)
+        if not isinstance(entries, list) or not any(
+            entry == profile and all(type(entry[k]) is type(v) for k, v in profile.items())
+            for entry in entries
+        ):
+            raise ValueError(f"missing HBP 3.0 profile in {name}")
+    actual = features.get("recharge_schemas")
+    if (not isinstance(actual, dict) or any(actual.get(k) != v for k, v in schemas.items())
+            or features.get("hbp_supported") is not True
+            or any(type(features.get(k)) is not int or features[k] != 2
+                   for k in ("hbp_schema_major", "hbp_schema_minor"))):
+        raise ValueError("missing or inconsistent recharge schemas or legacy HBP declaration")
+
+
 def validate_sediment(features, package_version):
     """Verify the complete watershed output contract without upgrading older metadata."""
     flags = ("channel_sediment_daily_supported", "hillslope_sediment_tracing_supported",
@@ -65,6 +96,7 @@ def write_pair(directory, tag, commit, branch, built_utc, *, windows=False, cand
             raise ValueError("expected two copies of the same target build")
         identity = (digest, features)
         validate_pollutants(features)
+        validate_recharge(features)
         validate_sediment(features, package_version)
         version = features.get("run_file_version")
         schemas = features.get("run_file_schemas")
@@ -116,6 +148,7 @@ def finalize_pair(directory, qualification, source, *, rehearsal):
             raise ValueError(f"candidate mismatch for {binary.name}")
         features = data["features"]
         validate_pollutants(features)
+        validate_recharge(features)
         validate_sediment(features, qualification["package_version"])
         data.update(source)
         data["validation"] = {"release_notes": stem + "_release_notes.md"}

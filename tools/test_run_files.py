@@ -10,7 +10,7 @@ import tomllib
 import unittest
 
 from convert_run import render, stage_control
-from release_sidecars import validate_pollutants, validate_sediment, write_pair
+from release_sidecars import validate_pollutants, validate_recharge, validate_sediment, write_pair
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = Path(os.environ.get("WEPP_FOREST_TEST_BIN", ROOT / "target/release/wepp-forest-rs"))
@@ -104,6 +104,19 @@ class RunFiles(unittest.TestCase):
                       {"hbp_schema_major": 1}, {"hbp_schema_minor": 2.0}):
             with self.subTest(patch=patch), self.assertRaisesRegex(ValueError, "pollutants"):
                 validate_pollutants(features | patch)
+
+    def test_recharge_sidecars(self):
+        validate_recharge({})
+        ids = json.loads((ROOT / "docs/work-packages/20261228_groundwater/gw2/ids.json").read_bytes())
+        profile = dict(major=3, minor=0, producer="wepp-forest-rs/interval-recharge-v1", day_minor=0)
+        valid = dict(hbp_read_profiles=[profile], hbp_write_profiles=[profile],
+                     recharge_schemas=ids, hbp_supported=True, hbp_schema_major=2, hbp_schema_minor=2)
+        validate_recharge(valid)
+        for patch in (dict(hbp_schema_major=3), dict(hbp_write_profiles=[]),
+                      dict(hbp_read_profiles=[dict(profile, day_minor=False)]),
+                      dict(recharge_schemas=ids | {"interval": "old"})):
+            with self.assertRaises(ValueError):
+                validate_recharge(valid | patch)
 
     def test_sediment_capabilities(self):
         features = json.loads(subprocess.check_output([BINARY, "capabilities", "--json"]))
