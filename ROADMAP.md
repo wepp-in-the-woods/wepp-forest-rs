@@ -8,12 +8,12 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Before GW8 | Review the [one-way deep aquifer](docs/work-packages/20261228_groundwater/gw7a/README.md) and align WEPPpy with watershed v3. | Reject stale gauge and restart generations. Preserve HBP 3.0 and verify migration and rollback. |
+| Now · [GW8](docs/work-packages/20261228_groundwater/gw8/README.md) | Verify the [new-project default](docs/run-files/recharge.md) on Blackwood and Cedar. Check all non-groundwater payloads and compare the same water and R3 histories. | Report timing, recycling, lower-boundary effects and independent event distributions. |
+| After hill generation and verification | Time both watershed paths and verify rollback with the integrated pair. | [Runtime](docs/requirements/groundwater.md#watershed-runtime-budget) target +2%, ceiling +5% per path and deck. Stop on failure. |
 | Before adopting fitted parameters | Review [valley transmission and event distributions](docs/work-packages/20261228_groundwater/valley/README.md). Check sediment loads at comparable flows and constrain spring locations independently. | Explain frequency, magnitude, duration and seasonal load. Use date matches for diagnosis. Keep the original R3 settings for qualification. |
 | When additional Tahoe records are available | Test [multiyear channel storage and flushing](docs/work-packages/20261228_sediment/tahoe/README.md) across basins. | Compare monitoring coverage, event distributions and sediment supply at comparable flows before proposing process changes. |
-| After GW7a integration · [GW8](docs/work-packages/20261228_groundwater/package.md#gw8) | Qualify Blackwood and Cedar histories. Separate spill timing, return location and channel soil effects. | Review science, transfer and [wall time](docs/requirements/groundwater.md#watershed-runtime-budget) on both paths. Target +2%, ceiling +5% per deck. |
 
-**Stop here** — Review before adoption, new fitting, deployment or default changes. [D7 decisions and deferrals](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff) remain in effect.
+**Stop here** — Review qualification before merging or publishing. Keep the [D7 deferrals](docs/work-packages/20261227_subsurface_hydrology/package.md#current-handoff), additional calibration and deployment separate.
 
 ## Board rules
 

@@ -1,6 +1,6 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · GW7a one-way deep recharge verified in isolation · Review before integration · Production writer disabled**
+**28 December 2026 · [GW8](gw8/README.md) in progress · Source candidate integrated · Qualification pending**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
@@ -40,10 +40,7 @@ a finite jump at zero local baseflow. The [GW6 tests](gw6/dry-limit.csv)
 show that using incoming water to activate intake removes this jump on
 the connected path.
 
-**Next action** — Review the [isolated watershed v3 results](gw7a/README.md)
-and update WEPPpy preflight, generation, reporting and rollback for the
-revised identities before GW8. HBP 3.0 stays unchanged. Retain the
-original GW7 integration for historical reproduction.
+**Next action** — Complete [GW8 qualification](gw8/README.md). The operator selected HBP 3.0 for new eligible projects. See the [migration contract](../../run-files/recharge.md). Keep existing v1 controls and approved installations reproducible. Preserve prior stage decisions below as historical evidence.
 
 ## Sequence and dependencies
 
@@ -332,6 +329,10 @@ writer, approved pair, public job flow and deployment remain unchanged.
 ## GW8
 
 ### Qualify science, transfer and execution cost
+
+[Interactive comparison](qualification.html) · [Methods and replay](gw8/methods.md) · [Evidence and decision](gw8/README.md)
+
+The Rule pilot improves daily flow and the summer low week. Advancing guaranteed spill to the next hour leaves the event count unchanged. The original channel sediment settings still miss all 15 observed events of at least 100 t. Full histories and performance gates remain open.
 
 Run the full GW0 histories. Separate storage ownership, routing location,
 daily timing and channel footer effects in matched comparisons. Evaluate

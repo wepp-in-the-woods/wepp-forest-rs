@@ -1,8 +1,8 @@
 # Groundwater storage, channel exchange and outlet baseflow
 
-**Draft specification for review · 28 December 2026 · Contract review at `8cda1aaa` · Archived Forest-RS runs `ae3db413`**
+**GW8 source candidate · 28 December 2026 · Contract review at `8cda1aaa` · Archived Forest-RS runs `ae3db413`**
 
-This proposal moves groundwater calculations to the watershed executable.
+The [recharge project contract](../run-files/recharge.md) moves groundwater calculations to the watershed executable.
 It leaves the [closed D6–D7 studies](../work-packages/20261227_subsurface_hydrology/package.md),
 their inputs and the released file formats unchanged. The field names and
 equations below describe a candidate for testing.
@@ -239,7 +239,7 @@ Start with one common T and f across the network. Allow a different
 assignment only for a hydrogeologic class supported by independent mapping
 or observed gains. Initial fill describes a starting condition. Use a
 common warm-up or a measured restart instead of fitting initial stocks
-against a storm. The first experiments specify every value explicitly.
+against a storm. The first experiments specified every value explicitly. In the GW8 candidate an omitted reach table requests 30 days, full local return and empty stores. Allocate 0.100 m times the total hill area, reserving 0.6 m times each reach footprint before apportioning the rest by directly attached hill area. Reject infeasible allocations and partial tables. These are [Blackwood trial values](../work-packages/20261228_sediment/fit/README.md), subject to qualification.
 
 Use the resolved reach length `L` and mapped reference width `W` in metres.
 Capacity is `C = L W drainable_depth_m` in m³. Use a fixed mapped footprint

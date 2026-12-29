@@ -1,0 +1,149 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="28 December 2026 · GW8 · Blackwood Rule, original R3 · 1980–92 · Forest-RS e9065ccf control and 831319f3 candidate · wepp_260430 historical reference">
+<title>Groundwater return and sediment events | Blackwood Creek and Cedar</title>
+<style>__THEME__
+.wrap{max-width:1140px;margin:auto;padding:0 20px}header{background:var(--mast);color:white;padding:16px 0 28px}
+header a{color:#bde7dd}header p{margin:5px 0;color:#d9ecee}h1{font-size:clamp(25px,4vw,38px);margin:24px 0 6px}
+nav,.controls,.key,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav{justify-content:space-between}.controls label{display:grid;gap:4px;font-weight:600}select{font-weight:400}
+.key span{display:inline-flex;align-items:center;gap:6px}.sw{border-top:3px solid;width:24px}
+.panel{padding:20px;border:1px solid var(--rule);border-radius:10px;background:white;margin:18px 0}
+h2{font-size:21px;margin:0 0 10px}h3{font-size:16px}.small,small{color:var(--muted);font-size:13px}.num{font-size:12px;font-weight:750;letter-spacing:.1em;color:var(--pine);margin-bottom:6px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(3,1fr);margin:16px 0}.metric{background:#eff6f5;padding:14px;border-radius:7px}
+.metric b{font-size:23px;display:block;margin:4px 0;color:var(--pine)}
+.table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--rule)}th:first-child,td:first-child{text-align:left}
+th{background:#f1f5f5;color:var(--muted)}p{max-width:93ch}figcaption{margin-top:6px;color:var(--muted)}
+figure{margin:14px 0}svg{display:block;width:100%;touch-action:pan-y}svg text{font:12px system-ui;fill:var(--muted)}
+.hover{display:block;min-height:42px;background:#f1f6f6;padding:9px 12px;border-radius:4px;font-size:13px}
+.note{border-left:4px solid var(--pine);padding-left:14px}a{font-weight:600}.row{justify-content:space-between}
+@media(max-width:680px){.grid{grid-template-columns:1fr;gap:5px}.metric{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:8px}.metric b{font-size:19px}.wrap{padding:0 9px}.panel{padding:12px}.controls{gap:8px}h2{font-size:19px}.key{font-size:12px}}
+</style></head>
+<body>
+<header><div class="wrap"><nav><a href="package.md">← Groundwater work package</a><span>GW8 &nbsp; / &nbsp; 28 December 2026</span></nav>
+<h1>Where groundwater reaches the stream</h1>
+<p>Blackwood Creek · Observed streamflow and suspended sediment · Original channel parameters</p></div></header>
+<main class="wrap">
+<section class="panel"><div class="num">01 &nbsp; WHAT CHANGED</div>
+<h2>Local groundwater return improves discharge. Large sediment events remain scarce.</h2>
+<p>The previous model released baseflow from hillslopes. HBP 3.0 carries restrictive-layer drainage to a shallow store at each receiving reach. Spring water and overflow enter the stream there. Water lost to the deep aquifer never returns to the gauge.</p>
+<div class="grid" id="summary"></div>
+<p>Both runs use 601 hills, 315 reaches, distributed D6, Harder–Pomeroy with the hourly snowpack, Daymet precipitation ×1.20, anisotropy 25 and the Rule lower boundary. The channel model retains R3, including the original 19 Pa critical shear. The fit study varied sediment parameters separately.</p>
+<p class="note">The new store starts empty. Reserve 0.6 m over each channel footprint, then allocate the rest of the 100 mm basin allowance by directly attached hill area. The 30-day recession returns all ordinary drainage locally in this trial. Overflow bypasses recession and enters the following day. Full local return makes deep seepage zero.</p>
+<p class="small">Blackwood pilot · January 1980 through December 1992 · Two initialization years · HBP 2.2 control e9065ccf and integrated HBP 3.0 router 831319f3. The controls also differ in channel bottom treatment and intake activation. The combined contrast includes those effects.</p>
+</section>
+<section class="panel"><div class="num">02 &nbsp; SEDIMENT EVENT PATTERN</div>
+<h2>How often does the stream carry large loads?</h2>
+<p>Use the same observed daily threshold for each series. Group exceedances independently. A gap of two clear days joins peaks separated by one quiet day. Event mass includes that quiet day. The plot ranks the events in each record by mass, without requiring their dates to match.</p>
+<div class="controls"><label>Observed percentile<select id="pct"><option>90</option><option selected>95</option><option>99</option></select></label>
+<label>Clear days to separate events<select id="gap"><option>1</option><option selected>2</option><option>3</option></select></label>
+<label>Vertical scale<select id="scale"><option value="log">Logarithmic</option><option value="linear">Linear</option></select></label>
+<button id="export">Download events CSV</button></div>
+<h3 id="threshold"></h3><div class="key" id="eventKey"></div>
+<figure><svg id="rank" tabindex="0" role="img" aria-label="Ranked event mass in tonnes. Use left and right arrow keys to inspect event ranks."></svg><output class="hover" id="rankRead"></output>
+<figcaption>Move over either plot or focus it and use the arrow keys. Annual frequency and event sizes cover 3,925 observation days. The USGS series measures suspended load. WEPP estimates total export, including material that may move along the bed. Historical wepp_260430 used a different deck.</figcaption></figure>
+<div class="table" id="eventTable"></div>
+<p class="small">The largest measured load alone cannot identify a gully, bank failure or a flush of stored channel sediment. A multi-basin test would need consistent sampling coverage and sediment supply evidence. See the <a href="../20261228_sediment/tahoe/README.md">Tahoe investigation notes</a>.</p>
+</section>
+<section class="panel"><div class="num">03 &nbsp; HYDROGRAPHS AND DAILY LOADS</div>
+<h2>Do the simulated events coincide with the observations?</h2>
+<div class="controls"><label>Year<select id="year"></select></label>
+<label>Daily measure<select id="measure"><option value="daily">Mean discharge · m³/s</option><option value="loads">Sediment · t/day</option></select></label>
+<label>Time window<select id="span"><option value="0">Full year</option><option value="1">Jan–Mar</option><option value="2">Apr–Jun</option><option value="3">Jul–Sep</option><option value="4">Oct–Dec</option></select></label>
+<button id="download">Download daily CSV</button></div>
+<figure><div class="key" id="dailyKey"></div><svg id="trace" tabindex="0" role="img" aria-label="Daily comparisons. Use arrow keys to inspect dates."></svg><output class="hover" id="traceRead"></output>
+<figcaption id="note"></figcaption></figure>
+<div class="table" id="flowTable"></div>
+<p>Daily flow scores include all 4,018 reported days in 1982–92, including 340 estimated days. The sediment series ends earlier. Low-week error uses each summer’s lowest observed seven-day mean and the simulated mean on those dates. The recession ratio measures the change over seven consecutive days of declining observed summer discharge.</p>
+</section>
+<section class="panel"><div class="num">04 &nbsp; TIMING AND CLOSURE</div><h2>What does daily spill timing change?</h2>
+<p>The timing diagnostic measures hourly bottom drainage over the same history. Once cumulative recharge exceeds even the space that a full day of withdrawal can create, that excess can safely enter the next hour. All remaining spill stays in the next-day queue. This experiment keeps the same channel parameters and turnover.</p>
+<div class="table" id="pilot"></div>
+<p>Moving 62.70 million m³ of spill earlier changes the storm-window load by 4.3 t over the sediment record. Daily volumes shift by as much as 77,061 m³ on 16 February 1986. Total discharge changes by less than 1 m³ over 13 years. All three Rust schedules miss every event above 100 t.</p>
+<p class="small">The explicit trial uses the earlier inventory areas. The automatic allocation uses areas in HBP. Basin residuals are signed sums over the complete 1980–92 history. Compare the diagnostic with the automatic allocation.</p></section>
+<div id="full"></div>
+<section class="panel"><h2>Study records</h2>
+<p><a href="gw8/README.md">Decision record</a> · <a href="gw8/methods.md">Methods</a> · <a href="../../run-files/recharge.md">Run-file contract</a> · <a href="return.html">Location experiment</a> · <a href="../20261228_sediment/fit/fit.html">Separate calibration</a> · <a href="valley/valley.html">Valley experiment</a></p>
+<p>These are in-sample comparisons. Neither a hydrograph fit nor a closed water balance identifies spring locations or validates channel sediment supply. The valley transport experiment and fitted settling response are excluded.</p></section></main>
+<script>
+const D=__DATA__;
+const by=id=>document.getElementById(id), names={observed:"Observed",obs:"Observed",legacy:"HBP 2.2",default:"HBP 3.0",earlier:"Earlier spill",F:"wepp_260430"};
+const ink={observed:"#172f39",obs:"#172f39",legacy:"#ab4606",default:"#00745d",earlier:"#805799",F:"#3e54a9"};
+const dash={legacy:"7 3",F:"2 3",earlier:"8 3 2 3"};
+const fmt=(n,d=2)=>n===""||n==null||!Number.isFinite(+n)?"—":(+n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const label=r=>names[r.run]||r.run;
+const key=(id,keys)=>by(id).innerHTML=keys.map(k=>'<span><i class="sw" style="border-top-color:'+ink[k]+';border-top-style:'+(dash[k]?"dashed":"solid")+'"></i>'+names[k]+'</span>').join("");
+const table=(id,head,rows)=>by(id).innerHTML="<table><thead><tr>"+head.map(s=>"<th>"+s+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
+function csv(name,rows){
+ const fields=Object.keys(rows[0]),text=[fields.join(","),...rows.map(r=>fields.map(k=>r[k]).join(","))].join("\n");
+ const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));link.download=name+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+function plot(id,groups,axis,units,log,tooltip){
+ const svg=by(id),w=Math.max(254,svg.clientWidth),h=w<560?260:321,x0=w<560?54:69,right=w-16,b=h-36;
+ const keys=Object.keys(groups),all=Object.values(groups).flat(),n=axis.length;
+ const trans=v=>log?Math.log10(v):v, low=log?Math.floor(trans(Math.min(...all))):0;
+ const top=log?Math.max(low+1,Math.ceil(trans(Math.max(...all)))):Math.max(.01,Math.max(...all)*1.06);
+ const x=i=>x0+i*(right-x0)/Math.max(n-1,1),y=v=>b-(trans(v)-low)*(b-30)/(top-low);
+ let draw='<text x="4" y="15">'+units+'</text>';
+ const ticks=log?top-low:5;
+ for(let i=0;i<=ticks;i++){
+   const v=log?10**(low+i):i*top/ticks;
+   draw+='<path d="M'+x0+' '+y(v)+'H'+right+'" stroke="#dfe6e6"/><text x="'+(x0-7)+'" text-anchor="end" y="'+(y(v)+4)+'">'+fmt(v,v>=100?0:v<1&&v>0?2:1)+'</text>'
+ }
+ let prev=-100;
+ axis.forEach((label,i)=>{if(label&&x(i)-prev>(w<520?53:49)&&x(i)<right-5){
+ draw+='<text x="'+x(i)+'" y="'+(b+20)+'" text-anchor="middle">'+label+'</text>';prev=x(i)}});
+ for(const k of keys){
+   const v=groups[k],color=ink[k];
+   if(!v.length)continue;
+   draw+='<path fill="none" stroke="'+color+'" stroke-width="2" stroke-dasharray="'+(dash[k]||"none")+'" d="'+v.map((z,i)=>(i?"L":"M")+x(i).toFixed(2)+" "+y(z).toFixed(2)).join("")+'"/>';
+   if(id==="rank")v.forEach((z,i)=>{draw+='<circle cx="'+x(i)+'" cy="'+y(z)+'" r="2.7" fill="'+color+'"/>'})
+ }
+ svg.setAttribute("viewBox","0 0 "+w+" "+h);svg.innerHTML=draw+'<path stroke="#66838a" stroke-dasharray="3 2" id="'+id+'Line"/>';
+ let cursor=0;
+ function show(i){cursor=Math.min(n-1,Math.max(0,i));by(id+"Line").setAttribute("d","M"+x(cursor)+" 22V"+b);by(id+"Read").textContent=tooltip(cursor)}
+ svg.onpointermove=e=>show(Math.round((e.clientX-svg.getBoundingClientRect().left-x0)*(n-1)/(right-x0)));
+ svg.onkeydown=e=>{if(["ArrowRight","ArrowLeft","Home","End"].includes(e.key)){e.preventDefault();show(e.key==="Home"?0:e.key==="End"?n-1:cursor+(e.key==="ArrowRight"?1:-1))}};
+ show(id==="rank"?0:groups.obs?groups.obs.indexOf(Math.max(...groups.obs)):groups.observed.indexOf(Math.max(...groups.observed)))
+}
+const treatments=D.discharge.map(r=>r.run);
+const massKeys=["observed","F",...treatments];
+function events(){
+ const keep=r=>r.pct===by("pct").value&&r.clear===by("gap").value,stats=D.patterns.filter(keep),rows=D.events.filter(keep);
+ const ranked={},v={};
+ for(const k of massKeys){ranked[k]=rows.filter(r=>r.run===k).sort((a,b)=>b.mass_t-a.mass_t);v[k]=ranked[k].map(r=>+r.mass_t)}
+ const n=Math.max(...Object.values(v).map(r=>r.length));
+ by("threshold").textContent="Event mass above "+fmt(stats[0].limit_t_day)+" t/day · ranked from largest to smallest";
+ key("eventKey",massKeys);
+ plot("rank",v,Array.from({length:n},(_,i)=>i+1),"Event mass (t) by rank",by("scale").value==="log",i=>"Rank "+(i+1)+"   ·   "+massKeys.map(k=>{const e=ranked[k][i];return names[k]+" "+(e?fmt(e.mass_t,1)+" t on "+e.peak:"—")}).join("   ·   "));
+ table("eventTable",["Series","Events","Events/yr","Median (t)","90th (t)","Median days","≥100 t","Apr–Jun peaks","Total load (t)"],stats.map(r=>[label(r),r.events,fmt(r.events_year),fmt(r.median_t,1),fmt(r.p90_t,1),fmt(r.median_days,1),r.above_100t,r.spring_peaks,fmt(r.total_t,0)]));
+ by("export").onclick=()=>csv("gw8-events",rows);
+}
+function daily(){
+ const water=by("measure").value==="daily",a=water?D.daily:D.loads,keys=water?["obs",...treatments]:massKeys;
+ const rows=[],axis=[],window=+by("span").value;
+ a.date.forEach((day,i)=>{
+ if(day.slice(0,4)!==by("year").value||window&&Math.ceil(+day.slice(5,7)/3)!==window)return;
+ const v={date:day};keys.forEach(k=>v[k]=a[k][i]);if(water)v.estimated=a.estimated[i];rows.push(v);
+ axis.push(rows.length===1||day.endsWith("-01")?day.slice(5,7)+"/01":null)
+ });
+ by("note").textContent=water?"Daily means in m³/s. Estimated gauge days are marked in the readout.":"Daily mass in metric tonnes. The measured series ends on 29 September 1992.";
+ key("dailyKey",keys);
+ const chart=by("trace");
+ chart.style.display=rows.length?"block":"none";
+ by("download").disabled=!rows.length;
+ if(!rows.length){by("traceRead").textContent="No measurements in this window.";return}
+ plot("trace",Object.fromEntries(keys.map(k=>[k,rows.map(r=>r[k])])),axis,water?"Mean discharge (m³/s)":"Daily mass (t/day)",false,i=>rows[i].date+(rows[i].estimated?" (estimated)":"")+"   ·   "+keys.map(k=>names[k]+" "+fmt(rows[i][k],3)).join("   ·   "));
+ by("download").onclick=()=>csv("gw8-"+by("measure").value,rows);
+}
+const f=D.discharge;
+by("summary").innerHTML=[["Daily NSE",fmt(f[0].nse,3)+" → "+fmt(f[1].nse,3),"HBP 2.2 to HBP 3.0"],["Low-week MAE",fmt(f[0].low_mae,3)+" → "+fmt(f[1].low_mae,3),"m³/s on matched summer weeks"],["Events ≥100 t",D.patterns.filter(r=>r.pct==="95"&&r.clear==="2"&&["default","observed"].includes(r.run)).reverse().map(r=>r.above_100t).join(" vs "),"HBP 3.0 vs observed · 95th percentile, 2 days"]].map(([k,v,n])=>'<div class="metric">'+k+'<b>'+v+'</b><small>'+n+'</small></div>').join("");
+table("flowTable",["Model","NSE","KGE","Volume bias","Low-week MAE (m³/s)","Recession ratio","36 storms (t)","Other days (t)"],f.map(r=>[label(r),fmt(r.nse,3),fmt(r.kge,3),fmt(r.bias_pct,1)+"%",fmt(r.low_mae,3),fmt(r.rec_sim,3),fmt(r.window_t,0),fmt(r.outside_t,0)]).concat([["Observed","—","—","—","—",fmt(f[0].rec_obs,3),fmt(f[0].observed_window_t,0),fmt(f[0].observed_outside_t,0)]]));
+table("pilot",["Rule","Routed (million m³)","Peak (m³/s)","Advanced spill (million m³)","Export (t)","Final bed (t)","Water residual (m³)"],D.pilot.map(r=>[r.run.slice(5),fmt(r.gauge_m3/1e6,3),fmt(r.peak_m3_s,3),fmt(r.early_m3/1e6,3),fmt(r.kg/1000),fmt(r.final_bed_t),fmt(r.sum_basin_m3,3)]));
+for(let y=1982;y<=1992;y++)by("year").add(new Option(y,y,false,y===1986));
+for(const k of ["pct","gap","scale"])by(k).onchange=events;
+for(const k of ["year","span","measure"])by(k).onchange=daily;
+function render(){events();daily()}
+window.addEventListener("resize",render);render();
+</script></body></html>

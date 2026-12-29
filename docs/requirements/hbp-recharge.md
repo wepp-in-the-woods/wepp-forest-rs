@@ -88,8 +88,7 @@ reference. The following differences define 3.0.
    Validate before skipping it. Leap-year day 366 advances storage normally.
 
 Keep the hill portion of the [v2 control contracts](../work-packages/20261228_groundwater/gw2/README.md#configuration-ownership).
-Require `outputs.pass_layout = "interval_recharge"` with a pass destination
-on a distributed hourly v2 hill. The [GW7a watershed v3](../work-packages/20261228_groundwater/gw7a/README.md#interface-changes)
+Require a pass destination on a distributed hourly v2 hill. The [GW8 reader](../run-files/recharge.md) defaults to `outputs.pass_layout = "interval_recharge"` and rejects any other layout on v2. The [GW7a watershed v3](../work-packages/20261228_groundwater/gw7a/README.md#interface-changes)
 requires channel groundwater v2 and rejects `inputs.aquifer`. Deep seepage
 goes only to the deep aquifer. The earlier v2 watershed returned that
 water to the gauge and is historical. Reject legacy `inputs.gwcoeff`,
