@@ -1,10 +1,16 @@
 # Peak discharge and sediment delivery in forest watersheds
 
-**28 December 2026 · Blackwood groundwater capacity and channel area tests complete · Review before adoption**
+**28 December 2026 · Blackwood summer flows and flood sediment reviewed · Hold calibration**
+
+[Explore summer recession, flood sediment and bank surveys](recession/recession.html) · [Source accounting and replay](recession/README.md)
+
+The leading 50 mm, 30-day storage case delivered twice the measured flow on the eleven matched summer low weeks. Across 13 February – 11 March 1986 it delivered 83% of gauge water and 35 t of sediment against 5,247 t suspended. Even the entire opening loose bed plus new inputs totaled only 2,425 t. The contemporaneous surveys show bank retreat alongside bed fill. Check the spring storage history and event water and sediment sources before tuning channel coefficients. Preserve the GW8 controls.
+
+## Groundwater capacity and channel area tests
 
 [Interactive storage and channel comparison](storage/storage.html) · [Findings and replay](storage/README.md) · [Experiment design](storage/plan.md)
 
-At 50 mm total storage and ten days, allocation by local hill area sent 26% of shallow inflow to overflow. Using cumulative upstream area sent 79%. The best water score in the local grid still overestimated summer discharge by 37%. Increasing K downstream added just 38 t during storms. Review seasonal recession and independent source evidence before selecting parameters. Keep the GW8 controls unchanged.
+At 50 mm total storage and ten days, allocation by local hill area sent 26% of shallow inflow to overflow. Using cumulative upstream area sent 79%. The best water score in the local grid still overestimated summer discharge by 37%. Increasing K downstream added just 38 t during storms. The follow-up above examines these limitations.
 
 ## First calibration with fresh recharge passes
 

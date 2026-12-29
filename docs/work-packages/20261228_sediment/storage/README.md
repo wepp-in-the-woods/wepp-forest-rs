@@ -2,6 +2,8 @@
 
 28 December 2026 · [Interactive comparison](storage.html) · [Study plan](plan.md) · [Sediment package](../package.md) · [Earlier outlet calibration](../outlet/README.md)
 
+[Follow-up on summer flows and flood sediment](../recession/README.md) · [Interactive diagnostics](../recession/recession.html)
+
 **Use local contributing area as the first storage hypothesis. Hold adoption.** The location of storage changes the split between rapid overflow and delayed groundwater. A high daily discharge score can coexist with too much summer water, a dry week or too little flood sediment.
 
 ## Does allocating storage by area help?
