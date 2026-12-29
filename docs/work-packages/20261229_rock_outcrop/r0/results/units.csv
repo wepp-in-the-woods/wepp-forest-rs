@@ -1,0 +1,15 @@
+mukey,musym,muname,mukind,rock,cache_pct,major_pct,pixels,forest_pixels,mapped_rock_ha,selected_cache_cokey,producer_bottom_mm,rosetta_K,restored_mm,assigned_m2,assigned_ofes,assigned_hills
+61718,75,Rubble land,Consociation,0,100,100,1326,1325,0,27029120,1600,True,1520,44501.07,3,3
+61768,12,"Cryofibrists, nearly level",Consociation,0,96,95,2413,2013,0,,,,,0,0,0
+61784,22D,"Kinzel-Divers-Goodlow association, moderately steep",Association,0,83,80,7063,6960,0,26818600,1600,False,1600,671548.494,70,18
+61786,23F,"Kinzel-Lastance-Rubble land association, very steep",Association,0,80,80,440,425,0,,,,,0,0,0
+61787,24D,"Lastance stony fine sandy loam, 5 to 30 percent slopes",Consociation,0,80,80,40260,39801,0,26818527,1600,False,1560,3725306.156,387,243
+61788,24E,"Lastance stony fine sandy loam, 30 to 60 percent slopes",Consociation,0,80,80,20339,19936,0,26818528,1600,False,1560,1855685.031,175,70
+61825,3E,"Aschoff cobbly loam, 30 to 60 percent slopes",Consociation,0.02,80,80,9039,9030,1.8078,26818654,1800,False,1620,1045740.331,81,27
+61829,42F,"Rock outcrop-Rubble land complex, very steep",Complex,0.55,85,85,2737,2586,15.0535,26818660,1600,True,1520,180419.01,17,8
+61837,49D,"Talapus-Lastance association, moderately steep",Association,0,80,80,4,4,0,,,,,0,0,0
+61857,58D,"Zygore gravelly loam, 5 to 30 percent slopes",Consociation,0.06,80,80,60909,60307,36.5454,26818724,1600,False,1600,6804961.715,691,338
+61858,58E,"Zygore gravelly loam, 30 to 60 percent slopes",Consociation,0.06,80,80,9868,9834,5.9208,26818725,1600,False,1600,793080.156,87,26
+61859,59F,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",Complex,0.25,80,80,37874,36791,94.685,26818726,1600,False,1600,4136901.357,393,131
+61862,5D,"Bull Run silt loam, 15 to 30 percent slopes",Consociation,0,85,85,279,279,0,,,,,0,0,0
+61880,W,Water,Consociation,0,100,100,32,32,0,,,,,0,0,0

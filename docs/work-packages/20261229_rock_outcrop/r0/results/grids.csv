@@ -1,0 +1,7 @@
+layer,file,crs,west,north,nodata
+topaz,dem/topaz/SUBWTA.ARC,EPSG:32610,566594,5035952,0
+ofe,watershed/mofe.tif,EPSG:32610,566594,5035952,
+mukey,soils/ssurgo.tif,EPSG:32610,566593.733799,5035952.32916,-2147483647
+nlcd,landuse/nlcd.tif,EPSG:32610,566593.733799,5035952.32916,250
+elev,dem/dem.tif,EPSG:32610,566593.733799,5035952.32916,-999999
+direction,dem/topaz/FLOVEC.ARC,EPSG:32610,566594,5035952,0

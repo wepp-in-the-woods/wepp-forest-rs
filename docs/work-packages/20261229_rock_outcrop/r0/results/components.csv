@@ -1,0 +1,81 @@
+mukey,compname,comppct_r,cache_cokey,cokey,comppct_l,comppct_h,majcompflag,compkind,hydgrp,localphase,otherph,outcrop,horizons,restrictions,match
+61718,Rubble land,100,27029120,28155813,,,Yes,Miscellaneous area,A,,,False,1,0,both
+61768,Cryofibrists,95,26818633,28066435,,,Yes,Taxon above family,B/D,,,False,1,1,both
+61768,Cryofibrists,1,26818632,28066434,,,No,Taxon above family,D,shallow to bedrock or dense till,,False,0,1,both
+61768,Divers,1,,28066431,,,No,Series,B,,,False,2,0,right_only
+61768,Kinzel,1,,28066430,,,No,Series,B,,,False,2,0,right_only
+61768,Lastance,1,,28066433,,,No,Series,B,,,False,2,0,right_only
+61768,Talapus,1,,28066432,,,No,Series,B,,,False,2,0,right_only
+61784,Kinzel,40,26818600,28066525,,,Yes,Series,A,,,False,3,0,both
+61784,Divers,20,26818598,28066523,,,Yes,Series,B,,,False,4,0,both
+61784,Goodlow,20,26818599,28066524,,,Yes,Series,B,,,False,4,0,both
+61784,Talapus,6,,28066517,,,No,Series,B,,,False,2,0,right_only
+61784,Lastance,4,,28066519,,,No,Series,B,,,False,2,0,right_only
+61784,Zygore,4,,28066518,,,No,Series,B,,,False,3,0,right_only
+61784,Cryofibrists,3,26818597,28066520,,,No,Taxon above family,D,,,False,0,1,both
+61784,Rubble land,2,,28066521,,,No,Miscellaneous area,A,,,False,1,1,right_only
+61784,"Zygore 20-60"" deep",1,,28066522,,,No,Series,B,,,False,3,0,right_only
+61786,Kinzel,40,26818590,28066538,,,Yes,Series,A,,,False,3,0,both
+61786,Lastance,20,26818591,28066539,,,Yes,Series,A,,,False,5,0,both
+61786,Rubble land,20,26818592,28066540,,,Yes,Miscellaneous area,A,,,False,1,0,both
+61786,Talapus,10,,28066535,,,No,Series,B,,,False,2,0,right_only
+61786,Divers,6,,28066536,,,No,Series,B,,,False,2,0,right_only
+61786,"20-60"" deep soils",4,,28066537,,,No,Series,B,,,False,2,0,right_only
+61787,Lastance,80,26818527,28066546,,,Yes,Series,A,,,False,5,0,both
+61787,Kinzel,6,,28066541,,,No,Series,B,,,False,2,0,right_only
+61787,Talapus,5,,28066542,,,No,Series,B,,,False,2,0,right_only
+61787,Lastance >30%,4,,28066543,,,No,Series,B,,,False,2,0,right_only
+61787,Rubble land,3,,28066544,,,No,Miscellaneous area,A,,,False,1,1,right_only
+61787,"Lastance 20-40"" deep",2,,28066545,,,No,Series,B,,,False,2,0,right_only
+61788,Lastance,80,26818528,28066552,,,Yes,Series,A,,,False,5,0,both
+61788,Kinzel,6,,28066547,,,No,Series,B,,,False,2,0,right_only
+61788,Talapus,5,,28066548,,,No,Series,B,,,False,2,0,right_only
+61788,Lastance <30%,4,,28066549,,,No,Series,B,,,False,2,0,right_only
+61788,Rubble land,3,,28066550,,,No,Miscellaneous area,A,,,False,1,1,right_only
+61788,"Lastance 20-40"" deep",2,,28066551,,,No,Series,B,,,False,2,0,right_only
+61825,Aschoff,80,26818654,28066755,,,Yes,Series,B,,,False,4,0,both
+61825,"Aschoff20-60"" deep",5,,28066748,,,No,Series,B,,,False,3,1,right_only
+61825,Bull Run,4,,28066749,,,No,Series,B,,,False,2,0,right_only
+61825,Wahkeena,4,,28066750,,,No,Series,B,,,False,2,0,right_only
+61825,Zygore,3,,28066751,,,No,Series,B,,,False,3,0,right_only
+61825,Rock outcrop,2,,28066752,,,No,Miscellaneous area,D,,,True,1,1,right_only
+61825,Aschoff <30%,1,,28066753,,,No,Series,B,,,False,2,0,right_only
+61825,Aschoff >60%,1,,28066754,,,No,Series,B,,,False,2,0,right_only
+61829,Rock outcrop,55,26818660,28066776,,,Yes,Miscellaneous area,D,,,True,1,1,both
+61829,Rubble land,30,26818661,28066777,,,Yes,Miscellaneous area,A,,,False,1,0,both
+61829,Aschoff,4,,28066775,,,No,Series,B,,,False,2,0,right_only
+61829,Divers,3,,28066770,,,No,Series,B,,,False,2,0,right_only
+61829,Kinzel,3,,28066771,,,No,Series,B,,,False,2,0,right_only
+61829,Lastance,2,,28066772,,,No,Series,B,,,False,2,0,right_only
+61829,Talapus,2,,28066773,,,No,Series,B,,,False,2,0,right_only
+61829,Wahkeena,1,,28066774,,,No,Series,B,,,False,2,0,right_only
+61837,Talapus,60,26818683,28066819,,,Yes,Series,B,,,False,3,0,both
+61837,Lastance,20,26818682,28066818,,,Yes,Series,A,,,False,5,0,both
+61837,Divers,6,,28066812,,,No,Series,B,,,False,2,0,right_only
+61837,Kinzel,5,,28066813,,,No,Series,B,,,False,2,0,right_only
+61837,Talapus >30%,4,,28066814,,,No,Series,B,,,False,2,0,right_only
+61837,Rubble land,3,,28066815,,,No,Miscellaneous area,A,,,False,1,1,right_only
+61837,"Lastance 20-40"" deep",1,,28066816,,,No,Series,B,,,False,2,0,right_only
+61837,"Talapus 20-40"" deep",1,,28066817,,,No,Series,B,,,False,2,0,right_only
+61857,Zygore,80,26818724,28066930,,,Yes,Series,B,,,False,4,0,both
+61857,Aschoff,8,,28066926,,,No,Series,B,,,False,2,0,right_only
+61857,Rock outcrop,6,,28066927,,,No,Miscellaneous area,D,,,True,1,1,right_only
+61857,Zygore 30-60%,4,,28066928,,,No,Series,B,,,False,3,0,right_only
+61857,"Zygore 20-60"" deep",2,,28066929,,,No,Series,B,,,False,3,0,right_only
+61858,Zygore,80,26818725,28066935,,,Yes,Series,B,,,False,4,0,both
+61858,Aschoff,8,,28066931,,,No,Series,B,,,False,2,0,right_only
+61858,Rock outcrop,6,,28066932,,,No,Miscellaneous area,D,,,True,1,1,right_only
+61858,Zygore 5-30%,4,,28066933,,,No,Series,B,,,False,3,0,right_only
+61858,"Zygore 20-60"" deep",2,,28066934,,,No,Series,B,,,False,3,0,right_only
+61859,Zygore,55,26818726,28066940,,,Yes,Series,B,,,False,4,0,both
+61859,Rock outcrop,25,26818727,28066941,,,Yes,Miscellaneous area,D,,,True,1,1,both
+61859,Aschoff,8,,28066936,,,No,Series,B,,,False,2,0,right_only
+61859,Rubble land,6,,28066937,,,No,Miscellaneous area,A,,,False,1,1,right_only
+61859,Zygore 30-60%,4,,28066938,,,No,Series,B,,,False,3,0,right_only
+61859,"Zygore 20-60"" deep",2,,28066939,,,No,Series,B,,,False,3,0,right_only
+61862,Bull Run,85,26818730,28066955,,,Yes,Series,B,,,False,3,0,both
+61862,Aschoff,6,,28066951,,,No,Series,B,,,False,2,0,right_only
+61862,Mershon,5,,28066952,,,No,Series,C,,,False,3,0,right_only
+61862,Bull Run <15%,2,,28066954,,,No,Series,B,,,False,2,0,right_only
+61862,Bull Run >30%,2,,28066953,,,No,Series,B,,,False,2,0,right_only
+61880,Water,100,26818753,28067032,,,Yes,Miscellaneous area,,,,False,0,0,both

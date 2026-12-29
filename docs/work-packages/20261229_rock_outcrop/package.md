@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · Proposed · No experiments, implementation or deployment authorized by this plan**
+**29 December 2026 · R0 complete · Awaiting review before R1 · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -10,15 +10,19 @@ Does representing the actual downslope sequence of soil, shallow contacts and ex
 
 Keep the forcing fixed through the scientific decision. Introduce the new climate workflow during implementation and verify its effects separately. A better hydrograph with different weather cannot establish a geological mechanism.
 
-**Next action** — Freeze the R0 input and event manifests. Begin with the [Cedar flood study](../20261227_subsurface_hydrology/d7b/factorial/README.md), [terrain and storage analysis](../20261227_subsurface_hydrology/d7b/regolith/README.md), [D6 investigation](../20261227_subsurface_hydrology/package.md) and [GW8 qualification](../20261228_groundwater/gw8/README.md). Planning baseline is Forest-RS `ff3f2ddb`. Record the exact executable and settings used by every replay.
+**R0 decision** — [Explore Cedar](r0/inventory.html) · [Evidence and replay](r0/README.md) · [Transition inventory](r0/results/transitions.csv)
+
+The Cedar Map control reproduces the earlier screening estimates. The survey implies 8.00% outcrop by area. Removing the mineral storage assigned to that share would remove 80.2 mm of capacity. Direct liquid supply after subtracting proportional existing exports represents 11.1% of the signed autumn flood deficit. The remaining question is how much upslope water could resurface and how much would infiltrate again.
+
+**Next action** — Review R0 before starting R1. Carry all 64 majority hills and retain four additional plurality cases separately. Include hill 1 and matched controls. Preserve forest management and use the [frozen controls](r0/README.md#control-histories) for comparisons. Planning baseline is Forest-RS `ff3f2ddb`. Record the executable and settings of every new replay.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
-Use archived outputs first, then scratch inputs and experimental Forest-RS builds. Preserve the original caches and production checkouts. No cross-repository changes, climate replacement or calibration in this phase. Each stage delivers its own standalone interactive HTML report, methods, generator, input and output hashes, machine-readable results and an explicit decision. Names below reserve future files.
+Use archived outputs first, then scratch inputs and experimental Forest-RS builds. Preserve the original caches and production checkouts. No cross-repository changes, climate replacement or calibration in this phase. Each stage delivers its own standalone interactive HTML report, methods, generator, input and output hashes, machine-readable results and an explicit decision. R0 uses archived histories. Later filenames reserve future reports.
 
 | Stage | Work and exit evidence | Interactive report |
 | --- | --- | --- |
-| R0 | Reproduce the current soil assignments, survey inventory, area and flood controls. Publish a keyed transition list with exceptions. | `r0/inventory.html` · Watershed maps, component tables and storage accounting |
+| R0 | Reproduce the current soil assignments, survey inventory, area and flood controls. Publish a keyed transition list with exceptions. | [Inventory](r0/inventory.html) · Watershed maps, component tables and storage accounting |
 | R1 | Reconstruct the **full identified hillslope set** with spatial soil assignments and complete controls. Explain differences by terrain, location and material. | `r1/hillslopes.html` · Linked maps, longitudinal profiles, horizon sections and event selector |
 | R2 | Isolate soil depth, local rock supply and lateral resurfacing. Follow water to the next infiltrating soil or hill outlet. | `r2/transfers.html` · Hourly flux diagrams and cumulative volume ledgers by OFE and cell |
 | R3 | Compare surface armor over the same geology with [vegetation cover held fixed](cover.md). Quantify water and sediment supply. | `r3/armor.html` · Paired water, energy, erosion, deposition and transport plots |
@@ -35,6 +39,8 @@ Follow the [viewer guide](../20261223_pages_viewer/package.md). Use shared repor
 4. Reproduce or revise the operator's preliminary estimates of 8.0% exposed rock from raster weighting, 8.36% using historical OFE assignments, 80.2 mm of assigned pore storage and about 11% of the aggregate autumn deficit from additional direct runoff. These are screening estimates. A storage difference is not an event water source. Preserve gross supply, displaced existing exports and signed outlet deficits separately.
 
 ### R1 · Full cohort and terrain
+
+The [R0 manifest](r0/README.md#transition-cohort) supersedes the preliminary counts below. A strict downstream majority and an entirely forested upstream pixel mask recover the reported 7 and 54 hills, with hill 790 in both. The previous 54 IDs were unavailable. Retain four more forest-managed hills with mixed upstream cover and four additional plurality cases. Use all 71 contacts on 68 unique candidate hills.
 
 The reported transition into a majority 61829 footprint has the following starting crosswalk. Recover **all 54 additional reported 61859 cases** from the spatial data as well. Publish the union, intersection, missing IDs and all transitions per hill. Keep both the original and corrected lists if reconstruction changes membership. Never infer 61 unique hills from two counts.
 
@@ -164,7 +170,7 @@ The operator settled two requirements on 29 December 2026. Preserve existing veg
 
 | Decision | Recommendation | Needed by |
 | --- | --- | --- |
-| Scope of R1 | Full transition union and matched controls. Include every contact and all original slope segments. | R0 manifest |
+| Scope of R1 | [68 candidates](r0/results/transitions.csv), diagnostic hill 1 and matched controls. Include every contact and all original slope segments. | R1 kickoff |
 | How to represent uncertain connectivity | Start with lower and upper bounds. Require evidence before selecting a fractional interception rule or bedrock leakage parameter. | R5 |
 | What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Preserve assigned vegetation and manual land use. | R5 |
 | Meaning of v1 and v2 | Name the UI choices Daily and Hourly temperature. Use typed schemas v2 and v3 respectively. Keep historical text as a separate compatibility route. | R6 |

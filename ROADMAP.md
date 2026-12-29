@@ -2,18 +2,18 @@
 
 ## R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**Planning branch** `feature/distributed-hillslope-hydrology` · [Campaign and decisions](docs/work-packages/20261229_rock_outcrop/package.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Campaign and decisions](docs/work-packages/20261229_rock_outcrop/package.md)
 
 **Goal** — Measure how exposed rock and soil transitions affect Cedar, implement the supported changes and verify the complete workflow on Forest.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [R0–R1](docs/work-packages/20261229_rock_outcrop/package.md#phase-1--individual-hillslopes-and-cedar) · Freeze controls and reconstruct every identified hillslope. | Reconcile transition IDs, slope profiles, areas and source evidence. |
+| Now | Review the [Cedar cohort](docs/work-packages/20261229_rock_outcrop/r0/README.md#transition-cohort) before [R1](docs/work-packages/20261229_rock_outcrop/package.md#r1--full-cohort-and-terrain). Reconstruct all 68 candidates, hill 1 and matched controls. | Preserve all contacts, slope breakpoints, management and control histories. |
 | Next | R2–R5 · Separate hydraulic and Armored Bare effects, then replay Cedar with fixed weather. | Six interactive reports and an operator decision on mechanisms and cost. |
 | After R5 | [R6–R10](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Implement the accepted soil design. In parallel, complete the CLIGEN-RS and ERA5-Land workflow. | A pinned release set and a reproducible local `disturbed-oss` project pass both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
-**Stop here** — Planning only. Start R0 on authorization. Keep the R5 review ahead of cross-repository implementation. Carry open work in the package when clearing this board for merge.
+**Stop here** — Await operator review before R1. Keep the R5 review ahead of cross-repository implementation. Carry open work in the package when clearing this board for merge.
 
 ## Board rules
 
