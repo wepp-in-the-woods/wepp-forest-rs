@@ -1,0 +1,156 @@
+# R · Rock outcrop, Armored Bare and Disturbed OSS
+
+**29 December 2026 · Proposed · No experiments, implementation or deployment authorized by this plan**
+
+[Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
+
+## Scientific question
+
+Does representing the actual downslope sequence of soil, shallow contacts and exposed rock improve Cedar's autumn flood response without losing summer storage or degrading other basins? How much comes from local runoff, displacement of upslope lateral water, subsequent reinfiltration or changes in vegetation and armor?
+
+Keep the forcing fixed through the scientific decision. Introduce the new climate workflow during implementation and verify its effects separately. A better hydrograph with different weather cannot establish a geological mechanism.
+
+**Next action** — Freeze the R0 input and event manifests. Begin with the [Cedar flood study](../20261227_subsurface_hydrology/d7b/factorial/README.md), [terrain and storage analysis](../20261227_subsurface_hydrology/d7b/regolith/README.md), [D6 investigation](../20261227_subsurface_hydrology/package.md) and [GW8 qualification](../20261228_groundwater/gw8/README.md). Planning baseline is Forest-RS `ff3f2ddb`. Record the exact executable and settings used by every replay.
+
+## Phase 1 — Individual hillslopes and Cedar
+
+Use archived outputs first, then scratch inputs and experimental Forest-RS builds. Preserve the original caches and production checkouts. No cross-repository changes, climate replacement or calibration in this phase. Each stage delivers its own standalone interactive HTML report, methods, generator, input and output hashes, machine-readable results and an explicit decision. Names below reserve future files.
+
+| Stage | Work and exit evidence | Interactive report |
+| --- | --- | --- |
+| R0 | Reproduce the current soil assignments, survey inventory, area and flood controls. Publish a keyed transition list with exceptions. | `r0/inventory.html` · Watershed maps, component tables and storage accounting |
+| R1 | Reconstruct the **full identified hillslope set** with spatial soil assignments and complete controls. Explain differences by terrain, location and material. | `r1/hillslopes.html` · Linked maps, longitudinal profiles, horizon sections and event selector |
+| R2 | Isolate soil depth, local rock supply and lateral resurfacing. Follow water to the next infiltrating soil or hill outlet. | `r2/transfers.html` · Hourly flux diagrams and cumulative volume ledgers by OFE and cell |
+| R3 | Test existing Armored Bare and partial exposure over the same geology. Quantify changes in water, cover and sediment supply. | `r3/armor.html` · Paired water, energy, erosion, deposition and transport plots |
+| R4 | Route retained candidates across Cedar. Compare event shape, seasonal storage, annual partition, sediment, speed and memory. | `r4/cedar.html` · Observed and simulated outlet hydrographs, duration curves and event distributions |
+| R5 | Synthesize evidence, sensitivity bounds, failed alternatives and costs. Identify the smallest defensible implementation. | `r5/decision.html` · Comparison matrix with linked cases, tradeoffs and unresolved questions |
+
+Follow the [viewer guide](../20261223_pages_viewer/package.md). Use shared report styling, dates, tested revisions, units, common scales, observation quality flags, keyboard controls, downloadable values and an offline copy. Provide links back to this package and between stages. Verify desktop, mobile and offline use. Reuse plotting code and reduced data. Keep detailed diagnostics in scratch.
+
+### R0 · Controls and survey evidence
+
+1. Recover the **GW8 Cedar Map recharge** control and its actual hillslope inputs. Preserve distributed D6, hourly Harder–Pomeroy and pack, frost, management, soil adjustments, precipitation, channel routing, groundwater and sediment settings. Use the 1980–2003 history with the observation comparison from 1 January 1982 through 29 September 2003 at USGS 14139700. Preserve the original masks and report estimated observations. Keep D7b A, prior Rust and `wepp_260430` as separately identified references where available. Do not mix their water histories.
+2. Reconcile 864 hillslopes, 1,904 OFEs and the prior 192,583 hillslope pixels. Crosswalk WEPP, TOPAZ, OFE order, distance to channel, original raster pixels, mapped area, effective modeled area, management and slope file. Check that distance and OFE numbering use the same direction. Identify partial pixels, missing coverage and area discrepancies.
+3. Compare archived cache rows with the same vintage of complete SSURGO data where possible. Retain all component shares, map-unit keys, restriction rows and depths, horizon tops and bottoms, designations, measured conductivity, flags and missing values. Audit truncation to major components, defaults, Rosetta substitutions, first-horizon handling and downstream minimum-depth extension. Keep missing evidence distinct from a confirmed absence of restrictions.
+4. Reproduce or revise the operator's preliminary estimates of 8.0% exposed rock from raster weighting, 8.36% using historical OFE assignments, 80.2 mm of assigned pore storage and about 11% of the aggregate autumn deficit from additional direct runoff. These are screening estimates. A storage difference is not an event water source. Preserve gross supply, displaced existing exports and signed outlet deficits separately.
+
+### R1 · Full cohort and terrain
+
+The reported transition into a majority 61829 footprint has the following starting crosswalk. Recover **all 54 additional reported 61859 cases** from the spatial data as well. Publish the union, intersection, missing IDs and all transitions per hill. Keep both the original and corrected lists if reconstruction changes membership. Never infer 61 unique hills from two counts.
+
+| WEPP | TOPAZ | Upstream → receiver |
+| ---: | ---: | --- |
+| 143 | 651 | 3 → 4 |
+| 149 | 671 | 4 → 5 |
+| 178 | 801 | 1 → 2 |
+| 790 | 3461 | 2 → 3 |
+| 793 | 3471 | 1 → 2 |
+| 796 | 3481 | 2 → 3 |
+| 862 | 3761 | 2 → 3 |
+
+Recover the original selection logic separately for each group. Report majority, plurality and ties, including cases with rock mapped on both sides. The footprint selection is for investigation only. Include hill 1 as a historical diagnostic, verify its exposure and add matched soil-only controls spanning the slope range. Carry every identified hill through R2–R3. Use 149 and 793 as illustrations of terminal and interior receivers.
+
+For each hill preserve all OFEs and slope breakpoints. Plot elevation against physical distance, local gradient and changes in gradient across each contact. Show area, length, relative position, upslope contributing area, depth to restriction, estimated rock share, land cover and remaining downslope soil length. Compare steepening, flattening and nearly uniform profiles, source area and distance to outlet. Report continuous relationships alongside groups and both area-weighted and hill-weighted summaries. Do not let multiple transitions on one hill count as independent floods.
+
+Reconstruct **two distinct quantities**. The share of pixels in map unit 61829 differs from the share of exposed rock in those pixels. Estimate OFE exposure as the sum over map units of footprint area fraction times mapped outcrop component fraction. Verify reported shares of 55% in 61829 and 25% in 61859. Retain unmapped shares and uncertainty. Soil components are not spatially resolved inside a survey polygon. Keep rubble, coarse fragments, soil over shallow bedrock and exposed rock separate.
+
+### R2–R3 · Attribution and invariants
+
+Run matched histories from the initial state. Inspect October 1994 and November 1999 in detail and summarize the existing autumn windows across the cohort. Retain both generated surface runoff and terminal delivery. Test a small analytical plane first, including unequal areas, a shallow receiver, zero soil, thaw, a terminal outcrop and outcrop followed by deep soil.
+
+| Contrast | Hold fixed or measure |
+| --- | --- |
+| A → B · Historical assignment to representative soil per OFE | Preserve historical horizon rules and management. Isolate spatial reassignment. |
+| B → C · Honor geological contacts | Remove fictitious mineral horizons and prevent their reintroduction through depth expansion. Keep the original conductivity test for real soil. Label whole-OFE consequences of dominant outcrop explicitly. |
+| C → D · Fractional exposure | Restore the representative soil-bearing component on the remaining area. Quantify storage and local infiltration separately. Include a fully exposed end member. |
+| D · Connectivity bounds | Compare recorded inflow with local supply alone and with a conservative resurfacing case. Use the same opening stocks for diagnostic exchanges. Account for water that reinfiltrates, arrives later or remains stored. |
+| D → E · Armored surface | Hold geology and canopy fixed first. Isolate armor, then test the consequences of changing management and canopy. Compare the existing whole-unit Armored Bare treatment separately. |
+
+- Close water by volume at each transfer. Track input by origin, donor debit, receiver credit, any blocked outflow, surface return time, reinfiltration, terminal lateral delivery, basal recharge, snow, ice, ET and storage change. Distinguish restrictive-layer transmission from profile depth. Never count the same incoming volume as lateral delivery and surface return. Preserve HBP 3.0 ownership.
+- D6's [overlap map](../../../src/continuous/d6.rs) expects a positive receiving cell. Test an explicit soil-free boundary before calling it. An empty mineral profile is different from a shallow last cell. For an impermeable end member, route admitted lateral arrivals without a soil receiver to the surface at the earliest causal exchange. Bound partial connectivity separately. Component percentages alone cannot locate interception paths.
+- Use a parallel exposed fraction within an OFE as the first candidate. Account for soil storage, roots and available erodible substrate once over soil area. Keep vegetation interception and snow forcing intact in R2. Trace frost, snow release and ET when the soil area vanishes. An intact surface may pass or deposit incoming sediment even when local mineral detachment is zero. Close sediment by source and class.
+- R3 must reproduce the current selection rule and the reported absence of Armored Bare at Cedar before trying alternatives. Disturbed key 998 uses a bundled 1 mm/h surface conductivity. Treat this as an existing management input, not a measured bedrock property. Do not apply the surface override twice or translate a rock component percentage into wholesale canopy removal. Retain manually assigned management and explicit exclusions.
+
+### R4–R5 · Watershed decision
+
+Run the full sequence of retained cases from the same forcing and initial conditions. Include a spatial-only comparison and an unchanged-management geological comparison even if another candidate scores better. Reuse only proven identical unaffected hill passes. Regenerate affected histories and reroute the network. Verify a full rebuild on the finalist.
+
+Reproduce the 100 observed flood windows including the 23 October–November events before comparing. Fix the seven-day dates around observed peaks, valid-day policy, ties, overlapping windows and the original miss definition. Report observed-peak-day flow, nearby maximum and lag, daily MAE, volume error, three-day recession, days above half the observed peak, normalized shape and misses. Avoid double counting overlapping windows in cumulative budgets. Include rank, frequency, duration and magnitude for sediment, reporting modeled sensitivity separately when sediment observations are absent. Compare autumn wet-up, summer lows, snow, ET, soil water, groundwater, annual delivery, source partition and uncertainty. Use NSE and KGE as diagnostics.
+
+Keep nonnegative physical stocks, deterministic replay, equivalent management regrouping and closed water and sediment balances as hard checks. Compare matched release wall time, CPU and peak RSS on the full watershed and a demanding wet hill. Proposed target is at most 5% added execution time, with no new routing domains per rock fraction. Report producer, network and model costs separately. Refer to the [watershed benchmark protocol](../../requirements/groundwater.md#watershed-runtime-budget).
+
+**Stop after R5.** Decide independently whether to retain geological classification, OFE reassignment, fractional hydraulics, lateral resurfacing and revised armor. Document uncertainty and rejected cases. A verified input error can merit correction even if it explains little of Cedar's flood deficit. No new fitted rock parameter or user-selectable runoff mechanisms.
+
+## Phase 2 — Implementation
+
+After R5 approval, establish one integration manifest across WEPPpy, wepppyo3, cligen-rs and Forest-RS. Pin source revisions, binary and sidecar digests, package versions, climate fixtures, preset, land-use mapping and schemas. Each repository owns its implementation plan and gates. Link them here. Soil and climate work can proceed in parallel after the contract checkpoint. Require both before R10.
+
+| Stage | Ownership and deliverable | Acceptance |
+| --- | --- | --- |
+| R6 | Joint contracts and reference fixtures. Define geological precedence, measured values, units, optionality, fallback errors, mapping provenance, climate profiles and migration. | The same fixtures have unambiguous expected producer and reader results, including unsupported combinations. |
+| R7 | **wepppyo3** classifies eligible materials before defaults and Rosetta. **WEPPpy** acquires full evidence, versions the cache, maps it to OFEs and writes profiles. | Verify 61829, 61859, soil over R, weathered contacts, multiple restrictions, zero conductivity and incomplete surveys. Unaffected units preserve their results. |
+| R8 | **Forest-RS** implements accepted receiving boundaries, specialization, retention, root, frost, energy, transport and erosion accounting. | Match accepted R2–R3 controls, including zero soil and endpoints of any fractional representation. Verify restart and budgets. |
+| R9 | **WEPPpy** integrates the revised Disturbed land-use mapping, the native producer and preparation with **Climate NoDb** and the paired executable inventories below. | Independent soil and climate fixtures reach actual hill and watershed inputs. Check stale caches, rebuilds, forks and output identity. |
+| R10 | **WEPPpy** adds the **disturbed-oss** preset (Open Source Science), backed by a qualified Forest-RS pair, revised Disturbed mapping, accepted geology, CLIGEN-RS and a choice of weather reconstruction. | Create fresh projects through Builder and supported APIs. Inspect effective inputs, reproduce pinned local results, verify legacy projects and package the Forest deployment and rollback. |
+
+### Soil and land-use contract
+
+- Start from the [WEPPpy Forest survey contract](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/schemas/forest-rs-soil-producer-contract.md), [Forest soil reader](../../run-files/v1/soil.md), [Armored Bare policy](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/adrs/ADR-0179-armored-bare-pilot.md) and [selection decision](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/adrs/ADR-0180-armored-bare-soil-majority.md). Reconcile WEPPpy local Rosetta work `74df7e3d8`, [wepppyo3 9a3b669](https://github.com/wepp-in-the-woods/wepppyo3/commit/9a3b669cb6fda8afb36c900f1d3eba4262f4236c) and the GW8 runner against the actual integration base. Verify release status before depending on any checkout.
+- Preserve horizon designation, component identity and percentage, all applicable restriction kinds and measured depths, source vintage and units across cache and native boundary. Invalidate or reacquire incomplete caches explicitly. Distinguish a missing value from measured zero. Never send known consolidated rock through the mineral-soil estimator. Keep the conductivity rule for mineral horizons and prevent depth extension across a confirmed contact.
+- Keep geology on the immutable base. Mutations change specialization only. Test ordinary and multiple OFEs, Disturbed and override paths, NoDb soils, the soil database, `soils.parquet`, serialization, regenerated runs and output reports. Produce a versioned map derived from `disturbed-rs.json` and a key-by-key change list including natural Bare, forest, manual overrides and Armored Bare. Preserve historical maps and presets. Defer new fire-response physics.
+- If the accepted representation cannot round-trip through V7778, require a new soil schema and a direct Forest-RS reader path for that feature. Preserve the old reader and exact compatibility exports for representable profiles. Reject lossy staging of exposed rock as artificial soil. Verify this on the installed runner, which may still stage only `.sol`. Keep HBP unchanged unless the flux contract changes. Version any incompatible change explicitly.
+
+### Climate delivery
+
+**Existing work.** WEPPpy branch `docs/cligen-rs-integration` contains the [CLIGEN-01 plan and implementation](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/work-packages/20261223_cligen_rs_integration/package.md). The [selection contract](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/schemas/cligen-executable-selection-contract.md) already pins generator and observed input policy at creation. Its daily mapping retains raw v2 and stages selected text. Extend this path through NoDb to the **effective typed climate consumed** by Forest. Reporting Parquet and a raw generator artifact do not establish what ran.
+
+**Recommended user choices for the new preset.** Present named controls. Keep product versions, input profiles and generated schema versions independent. These are proposed labels pending operator review.
+
+| Builder choice | Prepared weather per series | CLIGEN-RS generation profile | Forest input |
+| --- | --- | --- | --- |
+| Daily (choice v1, recommended default) | One mapped daily Parquet including humidity | `observed_parquet_v1` | Standalone `.cli.parquet` **schema v2**, smoothed temperature |
+| Hourly temperature with ERA5-Land (choice v2) | Same daily data plus UTC hourly air Parquet | `observed_hourly_parquet_v1` | Standalone `.cli.parquet` **schema v3** with `hourly_air_c`, omit `inputs.hourly_temperature` |
+
+[Forest accepts text, v2 and v3](../../run-files/v1/README.md#climate-parquet-v2). Raw climate Parquet **schema v1 is unsupported**. Preserve existing projects' text route. If v1 is intended to mean historical CLIGEN text, identify that explicitly and add a matched typed daily comparator before attributing differences to hourly timing. Never alias v2 schema to hourly weather.
+
+**C1 · Capabilities and selection, R6.** Use the [WEPP sidecar pattern](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/schemas/wepp-executable-selection-contract.md) with the existing approved CLIGEN release inventory. Require a digest-bound, versioned CLIGEN sidecar declaring supported generation profiles, input bindings, output schemas, hourly variables, reconstruction method and required clock. Verify release identity, trusted path, digest and schema independently of the declarations. Require compatible reader declarations in both Forest executables. Intersect these capabilities with source coverage and deployed builder availability. Do not infer support from a filename, version ordering or an adjacent unchecked JSON file. The installed 6.0.0 contract alone does not establish hourly support.
+
+Show availability and reasons in Builder. Persist one validated choice in the existing project-owned climate settings and expose the effective path in Climate NoDb, build receipts, UI and exports. Preserve absent settings on old projects. Bind the choice, input identity, seed and producer/consumer versions at job submission, worker start and publication. Reject stale, malformed, mismatched or unsupported combinations before replacing good results. Test old sidecars without the new features, deliberate binary swaps and mixed worker releases. Never downgrade hourly requests silently.
+
+**C2 · ERA5-Land builder, R7–R9.** WEPPpy owns acquisition and preparation. Begin with the prior [ERA5-Land timing experiment](../20261225_climate_v2/timing/README.md) and [six-airport results](../20261225_climate_v2/package.md). The cligen-rs H4 handoff is local revision `b63800b` on `feat/observed-hourly-parquet`, specification `docs/specifications/SPEC-OBSERVED-HOURLY-PARQUET.md`. Verify a published capable executable before deployment.
+
+1. Build one reusable hourly 2 m air-temperature pipeline for **Daymet, gridMET and historic PRISM**, using existing centroid and spatially distributed daily adapters. Record product, provider, retrieval identity, coordinates, sampling rule, elevation, input units, timezone, masks, dates and checksums. Select and record one consistent donor mapping per series. Compare nearest cell with interpolation on relief and boundary cases before freezing the rule. Deduplicate by source cell, time span and revision. Batch by tile and time block, support resumable acquisition, bound concurrency and measure requests, bytes, storage and wall time.
+2. Preserve the daily source's precipitation, extrema, solar, wind, humidity and observation masks. Document Daymet calendar padding and vapor pressure handling, gridMET RH endpoints and dew-point policy, and PRISM daily dew point and the validated treatment of VPD. Reject reversed extrema and diagnose unsupported humidity pairs at the producer. Freeze the **same** daily transformations, seed and station across each comparison. Verify scaling and any existing floors exactly once. No hidden precipitation adjustment.
+3. Prepare one daily Parquet and, for hourly only, one ordered hourly Parquet per distinct series. Bind column names and units through the generator runspec. Include UTC padding for local year boundaries, then slice exact interval starts. Use a fixed local standard offset, 24 slots per Gregorian date, leap days and complete end dates. Reject gaps, duplicates, nonfinite values, DST drift and time shifts. Preserve daily mask semantics. Archive the actual files, station, runspec, source identities and digests for offline regeneration.
+4. CLIGEN-RS alone bounds and smooths donor temperature to the daily extrema. Forest consumes the standalone output offline. This first hourly option changes air temperature timing for snow, frost and phase. Rainfall timing stays with CLIGEN. Humidity retains its daily-source reconstruction. Hourly precipitation, measured hourly humidity, new radiation forcing and ET revisions remain separate decisions.
+
+**C3 · End-to-end delivery, R9–R10.** Test all three sources × both choices × centroid and distributed series through the real job and staging path. Compare generated daily columns, storm parameters, humidity, scaling and RNG sequence before changing model forcing. Verify correct hill and channel files, effective post-edit digests, hourly extrema, masks, year boundaries, cross-midnight storms, deterministic repeats and offline reruns. Do not mistake `wepp_cli.parquet` reports for standalone climates. Preserve rollback on incomplete, stale or canceled builds. Bound storage and NFS reads for the full watershed. Keep ERA5-Land opt-in given the mixed Tahoe thaw performance.
+
+## Phase 3 — Deploy to Forest and verify
+
+Use **Forest** as the validation deployment. Confirm the serving host, environment, approved release set, maintenance window and rollback owner before activation. The working assumption is the Forest service on forest1. Retain current projects, prior images, presets, binary pairs and cache generations. Use the host's supported deployment procedure and isolated test projects. Keep public production rollout separate.
+
+| Stage | Operation | Required evidence |
+| --- | --- | --- |
+| R11 | Deploy the pinned WEPPpy, wepppyo3, Forest-RS and CLIGEN-RS set to Forest. Check web and workers, mounted vs packaged artifacts, data access, native libraries and sidecars. | Verify hashes on each service. Smoke-test legacy, daily and hourly creation, a real queued climate build, a hill, network and reports. Exercise rollback and restore the candidate for qualification. |
+| R12 | Reproduce the complete R1 cohort, Cedar controls and accepted candidates from fresh projects using identical archived forcing first. | Trace from raw components to actual model inputs and outputs. Reconcile differences due to the revised mapping separately. Verify balances, export, restarts and equivalent segmentation. |
+| R13 | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
+| R14 | Test independent rocky terrain and a low-exposure control. Repeat operational benchmarks, quantify storage, weather build and simulation costs. | Prefer a basin with independent outcrop mapping, observed floods and sediment data. Distinguish input uncertainty, treatment response and transferability. |
+| R15 | Publish the deployment receipt, scientific synthesis, regression matrix, exceptions, release compatibility and rollback instructions. | Operator decides adoption, defaults and wider rollout. Keep unresolved mechanisms and new calibration outside this campaign. |
+
+Use a paired attribution sequence on Forest. First compare R5 scratch and production under frozen climate. Then hold soil and land use fixed and switch climate within a source. Cross the accepted geology with both weather modes on representative storms to detect interactions. Agree numerical and application-specific non-regression limits before running the comparisons.
+
+## Decisions for review
+
+| Decision | Recommendation | Needed by |
+| --- | --- | --- |
+| Scope of R1 | Full transition union and matched controls. Include every contact and all original slope segments. | R0 manifest |
+| How to represent uncertain connectivity | Start with lower and upper bounds. Require evidence before selecting a fractional interception rule or bedrock leakage parameter. | R5 |
+| What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Keep manual land use and canopy unless supported by evidence. | R5 |
+| Meaning of v1 and v2 | Name the UI choices Daily and Hourly temperature. Use typed schemas v2 and v3 respectively. Keep historical text as a separate compatibility route. | R6 |
+| Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |
+| ERA5 product and variables | Begin with ERA5-Land temperature only. Confirm coverage, sampling and data hosting. Preserve each daily supplier's precipitation and humidity. | R6 |
+| Revised map and preset | Use a versioned derivative of disturbed-rs for disturbed-oss. Decide which classes and manual selections change after R3. | R6 |
+| Deployment and acceptance | Confirm Forest target and owner, Blackwood protection margins, cost budget and independent validation basin. | Before R10 packaging |
+
+These recommendations remain open for review. This roadmap schedules work and makes no change to production defaults.
