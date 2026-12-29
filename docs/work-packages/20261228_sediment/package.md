@@ -1,6 +1,12 @@
 # Peak discharge and sediment delivery in forest watersheds
 
-**28 December 2026 · Fresh Blackwood GW7 outlet calibration complete · Review before adoption**
+**28 December 2026 · Blackwood groundwater capacity and channel area tests complete · Review before adoption**
+
+[Interactive storage and channel comparison](storage/storage.html) · [Findings and replay](storage/README.md) · [Experiment design](storage/plan.md)
+
+At 50 mm total storage and ten days, allocation by local hill area sent 26% of shallow inflow to overflow. Using cumulative upstream area sent 79%. The best water score in the local grid still overestimated summer discharge by 37%. Increasing K downstream added just 38 t during storms. Review seasonal recession and independent source evidence before selecting parameters. Keep the GW8 controls unchanged.
+
+## First calibration with fresh recharge passes
 
 [Interactive outlet sediment and flow comparison](outlet/outlet.html) · [Findings and replay](outlet/README.md) · [Search protocol](outlet/plan.md)
 

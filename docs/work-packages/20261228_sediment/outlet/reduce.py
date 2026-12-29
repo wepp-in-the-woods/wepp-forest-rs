@@ -45,7 +45,7 @@ def check_sources(root):
     return supply
 
 
-def ledger(folder, frac, gw, supply):
+def ledger(folder, frac, gw, supply, turnover_days=10.0):
     reach = pd.read_parquet(folder / "reach_groundwater.parquet")
     assert pd.DatetimeIndex(reach.date).equals(DATES.repeat(315))
     np.testing.assert_array_equal(
@@ -68,7 +68,7 @@ def ledger(folder, frac, gw, supply):
     assert np.all((end >= 0) & (end <= capacity)) and spill.min() >= 0
     np.testing.assert_array_equal(start[1:], end[:-1])
     np.testing.assert_array_equal(q("spill_admitted")[1:], spill[:-1])
-    withdrawal = start * (-np.expm1(-0.1))
+    withdrawal = start * (-np.expm1(-1.0 / turnover_days))
     np.testing.assert_allclose(q("spring"), frac * withdrawal, rtol=1e-12)
     np.testing.assert_allclose(q("deep_seepage"), (1 - frac) * withdrawal, rtol=1e-12)
     np.testing.assert_allclose(
