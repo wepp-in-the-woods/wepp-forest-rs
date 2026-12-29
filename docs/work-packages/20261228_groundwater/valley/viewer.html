@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head>
+<meta name="wepp-study" content="28 December 2026 · Blackwood Rule 1980–92 · GW7a a800d3e4 plus staged GW5–7a and experimental valley transmission · wepp_260430">
+<title>Blackwood Creek | Groundwater transmission and the size and frequency of sediment events</title>
+<title>Blackwood Creek | Calibrating streamflow and sediment with one-way deep seepage</title>
+<style>
+__THEME__
+header{background:var(--mast);color:white;padding:22px 0}header a{color:#a3e6dd}header p{color:#cee5ea}
+main,.wrap{max-width:1120px;margin:auto;padding:0 16px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:18px 0 8px}
+h2{font-size:22px;line-height:1.25;margin:5px 0 10px}h3{font-size:16px;margin:14px 0 4px}
+section{background:white;border:1px solid var(--rule);padding:21px;border-radius:10px;margin:16px 0}
+p{max-width:94ch;margin:8px 0 12px}.note{color:var(--muted);font-size:13px}
+.tag{color:var(--pine);font-weight:750;letter-spacing:.09em;font-size:12px;text-transform:uppercase}
+.controls,nav{display:flex;gap:15px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.cards,.pair{display:grid;gap:15px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cards div,.read{border-radius:6px;background:var(--bg);padding:12px}
+.cards b{color:var(--pine);display:block;font-size:23px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;text-align:right}
+td,th{border-bottom:1px solid var(--rule);padding:7px 9px}th{background:var(--bg)}
+td:first-child,th:first-child{text-align:left}tr.selected{background:#def4ee}
+button{cursor:pointer}input,svg{width:100%;display:block}label,select{max-width:100%}
+svg text{font:12px system-ui;fill:var(--muted)}.chart svg{cursor:crosshair}
+.key{display:flex;gap:5px 12px;flex-wrap:wrap;font-size:13px}.key span:before{content:"";display:inline-block;width:20px;border-top:3px var(--d) var(--c);vertical-align:middle;margin-right:5px}
+@media(max-width:740px){.cards,.pair{grid-template-columns:minmax(0,1fr);gap:6px}main,.wrap{padding:0 9px}section{padding:12px}select{width:100%}}
+.scroll{max-height:410px}th{position:sticky;top:0}
+.control{background:#eaf4f2;padding:12px;border-radius:7px} .key{margin:12px 0}
+figure{margin:0;min-width:0}figcaption{font-size:14px;font-weight:650}
+h3{margin-top:20px} .cards strong{font-size:19px} .item{border-left:4px solid var(--pine)}
+header nav a{color:white} .note a{color:var(--pine)}
+</style></head><body>
+<header><div class="wrap"><a href="../package.md">Groundwater study</a> · <a href="README.md">Results and methods</a> · <a href="../../20261228_sediment/fit/fit.html">Earlier calibration</a>
+<h1>Blackwood Creek · How often does sediment move?</h1>
+<p>28 December 2026 · USGS 10336660 · 3,925 daily observations from 1 January 1982 through 29 September 1992</p>
+<nav><a href="#patterns">Event size</a><a href="#peaks">Daily extremes</a><a href="#water">Groundwater paths</a><a href="#checks">Numerical checks</a></nav></div></header>
+<main>
+<section><div class="tag">What changes when dates needn’t match?</div>
+<h2>Five large events in both records, with very different durations</h2>
+<p>At the initial event definition, the previous channel fit and the gauge each have five events of at least 500 tonnes. Four observed events lasted 4–11 days. The five simulated events lasted 33–68 days. The daily peaks show what the event totals conceal.</p>
+<div class="cards"><div class="item"><strong>Compare sediment parameters</strong><p>Start with the earlier fit or select any archived trial. These trials all use the same GW7a streamflow.</p><button id="fit">Prior fit</button> <button id="mass">Near total load</button></div>
+<div class="item"><strong>Compare groundwater paths</strong><p>The connected pilots move shallow water beneath channels with the original R3 settings. Compare them with the original GW7a control.</p><button id="pilot">Connected pilot</button></div></div></section>
+<section id="patterns"><div class="tag">01 / Independent events</div>
+<h2>How much sediment moves in each episode?</h2>
+<div class="control"><div class="controls"><label>Simulation <select id="run"></select></label><label>Observed threshold <select id="pct"><option>90</option><option selected>95</option><option>99</option></select> percentile</label>
+<label>Clear days to separate events <select id="gap"><option>1</option><option selected>2</option><option>3</option></select></label></div>
+<div id="setting"></div></div>
+<p id="method"></p>
+<div id="key" class="key"></div>
+<div class="pair">
+<figure><figcaption>Ranked event mass · tonnes by exceedances/year</figcaption><div id="rank"></div></figure>
+<figure><figcaption>Event mass · tonnes by duration in days</figcaption><div id="span"></div></figure></div>
+<p class="note">Both axes use log scales. Each point represents one event. Hover for dates or use the event list below. Rank divided by 10.75 years gives an empirical frequency. Sparse extremes do not support long return-period estimates.</p>
+<div id="summary" class="scroll" tabindex="0"></div>
+<h3>When do events peak?</h3>
+<div id="months" class="scroll" tabindex="0"></div>
+<details><summary>Inspect events by mass and date</summary><button id="csv">Download selected events CSV</button><div id="list" class="scroll" tabindex="0"></div></details></section>
+<section id="peaks"><div class="tag">02 / Independent of event definition</div>
+<h2>How concentrated is the delivery?</h2>
+<p>Count days at or above a fixed load, then find the largest mass delivered over consecutive days anywhere in each record.</p>
+<div id="days" class="scroll" tabindex="0"></div><div id="roll" class="scroll" tabindex="0"></div>
+<p class="note">The ten highest days carry 50.0% of measured mass and 3.4% under the prior fit. All masses are metric tonnes. The gauge estimates suspended sediment and the model reports total export. Flood sampling, unobserved bedload and the 8.12% smaller modeled area constrain the comparison. The fixed 36 storm windows remain a secondary check.</p></section>
+<section id="water"><div class="tag">03 / Blackwood valley experiment</div>
+<h2>Where does groundwater reach the stream?</h2>
+<p>Opening shallow storage can drain locally or move into the next reach underground. Incoming water that fills a store spills into that reach. The last reach releases remaining transmitted water before channel routing. Deep seepage stays outside the stream network. These cases keep full local return of ordinary drainage, so deep losses are zero.</p>
+<p>The default allocation uses local hill area. The footprint trials redistribute the same basin capacity in proportion to channel length times width. All runs use 100 mm of capacity and 30 days of turnover except the summer pair, which uses 60 mm and 60 days. Mobility times gradient gives a speed in m/day. The final columns show mean downstream distance left after emergence, underground reach crossings per unit of gross input and summed daily opening storage divided by gross input (stock days).</p>
+<div id="paths" class="scroll" tabindex="0"></div>
+<p class="note">Shares use gross shallow input over 1980–92. The closing stock accounts for the remainder. Hill spill is queued at daily close. Network spill comes from subsurface transfers. Distance excludes the receiving reach. Mobility describes an experiment, without a measured aquifer velocity.</p>
+<div class="control"><b>Why the delay changes so little in an unfilled aquifer</b>
+<p>Every reach keeps the 30-day spring clock running while water moves. Without capacity limits, even the highest center-gradient mobility reduces the mean time to surface water only from 30.00 to 29.78 days. With storage limits, the same mobility sends 60.0% of input to network spill under local area allocation. This changes the emergence point and shortens storage. Stock days measure throughput. Tracer ages remain unknown.</p></div>
+<h3>Discharge over the paired dates</h3><div id="flow" class="scroll" tabindex="0"></div>
+<p class="note">Peak is the largest daily mean. Low MAE compares eleven gauge-selected summer weeks. All discharge values are m³/s. Seasonal columns show volume bias. Select a simulation above to highlight it in these tables.</p></section>
+<section id="checks"><div class="tag">04 / Numerical checks</div>
+<h2>Does subdividing the same valley change the answer?</h2>
+<p>A unit pulse enters a 1 km valley with 100 m/day transmission and 30-day spring turnover. The mixed stores reproduce their analytical fractions. Increasing the number of reaches narrows the pulse and moves its mean toward the 10-day transit time of uniform translation.</p>
+<div id="bench" class="scroll" tabindex="0"></div>
+<p class="note">Forest-RS a800d3e4 with GW5–7a patches and an isolated valley experiment · wepp_260430 historical reference · Blackwood Rule, Daymet ×1.20, Harder–Pomeroy, distributed D6, anisotropy 25 and frost · full 1980–92 histories. No holdout or production adoption. <a href="plan.md">Protocol</a> · <a href="README.md">Evidence and limitations</a></p></section></main>
+<script>
+const d=__DATA__
+const $=id=>document.getElementById(id)
+const names={observed:'USGS',F:'wepp_260430',control:'GW7a · R3',reference:'GW7a · R3',slow:'Valley 10',middle:'Valley 100',fast:'Valley 1,000',local:'1,000 · reach slope',refined:'1,000 · 96 steps',zero:'Zero mobility',summer:'Summer · 100',D60T60:'Summer · GW7a',foot0:'Footprint · GW7a',foot100:'Footprint · 100',foot1000:'Footprint · 1,000',K2settle06:'Prior fit · K2settle06',C10power4:'Near total · C10power4'}
+const label=k=>names[k]||k
+const fmt=(v,n=1)=>v==null?'—':v.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n})
+const colors=['#172f39','#3e54a9','#ab4606','#00745d']
+const color=k=>colors[k==='observed'?0:k==='F'?1:['control','reference'].includes(k)?2:3]
+const options=[...new Set(d.patterns.map(x=>x.run))].filter(k=>!['observed','F','control'].includes(k))
+$('run').innerHTML=options.map(k=>'<option value="'+k+'">'+label(k)+'</option>').join('')
+function table(id,cols,rows){
+ $(id).innerHTML='<table><thead><tr>'+cols.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr class="'+(r[0]===label($('run').value)?'selected':'')+'">'+r.map((x,i)=>i?'<td>'+x+'</td>':'<td><b>'+x+'</b></td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+let rows=[]
+function plot(id,keys,span){
+ const w=Math.max(240,$(id).clientWidth),h=270,l=47,r=w-23,t=18,b=h-31
+ const ys=[1,10,100,1000,10000],xs=span?[1,3,10,30,100,300]:[0.1,0.3,1,3,10,30]
+ const x=v=>l+(r-l)*Math.log10(v/(span?1:.08))/Math.log10(span?300:375)
+ const y=v=>b-(b-t)*Math.log10(v)/4
+ let s='<svg role="img" aria-label="'+(span?'Event mass and duration':'Event mass ranked by frequency')+'. See event table for values." viewBox="0 0 '+w+' '+h+'">'
+ for(let v of ys)s+='<path stroke="#d3dfe1" d="M'+l+' '+y(v)+'H'+r+'"/><text x="'+(l-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v,0)+'</text>'
+ for(let v of xs)s+='<text x="'+x(v)+'" y="'+(b+18)+'" text-anchor="middle">'+v+'</text>'
+ keys.forEach((k,i)=>{
+ const a=rows.filter(z=>z.run===k),c=i===2?colors[2]:color(k)
+ const pts=a.map((z,j)=>[x(span?z.days:(j+1)*365.2425/3925),y(z.mass_t)])
+ if(!span&&a.length)s+='<polyline stroke-width="1.8" stroke-dasharray="'+['none','4 3','2 3','8 2'][i]+'" stroke="'+c+'" fill="none" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>'
+ pts.forEach(([u,v],j)=>{
+ const z=a[j],hint=label(k)+' · '+z.start+' to '+z.end+' · '+fmt(z.mass_t)+' t · '+z.days+' d'
+ s+='<g transform="translate('+u+','+v+')" fill="'+c+'" fill-opacity=".64" stroke="'+c+'" stroke-width=".6"><title>'+hint+'</title>'+['<circle r="3"/>','<path d="M0 -4L4 3H-4Z"/>','<rect x="-3" y="-3" width="6" height="6"/>','<path d="M0 -4L4 0L0 4L-4 0Z"/>'][i]+'</g>'
+ })
+ })
+ $(id).innerHTML=s+'</svg>'
+}
+function render(){
+ const k=$('run').value,p=+$('pct').value,g=+$('gap').value
+ const ref=k==='summer'?'D60T60':k.startsWith('foot')&&k!=='foot0'?'foot0':'control'
+ const keys=k==='reference'?['observed','F','reference']:['observed','F',ref,k]
+ const match=x=>keys.includes(x.run)&&x.pct===p&&x.clear===g
+ const stats=keys.map(key=>d.patterns.find(x=>match(x)&&x.run===key))
+ rows=d.events.filter(match).sort((a,b)=>b.mass_t-a.mass_t)
+ const cfg=d.settings[k],trial=d.budget.find(x=>x.run===k)
+ $('setting').textContent=cfg?'Archived GW7a · K ×'+cfg.k+' · critical stress '+cfg.critical_pa+' Pa · settling factor '+cfg.settling+' · onset '+cfg.onset_pa+' Pa · exponent '+cfg.power:trial?'Original R3 · mobility '+trial.mobility+' m/day · '+(trial.steps?trial.steps+' steps/day · '+trial.gradient+' gradient':'GW7a local drainage'):'Original R3 · 60 mm / 60 days, local drainage'
+ $('method').textContent='In each series, group days above '+fmt(stats[0].limit_t_day,2)+' t/day until '+g+' consecutive clear day'+(g===1?'':'s')+'. Sum from first through last exceedance, including intervening low days. Count each episode independently.'
+ $('key').innerHTML=keys.map((v,i)=>'<span style="--c:'+(i===2?colors[2]:color(v))+';--d:'+['solid','dashed','dotted','dashed'][i]+'">'+['●','▲','■','◆'][i]+' '+label(v)+'</span>').join('')
+ plot('rank',keys,false);plot('span',keys,true)
+ table('summary',['Record','Events','Per year','Median t','90th t','Largest t','≥500 t','Median d','Outside t','Total t'],stats.map(a=>[label(a.run),a.events,fmt(a.events_year,2),fmt(a.median_t),fmt(a.p90_t),fmt(a.max_t),a.above_500t,fmt(a.median_days),fmt(a.other_t,0),fmt(a.total_t,0)]))
+ table('months',['Record',...'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')],keys.map(k=>[label(k),...Array.from({length:12},(_,i)=>rows.filter(a=>a.run===k&&a.month===i+1).length)]))
+ table('list',['Record','First','Last','Peak day','Days','Mass t','Peak t/day'],rows.map(a=>[label(a.run),a.start,a.end,a.peak,a.days,fmt(a.mass_t),fmt(a.max_t_day)]))
+ table('days',['Record','≥1 t/d','≥10 t/d','≥100 t/d','≥1,000 t/d','Top 10 days %'],stats.map(a=>[label(a.run),...d.duration.filter(v=>v.run===a.run).map(v=>v.days),fmt(a.peak10_pct)]))
+ table('roll',['Record','1 d (t)','3 d (t)','7 d (t)','30 d (t)','36 fixed windows (t)'],keys.map(k=>{const m=d.windows.find(z=>z.run===k);return [label(k),...[1,3,7,30].map(i=>fmt(m['largest_'+i+'d_t'])),fmt(m.fixed_storm_t)]}))
+ table('paths',['Case','Local spring %','Hill spill %','Network spill %','Mouth %','km left','Crossings','Stock days'],d.budget.map(a=>[label(a.run),fmt(a.spring_pct),fmt(a.hillspill_pct),fmt(a.network_spill_pct),fmt(a.mouth_pct,3),fmt(a.remaining_m/1000,2),fmt(a.crossings,2),fmt(a.mean_stock_days,2)]))
+ table('flow',['Case','NSE','KGE','Bias %','May–Jun %','Jul–Sep %','Low MAE','Peak'],d.flow.map(a=>[label(a.run),fmt(a.nse,3),fmt(a.kge,3),fmt(a.bias_pct),fmt(a.may_jun_pct),fmt(a.summer_pct),fmt(a.low_mae,4),fmt(a.peak_m3_s,2)]))
+}
+table('bench',['Reaches','Steps/day','Passed %','Analytical %','Mean d','Spread (SD) d'],d.subdivision.map(x=>[x.reaches,x.steps,fmt(x.exit_fraction*100,4),fmt(x.exact_mixed*100,4),fmt(x.mean_day,3),fmt(x.sd_day,3)]))
+function preset(k){$('run').value=k;$('pct').value='95';$('gap').value='2';render()}
+for(const id of ['run','gap','pct'])$(id).onchange=render
+for(const [key,k] of Object.entries({fit:'K2settle06',mass:'C10power4',pilot:'fast'}))$(key).onclick=()=>{preset(k);$('patterns').scrollIntoView();$('run').focus({preventScroll:true})}
+$('csv').onclick=()=>{
+ const a=document.createElement('a'),fields=Object.keys(rows[0])
+ a.href=URL.createObjectURL(new Blob([[fields.join(','),...rows.map(z=>fields.map(f=>z[f]).join(','))].join('\n')],{type:'text/csv'}))
+ a.download='blackwood-events.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+window.addEventListener('resize',render)
+preset('K2settle06')
+</script></body></html>

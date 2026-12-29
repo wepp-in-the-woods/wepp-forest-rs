@@ -4,6 +4,10 @@
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
+**[Connected groundwater and sediment event patterns](valley/valley.html)** · [Pilot decision](valley/README.md) · [Reproduction](valley/replay.md)
+
+Eleven isolated histories retain the original R3 settings. Moving shallow water downstream changes the location and volume of spill. A spring acting at every reach leaves little additional transmission delay. Hold the prototype and retain GW7a for review.
+
 **Current boundary** · [GW7a](gw7a/README.md) credits deep seepage to the deep aquifer without any return to the gauge. Shallow baseflow and capacity spill enter the local reach. GW0–7 remain historical, including the published regional gain and its contracts.
 
 The [GW7a Blackwood calibration](../20261228_sediment/fit/README.md) gives nearly equal daily scores at 98% and 100% local return. The best sediment fit still misses most flood sediment. Keep it experimental.

@@ -2,6 +2,10 @@
 
 **28 December 2026 · Blackwood GW7a recalibrated · Hold adoption**
 
+[Event frequency, size and groundwater transmission](../20261228_groundwater/valley/valley.html) · [Evidence and recommendation](../20261228_groundwater/valley/README.md)
+
+Use independently detected episodes as the primary comparison. The earlier fit gives 37 events against 40 observed, yet its five events above 500 t last 33–68 days. Retain daily extremes, seasonal mass and duration alongside event mass. Keep the earlier 36 date windows for diagnosis.
+
 [Interactive streamflow and sediment calibration](fit/fit.html) · [Results and recommendations](fit/README.md) · [Replay and verification](fit/replay.md)
 
 The best daily fit in 23 water histories uses 100 mm of shallow capacity, 30 days of turnover and full local return. On that frozen hydrology, the best of 21 channel settings captures 15 of 36 storm loads within 50–150% of observations. It delivers 4.19 times the observed load outside those storms. Retain the original channel settings for GW8.
