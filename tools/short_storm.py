@@ -36,6 +36,16 @@ def configure(tree, step, *, spacing=False):
         replace(file, "WFPHBP01", f"DIAG{step:04d}")
     count = 86400 // step
     replace(parser / "types.rs", "[[f64; 6]; 144]", f"[[f64; 6]; {count}]")
+    # The scratch driver accepts only 2.2. Keep the unused 3.0 arrays
+    # type-compatible with its shared interval validator and inlet view.
+    for item in ("f64", "0."):
+        replace(parser / "recharge.rs", f"[[{item}; 6]; 144]", f"[[{item}; 6]; {count}]")
+    # A refined diagnostic day can contain up to 17,280 distinct flows.
+    # The 600 s production clock requires only 144 hydraulic lookup slots.
+    if count > 255:
+        for expr in ("lookup: [u8; N]", "lookup = [0u8; N]", "N <= u8::MAX",
+                     "(0u32, 0u8)", "flows.len() as u8"):
+            replace(src / "channel_interval.rs", expr, expr.replace("u8", "u16"))
     validator = parser / "payload_validator.rs"
     for old, new in [
         ("cursor, 144 * 6,", f"cursor, {count} * 6,"),

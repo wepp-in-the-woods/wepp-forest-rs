@@ -13,10 +13,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     let file = args.next().ok_or("missing watershed file")?;
     let deck = Path::new(&file);
     let watershed = runfile::Watershed::read(deck)?;
-    if watershed.inputs.pass_layout == Some(runfile::PassLayout::ForestSources)
+    if watershed.recharge()
+        || watershed.inputs.pass_layout == Some(runfile::PassLayout::ForestSources)
         || watershed.outputs.format != runfile::Format::Parquet
         || !matches!(
-            watershed.routing.sediment_mode,
+            watershed.routing.sediment_mode.unwrap_or_default(),
             runfile::SedimentMode::Auto | runfile::SedimentMode::Hourly
         )
     {
@@ -27,7 +28,9 @@ fn run() -> Result<(), Box<dyn Error>> {
     for name in &paths {
         let path = Path::new(name);
         let hill = runfile::Hillslope::read(path)?;
-        if hill.water_quality.is_some() || hill.outputs.pass_layout != runfile::PassLayout::Standard
+        if hill.water_quality.is_some()
+            || hill.recharge()
+            || hill.outputs.pass_layout.unwrap_or_default() != runfile::HillLayout::Standard
         {
             return Err(
                 format!("expected a standard hillslope without water_quality in {name}").into(),
@@ -75,7 +78,13 @@ fn run() -> Result<(), Box<dyn Error>> {
     println!(
         "year,day,peak_m3_s,peak_s,volume_m3,loss_m3,storage_m3,water_residual_m3,sediment_kg"
     );
-    channel::run(deck, Path::new("watershed"), 1, pass_store::DEFAULT_MIB, false)?;
+    channel::run(
+        deck,
+        Path::new("watershed"),
+        1,
+        pass_store::DEFAULT_MIB,
+        false,
+    )?;
     for hill in watershed.inputs.hillslopes_block {
         fs::remove_file(hills.join(format!("H{}.hbp", hill.hillslope_id)))?;
     }
