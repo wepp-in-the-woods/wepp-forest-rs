@@ -46,6 +46,7 @@ cp "$exe" "$x/code/target/release/"
 ```sh
 "$py" -B "$p/histories.py" "$a" "$b" "$x/full" "$exe" Rule D10 D25 Map
 "$native" -B "$p/check_passes.py" "$a" "$b" "$x/full" Rule D10 D25 Map
+"$py" -B "$p/inputs.py" "$x/full" "$x/results/inputs.csv"
 ```
 
 ## Reconstruct the spill diagnostic
@@ -89,6 +90,8 @@ bash "$p/d2.sh" "$x/d2" "$before" "$gw6"
 ```
 
 First check all GW0 hashes. Compare full day payloads, including dry padding, both hourly arrays, all 144 class intervals and every state other than retired hill groundwater. Check the projection against the binary debit. Reuse the original GW1 local route as the historical reference. Change only the generated channel footer on HBP 2.2 in a separate sensitivity. Run 0%, 50% and 100% local return at fixed storage, turnover, hillslope generation and sediment settings. No groundwater nor sediment refit is part of this comparison.
+
+Compute source attribution from the terminal per-class bed and suspended inventories on stderr. The initial stocks must be empty. Subtract each source's final retained mass from its cumulative fresh input and compare the sum with total export. Repeated bed pickup does not count as fresh detachment. This attribution applies to a complete history only. Every recharge route must recover the sum of the checked pass debits. All timing and annual totals include initialization. Seasonal flow means use the same reported gauge dates.
 
 Use contiguous measured sediment days from January 1982 through 29 September 1992. Count events independently at the 90th, 95th and 99th observed daily percentiles with one, two or three clear days. The central comparison uses the 95th percentile and two clear days. Retain the original 36 windows as a second view. Discharge uses the full available record beginning in 1982, including estimated days. Compute low-week errors on the dates of the lowest observed July–September seven-day mean each year. Compute the median seven-day discharge ratio ending on stretches of seven successive observed daily decreases within summer.
 

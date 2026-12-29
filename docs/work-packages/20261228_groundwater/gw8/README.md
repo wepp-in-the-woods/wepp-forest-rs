@@ -30,3 +30,18 @@ The earlier area inventory and the areas serialized in HBP differ slightly in pr
 The diagnostic advances 62.70 million m³ of spill into the hour after the excess is certain. The largest daily change in routed volume relative to the automatic allocation is about 77,061 m³ on 16 February 1986. The complete 13-year discharge changes by less than 1 m³. Daily NSE shifts from 0.7390 to 0.7382, KGE from 0.8219 to 0.8228. The median discharge ratio after seven falling days in summer stays high at 0.80 against 0.62 observed. The earlier release does little to improve recession.
 
 On the 3,925 sediment days the measured series contains 40 events above 8.346 t/day with two clear days between events. Fifteen exceed 100 t. The historical and revised Rust runs each produce three events, all under 100 t. The original R3 configuration delivers 837 t with hill baseflow, 849 t with watershed return and 856 t with earlier spill against 14,647 t of estimated suspended load. In the 36 independently defined observation windows, earlier spill raises delivery from 386 to 391 t against 13,238 t. Keep daily spill. Neither its timing nor relocation of baseflow explains the missing events. No test here identifies a sediment source from outlet load alone.
+
+## Full-history inputs · 29 December
+
+WEPPpy `8b20cc79f` records 14,915 passing tests in the sampled broad suite, 585 skipped and 1,154 deselected. A separate review reproduced the 516 Roads summaries and 3,612 native output hashes before accepting the three changed files in the source inventory. The older full-project routing warning remains.
+
+The [pass inventory](results/inputs.csv) covers 37,867,830 hill-days. All event payloads, non-groundwater states, calendar padding and recharge projections passed the [paired checks](check_passes.py). The 3.0 pass files are smaller in all four cases. Projection and watershed output costs are separate.
+
+| Configuration | Hills | Years from 1980 | Recharge (mm/year) |
+| --- | ---: | ---: | ---: |
+| Blackwood D10 | 601 | 46 | 11.62 |
+| Blackwood D25 | 601 | 46 | 11.25 |
+| Blackwood Rule | 601 | 46 | 656.34 |
+| Cedar Map | 864 | 24 | 514.21 |
+
+The mapped lower boundary changes the amount of water available for return. Comparing Rule with D25 changes that supply even at identical anisotropy. Compare groundwater routing within each configuration. Basin-average recharge is a modeled bottom flux. It includes neither subsequent channel recharge nor evidence that springs emerge at particular locations.

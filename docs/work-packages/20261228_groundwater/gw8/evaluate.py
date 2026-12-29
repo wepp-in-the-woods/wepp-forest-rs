@@ -1,6 +1,7 @@
 """Physical checks, hydrographs, low weeks and storm distributions for completed histories."""
 
 import json
+import math
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -202,6 +203,8 @@ def indicators(label, f):
     return dict(
         run=label,
         days=len(q),
+        start=measured.index.min().date(),
+        end=measured.index.max().date(),
         estimated=matched.estimated.sum(),
         nse=1 - ((measured - q) ** 2).sum() / ((measured - measured.mean()) ** 2).sum(),
         kge=kge,
@@ -258,6 +261,43 @@ def stats(label, frame):
     )
 
 
+def source_budget(log, d):
+    """Full history only. Empty bed and suspension at initialization."""
+    assert d.opening_bed_kg.iloc[0] == d.opening_suspended_kg.iloc[0] == 0
+    entries = {}
+    for row in log.read_text().splitlines():
+        if not row.startswith("channel_element=") or " class=" not in row:
+            continue
+        data = dict(pair.split("=", 1) for pair in row.split())
+        key = (data["channel_element"], data["class"])
+        assert key not in entries
+        entries[key] = data
+    result = {}
+    for store, field in [("bed", "bed_kg"), ("suspended", "closing_suspended_kg")]:
+        for origin in ("hill", "channel"):
+            key = f"{store}_{origin}_kg"
+            result[key] = math.fsum(float(r[key]) for r in entries.values())
+        np.testing.assert_allclose(
+            result[store + "_hill_kg"] + result[store + "_channel_kg"],
+            d[field].iloc[-1],
+            rtol=1e-11,
+            atol=1e-8,
+        )
+    for origin, field in [("hill", "hills_kg"), ("channel", "detached_kg")]:
+        result["input_" + origin + "_kg"] = d[field].sum()
+        delivered = (
+            d[field].sum()
+            - result["bed_" + origin + "_kg"]
+            - result["suspended_" + origin + "_kg"]
+        )
+        result["export_" + origin + "_kg"] = delivered
+        assert delivered >= 0
+    result["source_residual_kg"] = (
+        result["export_channel_kg"] + result["export_hill_kg"] - d.outlet_kg.sum()
+    )
+    return result
+
+
 def full(x, gw0, dest, cases):
     dest.mkdir(exist_ok=True)
     loads = pd.read_csv(
@@ -291,8 +331,12 @@ def full(x, gw0, dest, cases):
             runs = old / "runs" if name == "legacy" else folder / "runs"
             d, summary, reach = check(out, runs, case, name, fraction, end)
             if reach is not None:
+                supply = pd.read_csv(folder / "verified.csv")
+                np.testing.assert_allclose(
+                    reach.hill_recharge_m3.sum(), supply.recharge_m3.sum(), rtol=1e-12
+                )
                 reaches.append(reach)
-            checks.append(summary)
+            checks.append(summary | source_budget(out.parent / "stderr", d))
             if name == "legacy":
                 hills = d.hills_kg
             else:
@@ -305,7 +349,10 @@ def full(x, gw0, dest, cases):
             for month, g in scored.groupby(scored.index.month):
                 seasonal.append(
                     dict(
-                        month=month, obs=g.obs.mean(), sim=g.q.mean(), **stats(label, g)
+                        month=month,
+                        obs=g.obs.mean(),
+                        sim=g.q[g.obs.notna()].mean(),
+                        **stats(label, g),
                     )
                 )
             d.to_csv(
