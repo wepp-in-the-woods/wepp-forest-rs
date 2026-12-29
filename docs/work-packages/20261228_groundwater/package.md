@@ -1,6 +1,6 @@
 # Groundwater return, channel sediment and HBP 3.0
 
-**28 December 2026 · GW0–GW5 complete · Review before GW6 · Production writer disabled**
+**28 December 2026 · GW0–GW6 complete · Review before GW7 · Production writer disabled**
 
 [Campaign board](../../../ROADMAP.md) · [Groundwater equations and ownership](../../requirements/groundwater.md) · [HBP 3.0 contract](../../requirements/hbp-recharge.md) · [Watershed runtime budget](../../requirements/groundwater.md#watershed-runtime-budget) · [Sediment investigation](../20261228_sediment/package.md)
 
@@ -25,15 +25,16 @@ With Blackwood survey conductivity, bypassing every channel reduced
 46-year export by 35.6% while combined water delivery changed by 0.072%.
 It reduced storm loads that were already too small. The result is very
 different with D10's restrictive boundary. Keep the evidence separate
-from parameter selection. The dry-runon WSHIRS branch still has a
-finite jump. Review its treatment before connecting the stores.
+from parameter selection. The historical dry-runon branch has
+a finite jump at zero local baseflow. The [GW6 tests](gw6/dry-limit.csv)
+show that using incoming water to activate intake removes this jump on
+the connected path.
 
-**Next action.** Review the [GW5 handoff](gw5/README.md) before
-[connecting the watershed](#gw6). Use the [GW4 timing and acceptance
-results](gw4/README.md) to check spill onset and actual bed debit.
-Resolve dry runon at zero local spring flow before interpreting sediment.
-The GW1 reroutes used 2.2. GW3 added reader APIs. Only the isolated GW5
-build writes 3.0.
+**Next action** — Review the [connected watershed results](gw6/README.md)
+before [GW7 producer integration and rollback](#gw7). GW6 verified day
+and year transitions, dilution and both D2 runtime comparisons. Daily
+spill timing still matters for storms. Keep the writer and connected
+driver isolated until the producer-to-report path passes.
 
 ## Sequence and dependencies
 
@@ -45,7 +46,7 @@ build writes 3.0.
 | GW3 | [Qualify readers](#gw3) | GW2 | [All 48 pass cases and six network scenarios](gw3/README.md) |
 | GW4 | [Verify the groundwater calculation](#gw4) | GW2, following GW3 | [Conservation, hourly debit, timing contrasts and year-end restart](gw4/README.md) |
 | GW5 | [Produce recharge passes](#gw5) | GW3 | [Verified hill debits and preserved water and class arrivals](gw5/README.md) |
-| GW6 | [Connect the watershed](#gw6) | GW4 and GW5 | Conservative channel exchange, gauge and reports on a connected deck |
+| GW6 | [Connect the watershed](#gw6) | GW4 and GW5 | [Verified exchange, dilution, replay and runtime](gw6/README.md) |
 | GW7 | [Integrate WEPPpy](#gw7) | GW6 | Installed producer-to-report replay, migration and rollback |
 | GW8 | [Qualify science and cost](#gw8) | GW7 | Paired full histories, transfer evidence and runtime decision for review |
 
@@ -254,6 +255,22 @@ padding and worker determinism. Record writer time, RSS and pass size.
 Recheck the 2.2 benchmark early. Keep the new profile out of deployment.
 
 ## GW6
+
+**Complete in an isolated build.** [Connected study and replay](gw6/README.md) · [Water balances](gw6/balances.csv) · [Source accounting](gw6/sources.csv) · [Timing](gw6/timing.csv) · [Runtime samples](gw6/samples.csv)
+
+A full shallow store blocked all 24 potential bed debits without
+generating spill. The pulse case carried 18.133 m³ across New Year and
+admitted it once. Changing initial regional storage alone reduced
+first-day gauge concentration from 0.428 to 0.167 mg/L with identical
+routed water, bed histories and five-class sediment exports.
+
+The 1,000-hill, 400-reach D2 comparisons met the median wall-time
+target. Legacy changed by −0.07% and regenerated recharge by −2.61%.
+Year-boundary restart currently replays the original prefix. Daily release
+delayed spill at onset and extended it after supply fell. Retain this
+timing contrast for GW8. Neither synthetic test establishes basin fit.
+
+### Verification scope
 
 Use GW4's distinction between potential and realized bed debit. Advance
 the receiver even on zero-potential hours. Check actual channel soil area
