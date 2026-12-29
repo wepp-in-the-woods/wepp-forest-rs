@@ -1,5 +1,7 @@
 # WEPP-Forest
 
+Use the [recharge project guide](docs/run-files/recharge.md) for the new source candidate. Hillslope v2 defaults to HBP 3.0 with watershed v3. The v1 examples retain the historical groundwater calculation.
+
 WEPP-Forest simulates runoff, erosion and sediment delivery from hillslopes
 through a watershed. This Rust implementation of the Water Erosion Prediction
 Project (WEPP) supports hillslopes with one or more overland flow elements,

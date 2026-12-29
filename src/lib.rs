@@ -1,6 +1,7 @@
 //! Numerical routines translated from WEPP Forest.
 pub mod continuous;
 pub mod event;
+pub mod groundwater;
 pub mod impoundment;
 pub mod infiltration;
 pub mod interchange;

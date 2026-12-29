@@ -689,18 +689,34 @@ impl Column {
     }
 
     pub fn percolate(&mut self, input: Depth) -> Result<Depth, String> {
+        self.percolate_with_bed(input, None)
+    }
+    pub(super) fn percolate_with_bed(
+        &mut self,
+        input: Depth,
+        bed: Option<&mut crate::groundwater::ReachDay>,
+    ) -> Result<Depth, String> {
         if !input.is_finite() {
             return Err(format!("nonfinite hourly water input {input} m"));
         }
         if input < 0. {
             self.withdraw_hourly(-f64::from(input))?;
         }
-        Ok(self.percolate_step(input.max(0.), true))
+        self.transfer(input.max(0.), true, bed)
     }
     pub fn percolate_daily(&mut self, input: Depth) -> Depth {
         self.percolate_step(input.max(0.), false)
     }
     fn percolate_step(&mut self, input: Depth, hourly: bool) -> Depth {
+        self.transfer(input, hourly, None)
+            .expect("unbounded legacy bed")
+    }
+    fn transfer(
+        &mut self,
+        input: Depth,
+        hourly: bool,
+        mut bed: Option<&mut crate::groundwater::ReachDay>,
+    ) -> Result<Depth, String> {
         // WATBAL and WATBAL_HOURLY allocate positive XFIN over the
         // two surface layers. Preserve the REAL product before division.
         let top = input * self.layers[0].dz as Depth
@@ -711,10 +727,13 @@ impl Column {
         for i in (0..self.layers.len()).rev() {
             let l = &self.layers[i];
             let vv = l.st - (l.fc as Depth - l.ice).max(0.);
+            let bottom = i + 1 == self.layers.len();
             if vv <= 0. {
+                if bottom && let Some(receiver) = bed.take() {
+                    receiver.drain_hour(&mut (l.st as f32), 0.)?;
+                }
                 continue;
             }
-            let bottom = i + 1 == self.layers.len();
             let sat = (l.st + l.ice) / l.ul as Depth;
             let fx = if sat >= 0.95
                 || (hourly
@@ -739,6 +758,15 @@ impl Column {
             } else {
                 (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. }
             };
+            if bottom && let Some(receiver) = bed.take() {
+                let mut remaining = l.st as f32;
+                receiver.drain_hour(&mut remaining, sep as f32)?;
+                deep = l.st - remaining as Depth;
+                self.layers[i].st = remaining as Depth;
+                // The stock change already includes the accepted debit.
+                // Preserve all rejected water, including trace quantities.
+                continue;
+            }
             if let Some(log) = &mut self.flows
                 && sep > 0.
             {
@@ -754,7 +782,7 @@ impl Column {
                 self.layers[i + 1].st += sep;
             }
         }
-        deep
+        Ok(deep)
     }
     // Forest 86924d1f WATBAL and WATBAL_HOURLY call DRAIN after redistribution.
     fn withdraw_tile(&mut self, pipe: Option<&super::tile::Pipe>, hours: Depth) -> Depth {

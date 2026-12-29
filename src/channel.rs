@@ -26,6 +26,8 @@ const CHANNEL_PSF_PER_PA: f64 = 0.021;
 
 #[path = "channel_attribution.rs"]
 mod attribution;
+#[path = "connected.rs"]
+mod connected;
 #[path = "channel_interval.rs"]
 mod interval;
 pub use wepp_forest_rs::runfile::{SedimentMode, SourceSampling};
@@ -831,7 +833,18 @@ impl<'a> Job<'a> {
             .map(|v| v.flux.effective_length_m)
             .fold(0., f32::max);
         let upstream_rates = upstream.clone().map(|v| &v.out).collect::<Vec<_>>();
-        let sources = Sources::new(&h, &upstream_rates, state.reach.sampling)?;
+        let mut sources = Sources::new(&h, &upstream_rates, state.reach.sampling)?;
+        let mut inlet = inlet;
+        if let Some(bed) = &state.water.receiver {
+            let v = bed.local_m3();
+            inlet += v as f32;
+            // Enter the water once as a local, unsedimented supply. Keep
+            // exact volumes for intake and storage, REAL rates for MC4.
+            for (i, share) in wepp_forest_rs::groundwater::intervals(v).enumerate() {
+                sources.amounts[i] += share;
+                sources.side[i + 1] += (share / f64::from(DT)) as f32;
+            }
+        }
         let subsurface =
             std::array::from_fn(|hour| upstream.clone().map(|v| v.flux.drainage_m3[hour]).sum());
         let flux = state.water.step_on_grid(
@@ -1033,8 +1046,11 @@ fn route_day(
             *hill = passes.inflow(index, day_index);
         }
         let upstream_base = state.parents.iter().map(|&i| held[i]).sum();
-        let (held_base, admitted_base) =
-            channel_baseflow(&mut h, upstream_base, state.area, threshold_ha);
+        let (held_base, admitted_base) = if let Some(bed) = &state.water.receiver {
+            (0., bed.local_m3() as f32)
+        } else {
+            channel_baseflow(&mut h, upstream_base, state.area, threshold_ha)
+        };
 
         held.push(held_base);
         jobs.push(Job {
@@ -1125,10 +1141,19 @@ pub fn run(
     threads: usize,
     pass_mib: usize,
 ) -> Result<(), Box<dyn Error>> {
+    replay(deck, output, threads, pass_mib, None)
+}
+pub fn replay(
+    deck: &Path,
+    output: &Path,
+    threads: usize,
+    pass_mib: usize,
+    resume: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
     use wepp_forest_rs::runfile;
     let run = runfile::Watershed::read(deck)?;
     let i = &run.inputs;
-    let mode = run.routing.sediment_mode;
+    let mode = run.routing.sediment_mode.unwrap_or_default();
     let sampling = run.routing.source_sampling;
     let parquet = run.outputs.format == runfile::Format::Parquet;
     let trace_hills = parquet && run.routing.trace_hillslope_sediment;
@@ -1139,8 +1164,18 @@ pub fn run(
     if topology.summary.impoundment_count > 0 {
         return Err("watershed impoundment routing is unsupported".into());
     }
+    let definition = run
+        .recharge()
+        .then(|| connected::Definition::read(&dir.join(&i.channel), topology.rows.len()))
+        .transpose()?;
+    if resume.is_some() && definition.is_none() {
+        return Err("expected v3 for recharge restart".into());
+    }
+    let hydraulic = definition
+        .as_ref()
+        .map_or_else(|| dir.join(&i.channel), |v| v.hydraulics.clone());
     let params = channel::parse_watershed_channel_from_path(
-        dir.join(&i.channel),
+        &hydraulic,
         channel::WatershedChannelParseOptions {
             expected_channel_count: Some(topology.rows.len()),
             ..Default::default()
@@ -1163,7 +1198,13 @@ pub fn run(
             "expected parabolic MC4 channels at 600 seconds with peak or timestep output".into(),
         );
     }
-    let groundwater = runfile::groundwater(dir, i.gwcoeff.as_deref())?;
+    let threshold = if definition.is_none() {
+        runfile::groundwater(dir, i.gwcoeff.as_deref())?
+            .bftharea
+            .map(|v| v as f32)
+    } else {
+        None
+    };
     let slopes = slope::parse_slope_file(
         &dir.join(&i.slope),
         slope::SlopeParserOptions::compatibility(),
@@ -1229,8 +1270,11 @@ pub fn run(
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
-    let (mut passes, mode) =
-        crate::pass_store::PassStore::open(&network, &calendar, &pool, pass_mib, mode)?;
+    let (mut passes, mode) = if definition.is_some() {
+        crate::pass_store::PassStore::groundwater(&network, &calendar, &pool, pass_mib)?
+    } else {
+        crate::pass_store::PassStore::open(&network, &calendar, &pool, pass_mib, mode)?
+    };
     let panel_size = passes.panels[0].len();
     if panel_size != 0 && !parquet {
         return Err("pollutants require Parquet reports".into());
@@ -1243,6 +1287,9 @@ pub fn run(
         i.snow.as_ref(),
         i.frost.as_deref(),
     )?;
+    if definition.is_some() {
+        inputs.validate_free_bed(topology.rows.len())?;
+    }
     if !interval::stores_bed(mode)
         && (reports.requested() || i.channel_sediment.is_some() || i.r3_response.is_some())
     {
@@ -1368,6 +1415,27 @@ pub fn run(
     } else {
         None
     };
+    let mut stores = if let Some(def) = definition {
+        let stage = tables.as_ref().unwrap().staging_directory();
+        let dimensions = slopes
+            .ofes
+            .iter()
+            .map(|p| (p.slplen, p.fwidth))
+            .collect::<Vec<_>>();
+        Some(connected::System::new(
+            def,
+            &channels,
+            &dimensions,
+            &passes,
+            &run,
+            stage,
+            deck,
+            &network.passes,
+            resume,
+        )?)
+    } else {
+        None
+    };
     let mut pollutants = if panel_size > 0 {
         tables.as_mut().unwrap().enable_pollutants()?;
         Some(pollutants::Router::new(channels.len(), panel_size))
@@ -1420,6 +1488,9 @@ pub fn run(
         };
         let j = i32::from(julian);
         passes.start_day(day_index)?;
+        if let Some(s) = &mut stores {
+            s.open(&mut channels)?;
+        }
         if let Some(tables) = &mut tables {
             for index in 0..topology.nhill {
                 tables
@@ -1438,11 +1509,22 @@ pub fn run(
                 day_index,
                 days.as_ref().map(|rows| rows[day_index].humidity),
                 temperatures.as_ref().map(|rows| rows[day_index]),
-                groundwater.bftharea.map(|v| v as f32),
+                threshold,
                 &mut weather,
                 &mut results,
             )
         })?;
+        if let Some(s) = &mut stores {
+            s.close(
+                &mut channels,
+                &passes,
+                day_index,
+                &results,
+                d.year,
+                julian,
+                day_index + 1 == calendar.len(),
+            )?;
+        }
         if let Some(router) = &mut pollutants {
             router
                 .route(&channels, &passes, day_index, &results)
@@ -1648,6 +1730,9 @@ pub fn run(
         ebe.flush()?;
     }
     if let Some(tables) = tables {
+        if let Some(s) = stores {
+            s.finish()?;
+        }
         tables.finish()?;
     }
     Ok(())

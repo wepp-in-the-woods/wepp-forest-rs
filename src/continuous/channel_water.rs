@@ -123,6 +123,11 @@ pub struct WaterFlux {
 }
 
 pub struct Water {
+    pub receiver: Option<crate::groundwater::ReachDay>,
+    pub intake: f64,
+    pub returned: f64,
+    pub soil_supply: f64,
+    pub soil_et: f64,
     pub trace: crate::runfile::ChannelTrace,
     column: Column,
     frost: Option<super::frost::Frost>,
@@ -155,6 +160,18 @@ pub struct Inputs {
 }
 
 impl Inputs {
+    pub fn validate_free_bed(&self, count: usize) -> Result<(), Box<dyn Error>> {
+        if self.profile.ofes.len() != count
+            || self
+                .profile
+                .restrictive_layer
+                .as_ref()
+                .is_some_and(|b| b.slflag)
+        {
+            return Err("expected one unrestricted channel soil per reach".into());
+        }
+        Ok(())
+    }
     pub fn read(
         dir: &Path,
         soilname: &str,
@@ -199,6 +216,17 @@ impl Inputs {
 }
 
 impl Water {
+    pub fn soil_area(&self) -> f64 {
+        f64::from(self.area)
+    }
+    pub fn stock(&self) -> f64 {
+        self.column
+            .layers
+            .iter()
+            .map(|l| f64::from(l.st) + f64::from(l.ice))
+            .sum::<f64>()
+            * self.soil_area()
+    }
     #[cfg(test)]
     fn new(
         dir: &Path,
@@ -303,6 +331,11 @@ impl Water {
             .map(|controls| super::frost::Frost::new(&column, monthly, controls));
         Ok(Self {
             trace: Default::default(),
+            receiver: None,
+            intake: 0.,
+            returned: 0.,
+            soil_supply: 0.,
+            soil_et: 0.,
             frost,
             albedo: profile.ofes[channel_index].salb as f32,
             column,
@@ -677,7 +710,9 @@ impl Water {
             ..
         } = forcing;
         let trace = self.trace.frost;
-        let run_wshirs = weather.run_wshirs;
+        // A dry reach receiving water has the same intake law even at zero
+        // local spring flow. Preserve the historical bypass only on v1.
+        let run_wshirs = weather.run_wshirs || (self.receiver.is_some() && runon > 0.);
         if run_wshirs && liquid > 0. && d.tmin >= 0. {
             super::soil::accumulate_rain_energy(&mut self.kinetic_energy, &shape);
         }
@@ -821,7 +856,7 @@ impl Water {
             let fin = fin as f32;
             deep += self
                 .column
-                .percolate(fin)
+                .percolate_with_bed(fin, self.receiver.as_mut())
                 .map_err(|e| format!("{} day {j} channel hour {h}: {e}", d.year))?;
             if h == 24 {
                 (ep, es) = super::uptake::evaporation(
@@ -856,6 +891,10 @@ impl Water {
             let (_, _, ice) = f.observation();
             eprintln!("END {} {j} {}", d.year, ice * 1000.);
         }
+        self.intake = taken;
+        self.returned = returned;
+        self.soil_supply = f64::from(liquid) * area;
+        self.soil_et = (f64::from(ep) + f64::from(es)) * area;
         let routed = arrivals
             .iter()
             .zip(exchange_m3.iter())
@@ -902,6 +941,8 @@ fn infiltration_storage(column: &Column) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    include!("groundwater_tests.rs");
 
     fn channel_fixture() -> (Water, Day) {
         use openwepp_climate_runtime_adapter::{

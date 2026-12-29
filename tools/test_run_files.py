@@ -107,7 +107,7 @@ class RunFiles(unittest.TestCase):
 
     def test_recharge_sidecars(self):
         validate_recharge({})
-        ids = json.loads((ROOT / "docs/work-packages/20261228_groundwater/gw2/ids.json").read_bytes())
+        ids = json.loads((ROOT / "docs/work-packages/20261228_groundwater/gw7a/ids.json").read_bytes())
         profile = dict(major=3, minor=0, producer="wepp-forest-rs/interval-recharge-v1", day_minor=0)
         valid = dict(hbp_read_profiles=[profile], hbp_write_profiles=[profile],
                      recharge_schemas=ids, hbp_supported=True, hbp_schema_major=2, hbp_schema_minor=2)

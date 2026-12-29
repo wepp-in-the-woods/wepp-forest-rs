@@ -118,7 +118,7 @@ impl<const C: usize> Exchange<C> {
 
 pub(super) struct Transport {
     sources: [Option<attribution::Published>; attribution::BLOCKS],
-    load: [Mass; N],
+    pub(super) load: [Mass; N],
     pub(super) history: Option<Box<storage::History>>,
     dry: f64,
     residual: f64,

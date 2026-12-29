@@ -230,9 +230,13 @@ pub(in crate::continuous) fn simulate(
     let mut pm = runfile::pm(dir, i.pmetpara.as_deref())?;
     let snow_params = runfile::snow(i.snow.as_ref())?;
     let frost_params = runfile::frost(dir, i.frost.as_deref())?;
-    let config = runfile::groundwater(dir, i.gwcoeff.as_deref())?;
+    let config = if run.recharge() {
+        None
+    } else {
+        Some(runfile::groundwater(dir, i.gwcoeff.as_deref())?)
+    };
     if let Some(hill) = reports.as_deref_mut() {
-        hill.configure(&slope.ofes, climate.daily_records.len(), &config)?;
+        hill.configure(&slope.ofes, climate.daily_records.len(), config.as_ref())?;
     }
     let pass_id = match mode {
         Output::Pass(id) | Output::ForestPass(id) => Some(id),
@@ -248,7 +252,11 @@ pub(in crate::continuous) fn simulate(
             return Err("pollutant passes require paired hourly water and sediment".into());
         }
     }
-    let mut writer = hbp::Writer::new(forest_sources, hourly_balance);
+    let mut writer = if run.recharge() {
+        hbp::Writer::recharge()
+    } else {
+        hbp::Writer::new(forest_sources, hourly_balance)
+    };
     let area = slope
         .ofes
         .iter()
@@ -2138,8 +2146,9 @@ pub(in crate::continuous) fn simulate(
         && (reports.is_some() || (!pass_records && mode != Output::Harvest));
     let peak_header = if report_peak { ",peak_5min_mm_h" } else { "" };
     if pass_records || mode == Output::Boundary {
-        if let (Some(depth), Some(base), Some(seepage)) =
-            (config.igwstrd, config.bfcoeff, config.dscoeff)
+        if let Some(config) = config
+            && let (Some(depth), Some(base), Some(seepage)) =
+                (config.igwstrd, config.bfcoeff, config.dscoeff)
         {
             groundwater = depth as Depth / 1000. * area as Depth;
             groundwater_rates = Some((base as Depth, seepage as Depth));
@@ -2596,6 +2605,7 @@ pub(in crate::continuous) fn simulate(
                         };
                         let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
                         let mut r = hbp::Record {
+                            bottom_drainage_m3: transfer.recharge_volume,
                             hourly: day
                                 .flow
                                 .as_ref()
@@ -2679,7 +2689,8 @@ pub(in crate::continuous) fn simulate(
                                 r.det = timed_chain.completed(det, dep)?;
                             }
                             diam = erosion::particles(&day.top)?.map(|p| p.dia_m as f32 as f64);
-                            let state = hbp::states(&days, groundwater as f32);
+                            let state =
+                                hbp::states(&days, (!run.recharge()).then_some(groundwater as f32));
                             writer.append(&r, &state, climate.metadata.ibyear, r.day)?;
                             // Pad only a common year, after its last real date.
                             if julian == 365 && (d.mon, d.day) == (12, 31) {

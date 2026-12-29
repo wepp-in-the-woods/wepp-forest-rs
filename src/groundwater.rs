@@ -1,4 +1,4 @@
-//! GW4 finite groundwater stores. No pass, routing or calendar dependencies.
+//! Finite shallow groundwater stores. No pass, routing or calendar dependencies.
 //! See docs/requirements/groundwater.md §4. Volumes are m³, times are days.
 //! The caller owns reach order and supplies exactly one day per physical date.
 
@@ -19,7 +19,7 @@ fn volume(value: f64) -> Check<f64> {
 }
 
 /// Fixed channel footprint and hydraulic parameters. Resolve once at load.
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Reach {
     capacity: f64,
     withdrawal: f64,
@@ -74,6 +74,18 @@ impl Reach {
         })
     }
 
+    pub fn capacity(&self) -> f64 {
+        self.capacity
+    }
+    // Capacity uses the supplied dimensions, but channel soil stores
+    // depth over the REAL product of its rounded length and width.
+    pub fn with_soil_area(mut self, area: f64) -> Check<Self> {
+        if !positive(area) {
+            return Err("invalid channel column area");
+        }
+        self.soil_area = area;
+        Ok(self)
+    }
     pub fn initial(&self, fill: f64) -> Check<Stock> {
         if !(0. ..=1.).contains(&fill) {
             return Err("invalid shallow fill");
@@ -91,7 +103,7 @@ impl Reach {
         })
     }
 
-    pub fn open(&self, stock: Stock) -> Check<ReachDay<'_>> {
+    pub fn open(&self, stock: Stock) -> Check<ReachDay> {
         let Stock { shallow, pending } = self.restore(stock.shallow, stock.pending)?;
         let withdrawn = shallow * self.withdrawal;
         // Preserve the smaller transfer even near a pure spring or pure seep.
@@ -103,7 +115,7 @@ impl Reach {
             (withdrawn - d, d)
         };
         Ok(ReachDay {
-            reach: self,
+            reach: *self,
             opening: shallow,
             withdrawn,
             spring,
@@ -117,8 +129,8 @@ impl Reach {
 
 /// The same local source feeds weather and intake. Pending spill was already
 /// outside the shallow store, so releasing it cannot create additional room.
-pub struct ReachDay<'a> {
-    reach: &'a Reach,
+pub struct ReachDay {
+    reach: Reach,
     opening: f64,
     withdrawn: f64,
     spring: f64,
@@ -136,7 +148,7 @@ pub struct Balance {
     pub closing: Stock,
 }
 
-impl ReachDay<'_> {
+impl ReachDay {
     pub fn local_m3(&self) -> f64 {
         self.inflow
     }
@@ -212,64 +224,7 @@ impl ReachDay<'_> {
     }
 }
 
-pub struct Aquifer {
-    area_m2: f64,
-    recession_per_mm_day: f64,
-}
-
-#[derive(Debug, PartialEq)]
-pub struct Regional {
-    pub gain: f64,
-    pub seepage: f64,
-    pub closing: f64,
-}
-
-impl Aquifer {
-    /// Area sums unique mapped hills only. Do not add channel area.
-    pub fn new(area_m2: f64, recession_per_mm_day: f64) -> Check<Self> {
-        if !positive(area_m2) || !positive(recession_per_mm_day) {
-            return Err("invalid basin area or recession");
-        }
-        Ok(Self {
-            area_m2,
-            recession_per_mm_day,
-        })
-    }
-
-    pub fn initial(&self, depth_mm: f64) -> Check<f64> {
-        volume(volume(depth_mm)? * 0.001 * self.area_m2)
-    }
-
-    /// Reduce in resolved reach order, independent of worker completion order.
-    /// Keep today's deep transfers out of today's regional release.
-    pub fn advance(&self, opening: f64, reaches: &[Balance]) -> Check<Regional> {
-        let depth_mm = (volume(opening)? / self.area_m2) * 1000.;
-        let x = self.recession_per_mm_day * depth_mm;
-        // Compute the smaller of release and remaining stock directly.
-        let (gain, remaining) = if x <= 1. {
-            let gain = opening * (x / (1. + x));
-            (gain, opening - gain)
-        } else {
-            let rest = opening / (1. + x);
-            (opening - rest, rest)
-        };
-        let mut seepage = 0.;
-        let mut correction = 0.;
-        for reach in reaches {
-            let add = reach.seepage - correction;
-            let total = seepage + add;
-            correction = (total - seepage) - add;
-            seepage = total;
-        }
-        Ok(Regional {
-            gain,
-            seepage,
-            closing: volume(remaining + seepage)?,
-        })
-    }
-}
-
-/// Uniform 600 s interval volumes for either a local source or regional gain.
+/// Uniform 600 s interval volumes for a local spring and queued spill.
 /// Reconcile to the sequential sum actually delivered in the first 143 slots.
 pub fn intervals(total: f64) -> impl Iterator<Item = f64> {
     let share = total / INTERVALS as f64;

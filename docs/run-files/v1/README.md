@@ -1,5 +1,7 @@
 # WEPP-Forest run files, version 1
 
+Use the [recharge project guide](../recharge.md) for the new source candidate. Hillslope v2 defaults to HBP 3.0 with watershed v3. The v1 examples retain the historical groundwater calculation.
+
 A run file connects the physical inputs, the simulation period and the requested outputs. Use one TOML file per [hillslope](hillslope.md) and one for the [watershed](watershed.md). Edit the files in a text editor. Paths can contain spaces. The two schemas are specific to WEPP-Forest. They follow the structure of the openWEPP continuous run files at `ce22bcd2`.
 
 ## Run the included storm

@@ -59,6 +59,7 @@ wepp-forest-rs totalwatsed3 OUTPUT_DIR [SUBSET.toml DEST.parquet] [--progress-js
 wepp-forest-rs write-pass DECK.run.toml > HILL.hbp
 wepp-forest-rs watershed pw0.run.toml OUTPUT_DIR [--threads N] [--pass-memory-mib N]
   Nominal pass buffer target in MiB, default 1024, minimum 512.
+wepp-forest-rs watershed-resume pw0.run.toml CHECKPOINT OUTPUT_DIR [--threads N] [--pass-memory-mib N]
 wepp-forest-rs pass-boundary pw0.run.toml
 wepp-forest-rs inputs SLOPE.slp CLIMATE.cli[.parquet] SOIL MANAGEMENT.man
 wepp-forest-rs export-soil SOIL.yaml
@@ -130,6 +131,33 @@ fn run() -> Result<(), Box<dyn Error>> {
   "pollutants_version": 1,
   "pollutants_hbp_schema": "2.{POLLUTANT_MINOR}",
   "phosphorus_txt_supported": false,
+  "default_hbp_profile": "interval_recharge",
+  "hbp_write_profiles": [
+    {{
+      "major": 3,
+      "minor": 0,
+      "producer": "wepp-forest-rs/interval-recharge-v1",
+      "day_minor": 0
+    }}
+  ],
+  "hbp_read_profiles": [
+    {{
+      "major": 3,
+      "minor": 0,
+      "producer": "wepp-forest-rs/interval-recharge-v1",
+      "day_minor": 0
+    }}
+  ],
+  "recharge_schemas": {{
+    "hill": "wepp-forest-hillslope-runfile-v2",
+    "watershed": "wepp-forest-watershed-runfile-v3",
+    "channel": "wepp-forest-channel-groundwater-v2",
+    "projection": "wepp-forest-hill-recharge-v1",
+    "ledger": "wepp-forest-reach-groundwater-v1",
+    "gauge": "wepp-forest-gauge-groundwater-v2",
+    "interval": "wepp-forest-gauge-interval-v2",
+    "restart": "wepp-forest-recharge-restart-v2"
+  }},
   "hbp_supported": true,
   "hbp_schema_major": 2,
   "hbp_schema_minor": 2,
@@ -143,6 +171,16 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         [cmd, output, files @ ..] if cmd == "hillslopes" && !files.is_empty() => {
             hillslopes::run(output, files)?;
+        }
+        [cmd, deck, checkpoint, out, rest @ ..] if cmd == "watershed-resume" => {
+            let (threads, memory) = watershed_options(rest)?;
+            channel::replay(
+                Path::new(deck),
+                Path::new(out),
+                threads,
+                memory,
+                Some(Path::new(checkpoint)),
+            )?;
         }
         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
             let (threads, memory) = watershed_options(rest)?;

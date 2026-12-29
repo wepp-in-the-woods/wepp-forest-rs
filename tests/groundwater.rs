@@ -1,8 +1,8 @@
-//! Isolated GW4 transition. Production routing does not select this module.
-#[path = "../src/groundwater.rs"]
-mod groundwater;
-use groundwater::{Aquifer, Balance, Reach, Stock, intervals};
-
+//! Check the shared shallow store against the original GW4 controls.
+#[path = "groundwater/regional.rs"]
+mod regional;
+use regional::Aquifer;
+use wepp_forest_rs::groundwater::{Balance, Reach, Stock, intervals};
 fn close(a: f64, b: f64, scale: f64, ops: usize) {
     // gamma_n for sequential binary64 operations, unit roundoff = eps/2.
     let nu = ops as f64 * f64::EPSILON / 2.;

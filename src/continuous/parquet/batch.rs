@@ -222,6 +222,17 @@ fn batch(
     jobs.sort_by_key(|job| (job.id.is_none(), job.id, job.index));
     let result = (|| -> Result<()> {
         monitor.check()?;
+        let recharge = jobs
+            .iter()
+            .any(|j| j.run.as_ref().is_some_and(Hillslope::recharge));
+        if recharge
+            && (layout.is_some()
+                || jobs
+                    .iter()
+                    .any(|j| !j.run.as_ref().is_some_and(Hillslope::recharge)))
+        {
+            return Err("recharge requires a homogeneous run-file batch".into());
+        }
         paths::prepare(output, &mut jobs, &mut plan, monitor)?;
         monitor.emit(json!({"event":"validation","validated":jobs.len()}));
         monitor.check()?;
@@ -234,7 +245,7 @@ fn batch(
         let mut panels = jobs
             .iter()
             .filter_map(|job| job.run.as_ref().map(|r| &r.panel));
-        let mut tables = Tables::new(&dataset, &mut plan)?;
+        let mut tables = Tables::new(&dataset, &mut plan, recharge)?;
         if let Some(first) = panels.next() {
             if panels.any(|p| !same_panel(first, p)) {
                 return Err("hillslopes have different pollutant IDs or names".into());
@@ -304,19 +315,37 @@ fn batch(
         {
             return Err("outputs.totalwatsed3 must agree across the batch".into());
         }
-        let sources = jobs
-            .iter_mut()
-            .map(|j| j.source.take().ok_or("missing reporting source"))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        reporting::bind(&dataset, sources, inline, &mut |event| {
-            monitor.emit(event);
-            monitor.check()
-        })?;
-        files.push(reporting::RECEIPT.into());
-        if inline {
-            files.push(reporting::TOTAL.into());
+        if recharge {
+            files.extend(jobs.iter().map(|job| projection::name(job.id.unwrap())));
+        } else {
+            let sources = jobs
+                .iter_mut()
+                .map(|j| j.source.take().ok_or("missing reporting source"))
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            reporting::bind(&dataset, sources, inline, &mut |event| {
+                monitor.emit(event);
+                monitor.check()
+            })?;
+            files.push(reporting::RECEIPT.into());
+            if inline {
+                files.push(reporting::TOTAL.into());
+            }
         }
         paths::fresh(dataset.output())?;
+        // A stale pass projection or receipt could re-enable the old
+        // groundwater recurrence on a new-generation batch.
+        let prior = output.join("interchange");
+        if prior.is_dir() {
+            for entry in fs::read_dir(prior)? {
+                let name = entry?.file_name();
+                let name = name.to_string_lossy();
+                if name.ends_with(".recharge.parquet")
+                    || (recharge && (name == Pass::FILE || name == reporting::RECEIPT))
+                {
+                    return Err(format!("incompatible existing hill report {name}").into());
+                }
+            }
+        }
         let mut published = 0;
         dataset.publish_with(|path| {
             monitor.check()?;
@@ -548,6 +577,11 @@ fn simulate_job(job: &mut Job, ticket: usize, plan: &Plan, writer: &Ordered, lay
             quality: plan.report(id),
             annual: None,
             source: None,
+            projection: if run.recharge() {
+                Some(projection::Projection::new(writer.dataset, id)?)
+            } else {
+                None
+            },
             exported: [0.; 5],
             rows: Buffer {
                 rows: Vec::new(),
@@ -558,6 +592,9 @@ fn simulate_job(job: &mut Job, ticket: usize, plan: &Plan, writer: &Ordered, lay
         simulate(job.path, run, None, mode, &mut out, Some(&mut hill))?;
         if let Some(report) = hill.quality.take() {
             report.finish()?;
+        }
+        if let Some(projection) = hill.projection.take() {
+            projection.finish()?;
         }
         job.source = hill.source.take();
         hill.rows.flush()

@@ -127,9 +127,9 @@ pub struct HillTotals {
     pub runoff: f64,
     pub lateral: f64,
     pub base: f64,
-    detached: f64,
-    deposited: f64,
-    sediment: f64,
+    pub detached: f64,
+    pub deposited: f64,
+    pub sediment: f64,
 }
 
 impl HillTotals {

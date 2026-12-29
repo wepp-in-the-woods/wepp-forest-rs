@@ -13,6 +13,7 @@ use std::{error::Error, path::Path};
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 mod batch;
+mod projection;
 pub use batch::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
 
 // Buffer at most one row group's worth of observations across *all* tables
@@ -39,27 +40,30 @@ macro_rules! reports {
     ($($name:ident : $row:ident),+) => {
         struct Tables {
             $($name: Table<$row>,)+
+            pass: Option<Table<Pass>>,
             quality: Option<Table<Wq>>,
             pollutants: Option<Table<HillPollutant>>,
         }
         #[derive(serde::Serialize, serde::Deserialize)]
-        enum Observation { $($row($row),)+ Wq(Wq), Pollutant(HillPollutant) }
+        enum Observation { Pass(Pass), $($row($row),)+ Wq(Wq), Pollutant(HillPollutant) }
         $(impl From<$row> for Observation {
             fn from(row: $row) -> Self { Self::$row(row) }
         })+
         impl Tables {
-            fn new(dataset: &Dataset, plan: &mut super::wq::report::Plan) -> Result<Self> {
-                Ok(Self { $($name: Table::new(dataset)?,)+ pollutants: None, quality: plan.table(dataset)? })
+            fn new(dataset: &Dataset, plan: &mut super::wq::report::Plan, recharge: bool) -> Result<Self> {
+                Ok(Self { pass: if recharge { None } else { Some(Table::new(dataset)?) }, $($name: Table::new(dataset)?,)+ pollutants: None, quality: plan.table(dataset)? })
             }
             fn push(&mut self, row: Observation) -> Result<()> {
                 match row {
                     $(Observation::$row(r) => self.$name.push(r),)+
+                    Observation::Pass(r) => self.pass.as_mut().ok_or("unexpected withdrawal table")?.push(r),
                     Observation::Pollutant(r) => self.pollutants.as_mut().ok_or("missing pollutant table")?.push(r),
                     Observation::Wq(r) => self.quality.as_mut().ok_or("missing WQ table")?.push(r),
                 }
             }
             fn finish(self, mut done: impl FnMut(&str) -> Result<()>) -> Result<()> {
                 $(self.$name.finish()?; done($row::FILE)?;)+
+                if let Some(table) = self.pass { table.finish()?; done(Pass::FILE)?; }
                 if let Some(table) = self.pollutants {
                     table.finish()?;
                     done(HillPollutant::FILE)?;
@@ -73,7 +77,7 @@ macro_rules! reports {
         }
     };
 }
-reports!(wat: Wat, soil: Soil, element: Element, events: Event, pass: Pass, peak: Peak, loss: Loss, annual: Annual);
+reports!(wat: Wat, soil: Soil, element: Element, events: Event, peak: Peak, loss: Loss, annual: Annual);
 
 #[derive(Default)]
 struct Supply {
@@ -89,6 +93,7 @@ pub(super) struct Hill<'a> {
     id: i32,
     annual: Option<AnnualBalance>,
     source: Option<reporting::HillSource>,
+    projection: Option<projection::Projection>,
     rows: Buffer<'a>,
     quality: Option<super::wq::report::Report<'a>>,
     progress: &'a mut dyn FnMut(usize, bool) -> Result<()>,
@@ -104,18 +109,20 @@ impl Hill<'_> {
         &mut self,
         planes: &[SlopeOfe],
         days: usize,
-        config: &openwepp_input_contract::parsers::gwcoeff::GwcoeffFile,
+        config: Option<&openwepp_input_contract::parsers::gwcoeff::GwcoeffFile>,
     ) -> Result<()> {
         self.annual = Some(AnnualBalance::new(
             self.id,
             planes.iter().map(|p| p.fwidth * p.slplen).collect(),
         )?);
-        self.source = Some(reporting::HillSource::new(
-            self.id,
-            planes.len(),
-            days,
-            config,
-        )?);
+        if let Some(config) = config {
+            self.source = Some(reporting::HillSource::new(
+                self.id,
+                planes.len(),
+                days,
+                config,
+            )?);
+        }
         Ok(())
     }
 
@@ -411,6 +418,9 @@ impl Hill<'_> {
     }
 
     pub(super) fn pass(&mut self, date: Date, record: &hbp::Record, timed: bool) -> Result<()> {
+        if let Some(projection) = &mut self.projection {
+            return projection.push(date, record);
+        }
         let Date {
             year,
             sim_day_index,
@@ -466,7 +476,7 @@ impl Hill<'_> {
                 *t = Supply::default();
             }
         }
-        self.rows.push(Pass {
+        self.rows.push(Observation::Pass(Pass {
             wepp_id: self.id,
             event,
             year,
@@ -501,7 +511,7 @@ impl Hill<'_> {
             sdot,
             gwbfv: f.base.into(),
             gwdsv: record.seep.into(),
-        })
+        }))
     }
 }
 

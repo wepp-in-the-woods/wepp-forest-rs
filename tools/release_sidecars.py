@@ -34,13 +34,13 @@ def validate_recharge(features):
     profile = dict(major=3, minor=0, producer="wepp-forest-rs/interval-recharge-v1", day_minor=0)
     schemas = {
         "hill": "wepp-forest-hillslope-runfile-v2",
-        "watershed": "wepp-forest-watershed-runfile-v2",
-        "channel": "wepp-forest-channel-groundwater-v1",
+        "watershed": "wepp-forest-watershed-runfile-v3",
+        "channel": "wepp-forest-channel-groundwater-v2",
         "projection": "wepp-forest-hill-recharge-v1",
         "ledger": "wepp-forest-reach-groundwater-v1",
-        "gauge": "wepp-forest-gauge-groundwater-v1",
-        "interval": "wepp-forest-gauge-interval-v1",
-        "restart": "wepp-forest-recharge-restart-v1",
+        "gauge": "wepp-forest-gauge-groundwater-v2",
+        "interval": "wepp-forest-gauge-interval-v2",
+        "restart": "wepp-forest-recharge-restart-v2",
     }
     for name in keys[:2]:
         entries = features.get(name)

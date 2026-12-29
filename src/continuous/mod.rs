@@ -320,8 +320,11 @@ pub fn write_pass(path: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error
 fn pass_mode(run: &crate::runfile::Hillslope) -> Output {
     let id = run.hillslope_id as u32;
     match run.outputs.pass_layout {
-        crate::runfile::PassLayout::Standard => Output::Pass(id),
-        crate::runfile::PassLayout::ForestSources => Output::ForestPass(id),
+        None
+        | Some(
+            crate::runfile::HillLayout::Standard | crate::runfile::HillLayout::IntervalRecharge,
+        ) => Output::Pass(id),
+        Some(crate::runfile::HillLayout::ForestSources) => Output::ForestPass(id),
     }
 }
 
@@ -373,6 +376,9 @@ fn simulate(
     out: &mut impl Write,
     reports: Option<&mut parquet::Hill>,
 ) -> Result<(), Box<dyn Error>> {
+    if run.recharge() && mode != pass_mode(run) {
+        return Err("the recharge profile requires write-pass or hillslopes".into());
+    }
     if run.distributed_hydrology {
         distributed::driver::simulate(path, run, trace, mode, out, reports)
     } else {

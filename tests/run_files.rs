@@ -252,7 +252,7 @@ fn reject_legacy_wrong_role_typos_and_invalid_ids() {
     for text in [
         WS.to_string(),
         include_str!("../examples/delicate-game/p1.run").to_string(),
-        HILL.replace("-v1", "-v2"),
+        HILL.replace("-v1", "-v3"),
         HILL.replace("metric", "english"),
         HILL.replace("hourly", "annual"),
         HILL.replace("years = 1", "years = 0"),
@@ -700,6 +700,11 @@ fn batch_flags_are_bounded_and_advertised() {
         caps["climate_hourly_humidity"],
         serde_json::json!(["melodist_h4_v1", "linear_vpd_v1"])
     );
+    assert_eq!(caps["default_hbp_profile"], "interval_recharge");
+    assert_eq!(
+        caps["recharge_schemas"]["watershed"],
+        "wepp-forest-watershed-runfile-v3"
+    );
     assert_eq!(caps["hillslopes_threads_max"], 16);
     assert_eq!(caps["hillslopes_attempt_all"], true);
     assert_eq!(caps["hillslopes_progress"], "jsonl-v1");
@@ -884,4 +889,43 @@ fn soil_export_takes_only_the_document() {
     let bad = invoke(tmp.path(), &command);
     assert!(!bad.status.success());
     assert!(bad.stdout.is_empty());
+}
+
+#[test]
+fn versioned_recharge_defaults_do_not_reinterpret_old_controls() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("hill.toml");
+    let v2 = HILL.replace("runfile-v1", "runfile-v2");
+    let explicit = format!("{v2}\npass_layout='interval_recharge'");
+    let read = |deck: &str| {
+        fs::write(&path, deck).unwrap();
+        Hillslope::read(&path)
+    };
+    assert!(!read(HILL).unwrap().recharge());
+    assert!(read(&v2).unwrap().recharge());
+    assert!(read(&explicit).unwrap().recharge());
+    for invalid in [
+        format!("{HILL}\npass_layout='interval_recharge'"),
+        format!("{v2}\npass_layout='standard'"),
+        format!("{v2}\npass_layout='forest_sources'"),
+        format!("{v2}\ntotalwatsed3=true"),
+        format!("distributed_hydrology=false\n{v2}"),
+        v2.replace("[inputs]", "[inputs]\ngwcoeff='old.txt'"),
+        v2.replace("pass = \"H1.hbp\"", ""),
+    ] {
+        assert!(read(&invalid).is_err(), "{invalid}");
+    }
+    let v3 = WS.replace("runfile-v1", "runfile-v3");
+    fs::write(&path, &v3).unwrap();
+    assert!(Watershed::read(&path).unwrap().recharge());
+    for invalid in [
+        v3.replace("runfile-v3", "runfile-v2"),
+        v3.replace("[inputs]", "[inputs]\ngwcoeff='old.txt'"),
+        v3.replace("[inputs]", "[inputs]\npass_layout='standard'"),
+        format!("{v3}\n[inputs.aquifer]\ninitial_storage_mm=0.0"),
+        v3.replace("[inputs]", "[routing]\nsediment_mode='auto'\n[inputs]"),
+    ] {
+        fs::write(&path, &invalid).unwrap();
+        assert!(Watershed::read(&path).is_err(), "{invalid}");
+    }
 }

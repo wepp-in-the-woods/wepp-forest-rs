@@ -1,6 +1,7 @@
-//! Daily 2.0, Forest SRC3 2.1 and interval passes with (2.3) or without (2.2) a panel.
+//! Daily 2.0, Forest SRC3 2.1, withdrawal intervals 2.2/2.3 and recharge 3.0.
 use super::Daily;
 use flate2::{Compression, write::ZlibEncoder};
+use openwepp_input_contract::parsers::hbp::recharge;
 use std::io::{self, Write};
 const REGISTRY: &[(u16, u8, u16, u8, &str)] = &[
     (1, 1, 1, 1, "ofe_layer_count"),
@@ -82,6 +83,7 @@ pub(super) struct Record {
     pub year: i32,
     pub day: u16,
     pub seep: f32,
+    pub bottom_drainage_m3: f64,
     pub tcs: f32,
     pub fractions: [f64; 5],
     pub area: f32,
@@ -91,9 +93,12 @@ pub(super) struct Record {
 pub(super) fn water_stores(st: f32, ice: f32, wp: f32, dz: f32, frozen: f32) -> (f32, f32) {
     (st + wp * (dz - frozen), ice + wp * frozen)
 }
-pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
+pub(super) fn states(days: &[Daily], groundwater: Option<f32>) -> Bytes {
     let mut b = Bytes::new();
     for &(id, repr, unit, rank, _) in REGISTRY {
+        if groundwater.is_none() && id == 300 {
+            continue;
+        }
         let mut entry = vec![1, repr];
         put!(entry, unit, rank);
         if rank > 0 {
@@ -103,7 +108,7 @@ pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
             put!(entry, 10u32);
         }
         if rank == 0 {
-            put!(entry, scaled(groundwater.into()));
+            put!(entry, scaled(groundwater.unwrap().into()));
         }
         for d in days.iter().filter(|_| rank > 0) {
             let mut bottom = 0.;
@@ -164,6 +169,7 @@ pub(super) fn states(days: &[Daily], groundwater: f32) -> Bytes {
 }
 #[derive(Default)]
 pub(super) struct Writer {
+    recharge: bool,
     minor: u16,
     forest_sources: bool,
     directory: Bytes,
@@ -173,7 +179,7 @@ pub(super) struct Writer {
     omitted_m3: [f64; 4],
     omitted_kg: [f64; 5],
 }
-fn event_kind(surface: bool, slow: bool) -> u8 {
+pub(super) fn event_kind(surface: bool, slow: bool) -> u8 {
     if surface { 2 } else { u8::from(slow) }
 }
 
@@ -218,6 +224,13 @@ impl Record {
     }
 }
 impl Writer {
+    pub fn recharge() -> Self {
+        Self {
+            recharge: true,
+            ..Self::default()
+        }
+    }
+
     pub fn new(forest_sources: bool, hourly: bool) -> Self {
         Self {
             minor: if forest_sources {
@@ -278,7 +291,7 @@ impl Writer {
             slot,
             kind,
             self.minor,
-            REGISTRY.len() as u16
+            REGISTRY.len() as u16 - u16::from(self.recharge)
         );
         if kind == 2 {
             put!(
@@ -310,7 +323,7 @@ impl Writer {
             }
         }
         // openWEPP ADR-0036. Both arrays precede baseflow and seepage.
-        if kind == 2 && self.minor == 2 {
+        if kind == 2 && (self.minor == 2 || self.recharge) {
             let (water, sediment) = r
                 .hourly
                 .as_ref()
@@ -335,7 +348,13 @@ impl Writer {
             }
         }
         // The common-year placeholder repeats the closing state only.
-        if padding {
+        if self.recharge {
+            let volume = if padding { 0. } else { r.bottom_drainage_m3 };
+            if !volume.is_finite() || volume < 0. {
+                return Err(io::Error::other("invalid accepted bottom drainage"));
+            }
+            put!(p, volume);
+        } else if padding {
             put!(p, 0i64, 0i64);
         } else {
             put!(p, scaled(r.flux.base.into()), scaled(r.seep.into()));
@@ -406,29 +425,44 @@ impl Writer {
         } else {
             POLLUTANT_MINOR
         };
-        put!(b, 2u16, minor, 1u8, 0u32);
-        digest(
-            &mut b,
-            "f09eb5f380f007a03f7f04017b31ddfe2c3801866f85da7165f913ebb86a602a",
-        );
-        b.push(1);
-        for s in [
-            match (minor, self.forest_sources) {
-                (POLLUTANT_MINOR, _) => POLLUTANT_PRODUCER,
-                (1, true) => "wepp-forest-rs/sources-v1",
-                (2, false) => "wepp-forest-rs/interval-v1",
-                _ => "wepp-forest-rs",
-            },
-            path,
-            "1970-01-01T00:00:00Z",
-            "ps02-si-scaled-i64-v1",
-        ] {
-            string(&mut b, s);
+        if self.recharge {
+            put!(b, 3u16, 0u16, 1u8, 0u32);
+            b.extend(recharge::SCHEMA_HASH);
+            b.push(1);
+            for s in [
+                recharge::PRODUCER,
+                path,
+                "1970-01-01T00:00:00Z",
+                recharge::ENCODING,
+            ] {
+                string(&mut b, s);
+            }
+            b.extend(recharge::REGISTRY_HASH);
+        } else {
+            put!(b, 2u16, minor, 1u8, 0u32);
+            digest(
+                &mut b,
+                "f09eb5f380f007a03f7f04017b31ddfe2c3801866f85da7165f913ebb86a602a",
+            );
+            b.push(1);
+            for s in [
+                match (minor, self.forest_sources) {
+                    (POLLUTANT_MINOR, _) => POLLUTANT_PRODUCER,
+                    (1, true) => "wepp-forest-rs/sources-v1",
+                    (2, false) => "wepp-forest-rs/interval-v1",
+                    _ => "wepp-forest-rs",
+                },
+                path,
+                "1970-01-01T00:00:00Z",
+                "ps02-si-scaled-i64-v1",
+            ] {
+                string(&mut b, s);
+            }
+            digest(
+                &mut b,
+                "4ffee8e680e75f88ad0324fc12bd492f3e1823bc7f65fd455c2fa359e52f892c",
+            );
         }
-        digest(
-            &mut b,
-            "4ffee8e680e75f88ad0324fc12bd492f3e1823bc7f65fd455c2fa359e52f892c",
-        );
         put!(b, 0u32);
         let n = b.len();
         b[13..17].copy_from_slice(&(n as u32).to_le_bytes());
@@ -462,10 +496,14 @@ impl Writer {
         for y in 0..years {
             put!(b, y + 1, first + y as i32, 366u16, 1u16, 366u16, 0u8);
         }
-        put!(b, REGISTRY.len() as u32);
-        for &(id, repr, unit, rank, name) in REGISTRY {
-            put!(b, id, 1u8, repr, unit, rank, rank);
-            string(&mut b, name);
+        if self.recharge {
+            b.extend(recharge::REGISTRY);
+        } else {
+            put!(b, REGISTRY.len() as u32);
+            for &(id, repr, unit, rank, name) in REGISTRY {
+                put!(b, id, 1u8, repr, unit, rank, rank);
+                string(&mut b, name);
+            }
         }
         let start = b.len();
         put!(b, years * 366);
@@ -586,6 +624,7 @@ mod tests {
             water[start..start + count].fill(f64::from(surface) / count as f64);
             mass[start..start + count].fill(kg / count as f64);
             let mut record = Record {
+                bottom_drainage_m3: 0.,
                 hourly: (hourly && !forest && surface > 0.).then_some((water, mass)),
                 flux: crate::pass_day::HillDay {
                     intervals: (hourly && !forest && surface > 0.).then(|| {

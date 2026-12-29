@@ -35,6 +35,8 @@ pub fn same_panel(a: &[Constituent], b: &[Constituent]) -> bool {
 }
 
 pub const VERSION: u32 = 1;
+pub const RECHARGE_WATERSHED: &str = "wepp-forest-watershed-runfile-v3";
+pub const RECHARGE_HILL: &str = "wepp-forest-hillslope-runfile-v2";
 pub const HILLSLOPE: &str = "wepp-forest-hillslope-runfile-v1";
 pub const WATERSHED: &str = "wepp-forest-watershed-runfile-v1";
 
@@ -100,8 +102,7 @@ pub struct HillOutputs {
     pub format: HillFormat,
     #[serde(default)]
     pub csv_view: CsvView,
-    #[serde(default)]
-    pub pass_layout: PassLayout,
+    pub pass_layout: Option<HillLayout>,
 }
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -114,6 +115,16 @@ pub enum CsvView {
     Harvest,
 }
 
+#[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum HillLayout {
+    #[default]
+    Standard,
+    ForestSources,
+    IntervalRecharge,
+}
+
+// Keep legacy watershed parsing closed to the new hill layout.
 #[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PassLayout {
@@ -215,16 +226,46 @@ fn distributed_default() -> bool {
 }
 
 impl Hillslope {
+    pub fn recharge(&self) -> bool {
+        self.schema == RECHARGE_HILL
+    }
+
     pub fn read(file: &Path) -> Result<Self> {
         let mut run: Self = read(file, HILLSLOPE)?;
+        // A schema change is explicit. Never reinterpret a v1 project as recharge.
+        let expected = if run.recharge() {
+            if run
+                .outputs
+                .pass_layout
+                .is_some_and(|v| v != HillLayout::IntervalRecharge)
+            {
+                return Err("hillslope v2 requires interval_recharge".into());
+            }
+            RECHARGE_HILL
+        } else {
+            if run.outputs.pass_layout == Some(HillLayout::IntervalRecharge) {
+                return Err("interval_recharge requires hillslope v2".into());
+            }
+            HILLSLOPE
+        };
         check_header(
             &run.schema,
-            HILLSLOPE,
+            expected,
             &run.run_name,
             &run.unit_system,
             run.years,
         )?;
         let i = &run.inputs;
+        if run.recharge()
+            && (!run.distributed_hydrology
+                || run.outputs.pass.is_none()
+                || run.outputs.totalwatsed3
+                || i.gwcoeff.is_some()
+                || i.pollutants.is_some()
+                || run.water_quality.is_some())
+        {
+            return Err("interval_recharge requires distributed hourly hydrology, a pass destination and no gwcoeff, pollutants, water_quality or totalwatsed3".into());
+        }
         check_snow_precision(i.snow.as_ref(), run.distributed_hydrology)?;
         paths(&[&i.management, &i.slope, &i.climate, &i.soil])?;
         if run.distributed_hydrology
@@ -320,7 +361,7 @@ pub enum SourceSampling {
 #[serde(default, deny_unknown_fields)]
 pub struct Routing {
     pub source_sampling: SourceSampling,
-    pub sediment_mode: SedimentMode,
+    pub sediment_mode: Option<SedimentMode>,
     pub trace_hillslope_sediment: bool,
     pub hillslope_event_threshold_kg: f64,
 }
@@ -509,11 +550,27 @@ impl R3Response {
 }
 
 impl Watershed {
+    pub fn recharge(&self) -> bool {
+        self.schema == RECHARGE_WATERSHED
+    }
+
     pub fn read(file: &Path) -> Result<Self> {
         let mut run: Self = read(file, WATERSHED)?;
+        let expected = if run.recharge() {
+            if run.inputs.gwcoeff.is_some()
+                || run.inputs.pass_layout.is_some()
+                || run.routing.sediment_mode.is_some()
+                || run.outputs.format != Format::Parquet
+            {
+                return Err("recharge requires Parquet with no gwcoeff, pass_layout or sediment_mode override".into());
+            }
+            RECHARGE_WATERSHED
+        } else {
+            WATERSHED
+        };
         check_header(
             &run.schema,
-            WATERSHED,
+            expected,
             &run.run_name,
             &run.unit_system,
             run.years,
@@ -543,12 +600,12 @@ impl Watershed {
         }
         if i.pass_layout == Some(PassLayout::ForestSources) {
             if !matches!(
-                run.routing.sediment_mode,
+                run.routing.sediment_mode.unwrap_or_default(),
                 SedimentMode::Auto | SedimentMode::Daily
             ) {
                 return Err("forest_sources passes require daily sediment".into());
             }
-            run.routing.sediment_mode = SedimentMode::Daily;
+            run.routing.sediment_mode = Some(SedimentMode::Daily);
         }
         run.outputs.channel_sediment.validate()?;
         i.hillslopes_block.sort_unstable_by_key(|h| h.hillslope_id);
