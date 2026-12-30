@@ -1,0 +1,37 @@
+schema: wepp-forest-soil-v2
+frost_and_conductivity_adjustment: true
+ofes:
+- source_key: synthetic-fractional
+  rock_area_fraction: 0.25
+  mineral:
+    name: Mineral control
+    texture: L
+    soil_albedo: 0.16
+    initial_saturation_fraction: 0.75
+    interrill_erodibility_kg_s_m4: 9336240.0
+    rill_erodibility_s_m: 0.0123
+    critical_shear_pa: 1.5848
+    layers:
+    - bottom_mm: 330.0
+      fine_earth_bulk_density_g_cm3: 0.9
+      vertical_ksat_mm_h: 32.4
+      lateral_to_vertical_ratio: 10.0
+      prepared_fc_m3_m3: 0.3841
+      prepared_wp_m3_m3: 0.2002
+      sand_pct: 42.7
+      clay_pct: 14.0
+      organic_matter_pct: 12.5
+      cec_meq_per_100g: 50.0
+      rock_dry_mass_pct: 32.58
+    bottom_boundary:
+      enabled: 1
+      thickness_mm: 10000.0
+      conductivity_mm_h: 0.10
+  specialization:
+    lookup: synthetic-loam-forest
+    land_use: forest
+    texture: loam
+    surface_ksat_mm_h: 100.0
+- source_key: synthetic-outcrop
+  rock_area_fraction: 1.0
+  mineral: null

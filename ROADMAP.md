@@ -8,12 +8,11 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Operator review | Review the [Cedar design](docs/work-packages/20261229_rock_outcrop/r5/README.md) and [national fallback study](docs/work-packages/20261229_rock_soil_builder/rs1/README.md). | Decide on the fallback order, permitted materials, handling of unknown shares, zero-soil receivers and the compact reader. |
-| After approval · R6 | [Joint contracts](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Freeze the survey API, donor scope, provenance, physical boundaries and climate fixtures. | Each producer and reader can reproduce the same decisions, including review cases. |
-| R7–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Develop the survey API and native builder in parallel with climate delivery. Complete RS4 national verification and RS5 project checks. | Account for every national key. A pinned local `disturbed-oss` project passes both climate paths. |
+| Now · R7 | Use the [R6 reference set](docs/work-packages/20261229_rock_outcrop/r6/README.md) for [RS2 service parity and RS3 native derivation](docs/work-packages/20261229_rock_soil_builder/package.md#sequence-and-review-gates). Begin climate preparation independently. | Match the pinned evidence, expose review cases and preserve legacy callers. |
+| R8–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Qualify receiving boundaries and the compact reader. Complete RS4 national verification and RS5 project checks. | Account for every national key. A pinned local `disturbed-oss` project passes both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
-**Review gate** — Keep implementation behind R5 approval and R6 contracts. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
+**Review gate** — Review RS4 exceptions before project integration. Require both soil and climate evidence before R10. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
 
 ## Board rules
 

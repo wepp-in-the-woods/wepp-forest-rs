@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R5 complete · Operator review before R6 · No production changes**
+**29 December 2026 · R6 complete · R7 next · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -52,9 +52,9 @@ Across the 7,942 matched days, 466.78 of the 496.33 mm added by D0 arrived withi
 
 Recommend geological precedence, per-OFE soil assignment and the D0 intact fraction under existing management. Admit lateral water to the remaining mineral area. Force resurfacing only where there is no soil receiver. Keep automatic Armored Bare eligibility unchanged and defer runon partition. Carry the R4d compact reader into R8 with HBP 3.0 and its legacy admission checks. The experimental sidecars support flux replay only.
 
-**Next action** — Operator review before R6. Decide how to handle unresolved mineral and rubble mixtures. The Cedar proxy alone accounts for a reduction of 11.90 t/year in hill supply. Hills 143 and 790 account for 63.1% of the net 24-year proxy effect. Require an explicit source for a substitute profile. Keep production and cross-repository changes on hold.
+**R6 · [Joint contracts and replay](r6/README.md)** — [Survey and soil](r6/soil.md) · [Climate and selection](r6/climate.md) · [Reference manifest](r6/manifest.json). The [national fallback study](../20261229_rock_soil_builder/rs1/study.html) supports local completion before wider borrowing. Restrict last-resort substitutes to identified mineral area and keep them in review. Hold unresolved mixtures. The Cedar Aschoff sensitivity alone reduces hill supply by 11.90 t/year, with hills 143 and 790 accounting for 63.1% of the net proxy effect.
 
-The [national soil study](../20261229_rock_soil_builder/rs1/README.md) is ready for joint review. [Compare the alternatives](../20261229_rock_soil_builder/rs1/study.html) before R6. Prefer the recipient’s mineral geometry and reported fields. Test same-series completion on missing fields first. Keep rubble distinct. The national control is a possible last resort for identified soil. The R5 Aschoff substitution remains an experimental sensitivity.
+**Next action** — R7 starts with RS2 service parity and RS3 native derivation. The survey snapshot contains 1,195 rows and a missing key. Six synthetic climate products passed the actual Forest reader. Begin climate preparation in parallel. Keep the preset unavailable until both paths qualify.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -139,11 +139,11 @@ Use the [R4d measurements](r4d/README.md) in R5. Report hill and watershed costs
 
 Carry the [compact reader](r4d/candidate.patch) into R8 after approval. Preserve exact-zero classification, water timing, gross ledgers, 2.x admission and annual reads by default. No pass-format migration is scheduled.
 
-After R5 approval, establish one integration manifest across soil-data-access, WEPPpy, wepppyo3, cligen-rs and Forest-RS. Pin survey release, source revisions, binary and sidecar digests, package versions, climate fixtures, preset, land-use mapping and schemas. Each repository owns its implementation plan and gates. Link them here. Soil and climate work can proceed in parallel after the contract checkpoint. Require both before R10.
+Use the [R6 integration manifest](r6/manifest.json) and [owner gates](r6/README.md#owners-and-next-steps) across soil-data-access, WEPPpy, wepppyo3, cligen-rs and Forest-RS. Each repository owns its implementation plan and qualification receipt. Require both soil and climate evidence before R10.
 
 | Stage | Ownership and deliverable | Acceptance |
 | --- | --- | --- |
-| R6 | Joint contracts and reference fixtures. Use RS0–RS1 to define the versioned survey API, geological precedence, measured values, units, optionality, donor rules and fallback errors. Define mapping provenance, climate profiles and migration. | The same fixtures have unambiguous expected service, producer and reader results, including unsupported combinations. |
+| [R6 complete](r6/README.md) | Joint contracts and reference fixtures. Use RS0–RS1 to define the versioned survey API, geological precedence, measured values, units, optionality, donor rules and fallback errors. Define mapping provenance, climate profiles and migration. | The same fixtures have unambiguous expected service, producer and reader results, including unsupported combinations. |
 | R7 | **soil-data-access** delivers the revised survey profile. **wepppyo3** classifies materials before defaults and Rosetta. **WEPPpy** acquires evidence, versions the cache, maps it to OFEs and writes profiles. | RS2–RS4 verify API parity and national coverage including 61829, 61859, soil over R, weathered contacts, multiple restrictions, zero conductivity and incomplete surveys. Unaffected units preserve their results. |
 | R8 | **Forest-RS** implements accepted receiving boundaries, specialization, retention, root, frost, energy, transport and erosion accounting. | Match accepted R2–R3 controls, including zero soil and fractional endpoints. Verify mineral-area identity, restart, budgets and R4d reader parity. |
 | R9 | **WEPPpy** integrates the revised Disturbed land-use mapping, the native producer and preparation with **Climate NoDb** and the paired executable inventories below. | Independent soil and climate fixtures reach actual hill and watershed inputs. Check stale caches, rebuilds, forks and output identity. |
@@ -161,7 +161,7 @@ After R5 approval, establish one integration manifest across soil-data-access, W
 
 **Existing work.** WEPPpy branch `docs/cligen-rs-integration` contains the [CLIGEN-01 plan and implementation](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/work-packages/20261223_cligen_rs_integration/package.md). The [selection contract](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/schemas/cligen-executable-selection-contract.md) already pins generator and observed input policy at creation. Its daily mapping retains raw v2 and stages selected text. Extend this path through NoDb to the **effective typed climate consumed** by Forest. Reporting Parquet and a raw generator artifact do not establish what ran.
 
-**Recommended user choices for the new preset.** Present named controls. Keep product versions, input profiles and generated schema versions independent. These are proposed labels pending operator review.
+**Recommended user choices for the new preset.** Present named controls. Keep product versions, input profiles and generated schema versions independent. The [R6 selection contract](r6/climate.md) pins the labels and effective paths for qualification.
 
 | Builder choice | Prepared weather per series | CLIGEN-RS generation profile | Forest input |
 | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ Use [Forest's MELODIST H4 calculation](../../run-files/v1/README.md#hourly-humid
 | Daymet | Supply the original positive `vp_pa` with `daily_vp_v1`. Reuse CLIGEN-RS's existing conversion under constant daily vapor pressure. | RHmax = min(100, 100 × VP / es(Tmin)). RHmin = min(100, 100 × VP / es(Tmax)). Mark both as derived. |
 | Historic PRISM | Convert VPDmin and VPDmax to Pa using declared units. Prepare both RH columns in WEPPpy and bind `melodist_h4_v1`. | RHmax = 100 × (1 − VPDmin / es(Tmin)). RHmin = 100 × (1 − VPDmax / es(Tmax)). |
 
-For PRISM, carry the [D7a endpoint exception](../20261227_subsurface_hydrology/d7a/prism/h4.py) as a candidate for R6 review. Flag reversed deficits and impossible RH pairs. Where the approved exception applies, derive both endpoints from the day's mean dew point using VP = es(Tdew), log the date, original values, reason and replacement, and report the frequency. Reject missing source fields or unresolved pairs. Never silently substitute a dew-point-only series. Preserve the historical experiment separately from the proposed producer policy.
+For PRISM, carry the [D7a endpoint exception](../20261227_subsurface_hydrology/d7a/prism/h4.py) into qualification as specified in R6. Flag reversed deficits and impossible RH pairs. Where the R6 exception applies, derive both endpoints from the day's mean dew point using VP = es(Tdew), log the date, original values, reason and replacement, and report the frequency. Reject missing source fields or unresolved pairs. Never silently substitute a dew-point-only series. Preserve the historical experiment separately from the proposed producer policy.
 
 **Acceptance.** Check `0 < rhmin_pct ≤ rhmax_pct ≤ 100` and the method in every effective hill and channel artifact, including padded dates. Compare v2 and v3 pairs on the same daily source. Hold scalar dew point and air temperature fixed while varying a valid RH pair in a wet near-freezing fixture. Verify the predicted H4 vapor pressure and Harder–Pomeroy partition independently, including the receiving day's pair after midnight. Verify unchanged daily melt and ET inputs. Distinguish source-provided, derived, saturation-capped and exception days in receipts.
 
@@ -232,4 +232,4 @@ The operator settled three requirements on 29 December 2026. Preserve existing v
 | Revised map and preset | Use a versioned derivative of disturbed-rs for disturbed-oss. Review armor eligibility on natural Bare after R3. Keep forest selections intact. | R6 |
 | Deployment and acceptance | Confirm Forest target and owner, Blackwood protection margins, cost budget and independent validation basin. | Before R10 packaging |
 
-These recommendations remain open for review. This roadmap schedules work and makes no change to production defaults.
+The [R6 contracts](r6/README.md) record the implementation choices for the earlier decision points above. Deployment, real donor sampling and unresolved material treatments remain open. Production defaults are unchanged.

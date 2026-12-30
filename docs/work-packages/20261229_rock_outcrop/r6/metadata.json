@@ -1,0 +1,562 @@
+{
+  "dataset": "SSURGO",
+  "release": "2026-10-01",
+  "profile": "forest-survey-v1",
+  "source_sha256": "b971fea0a1a40cad85a28b24b33eaeef1a850723cb993a2260a7f37548df11a2",
+  "max_mukeys": 64,
+  "tables": {
+    "mapunit": {
+      "key": "mukey",
+      "fields": {
+        "mukey": [
+          "id",
+          null
+        ],
+        "lkey": [
+          "id",
+          null
+        ],
+        "musym": [
+          "TEXT",
+          null
+        ],
+        "muname": [
+          "TEXT",
+          null
+        ],
+        "mukind": [
+          "TEXT",
+          null
+        ],
+        "mustatus": [
+          "TEXT",
+          null
+        ]
+      }
+    },
+    "legend": {
+      "key": "lkey",
+      "fields": {
+        "lkey": [
+          "id",
+          null
+        ],
+        "areasymbol": [
+          "TEXT",
+          null
+        ],
+        "areaname": [
+          "TEXT",
+          null
+        ]
+      }
+    },
+    "component": {
+      "key": "cokey",
+      "fields": {
+        "cokey": [
+          "id",
+          null
+        ],
+        "mukey": [
+          "id",
+          null
+        ],
+        "compname": [
+          "TEXT",
+          null
+        ],
+        "compkind": [
+          "TEXT",
+          null
+        ],
+        "majcompflag": [
+          "TEXT",
+          null
+        ],
+        "comppct_l": [
+          "INTEGER",
+          "percent"
+        ],
+        "comppct_r": [
+          "INTEGER",
+          "percent"
+        ],
+        "comppct_h": [
+          "INTEGER",
+          "percent"
+        ],
+        "localphase": [
+          "TEXT",
+          null
+        ],
+        "otherph": [
+          "TEXT",
+          null
+        ],
+        "drainagecl": [
+          "TEXT",
+          null
+        ],
+        "hydgrp": [
+          "TEXT",
+          null
+        ],
+        "hydricrating": [
+          "TEXT",
+          null
+        ],
+        "taxorder": [
+          "TEXT",
+          null
+        ],
+        "taxsuborder": [
+          "TEXT",
+          null
+        ],
+        "taxclname": [
+          "TEXT",
+          null
+        ],
+        "albedodry_l": [
+          "REAL",
+          null
+        ],
+        "albedodry_r": [
+          "REAL",
+          null
+        ],
+        "albedodry_h": [
+          "REAL",
+          null
+        ]
+      }
+    },
+    "corestrictions": {
+      "key": "corestrictkey",
+      "fields": {
+        "reskind": [
+          "TEXT",
+          null
+        ],
+        "reshard": [
+          "TEXT",
+          null
+        ],
+        "resdept_l": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "resdept_r": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "resdept_h": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "resdepb_l": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "resdepb_r": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "resdepb_h": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "resthk_l": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "resthk_r": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "resthk_h": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "cokey": [
+          "id",
+          null
+        ],
+        "corestrictkey": [
+          "id",
+          null
+        ]
+      }
+    },
+    "chorizon": {
+      "key": "chkey",
+      "fields": {
+        "chkey": [
+          "id",
+          null
+        ],
+        "cokey": [
+          "id",
+          null
+        ],
+        "hzname": [
+          "TEXT",
+          null
+        ],
+        "desgnmaster": [
+          "TEXT",
+          null
+        ],
+        "desgnmasterprime": [
+          "TEXT",
+          null
+        ],
+        "hzdept_l": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "hzdept_r": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "hzdept_h": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "hzdepb_l": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "hzdepb_r": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "hzdepb_h": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "hzthk_l": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "hzthk_r": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "hzthk_h": [
+          "INTEGER",
+          "centimeters"
+        ],
+        "sandtotal_l": [
+          "REAL",
+          "percent"
+        ],
+        "sandtotal_r": [
+          "REAL",
+          "percent"
+        ],
+        "sandtotal_h": [
+          "REAL",
+          "percent"
+        ],
+        "silttotal_l": [
+          "REAL",
+          "percent"
+        ],
+        "silttotal_r": [
+          "REAL",
+          "percent"
+        ],
+        "silttotal_h": [
+          "REAL",
+          "percent"
+        ],
+        "claytotal_l": [
+          "REAL",
+          "percent"
+        ],
+        "claytotal_r": [
+          "REAL",
+          "percent"
+        ],
+        "claytotal_h": [
+          "REAL",
+          "percent"
+        ],
+        "dbthirdbar_l": [
+          "REAL",
+          "grams per cubic centimeter"
+        ],
+        "dbthirdbar_r": [
+          "REAL",
+          "grams per cubic centimeter"
+        ],
+        "dbthirdbar_h": [
+          "REAL",
+          "grams per cubic centimeter"
+        ],
+        "om_l": [
+          "REAL",
+          "percent"
+        ],
+        "om_r": [
+          "REAL",
+          "percent"
+        ],
+        "om_h": [
+          "REAL",
+          "percent"
+        ],
+        "ksat_l": [
+          "REAL",
+          "micrometers per second"
+        ],
+        "ksat_r": [
+          "REAL",
+          "micrometers per second"
+        ],
+        "ksat_h": [
+          "REAL",
+          "micrometers per second"
+        ],
+        "awc_l": [
+          "REAL",
+          "centimeters per centimeter"
+        ],
+        "awc_r": [
+          "REAL",
+          "centimeters per centimeter"
+        ],
+        "awc_h": [
+          "REAL",
+          "centimeters per centimeter"
+        ],
+        "wthirdbar_l": [
+          "REAL",
+          "percent"
+        ],
+        "wthirdbar_r": [
+          "REAL",
+          "percent"
+        ],
+        "wthirdbar_h": [
+          "REAL",
+          "percent"
+        ],
+        "wfifteenbar_l": [
+          "REAL",
+          "percent"
+        ],
+        "wfifteenbar_r": [
+          "REAL",
+          "percent"
+        ],
+        "wfifteenbar_h": [
+          "REAL",
+          "percent"
+        ],
+        "wsatiated_l": [
+          "INTEGER",
+          "percent"
+        ],
+        "wsatiated_r": [
+          "INTEGER",
+          "percent"
+        ],
+        "wsatiated_h": [
+          "INTEGER",
+          "percent"
+        ],
+        "cec7_l": [
+          "REAL",
+          "milliequivalents per 100 grams"
+        ],
+        "cec7_r": [
+          "REAL",
+          "milliequivalents per 100 grams"
+        ],
+        "cec7_h": [
+          "REAL",
+          "milliequivalents per 100 grams"
+        ],
+        "fraggt10_l": [
+          "INTEGER",
+          "percent"
+        ],
+        "fraggt10_r": [
+          "INTEGER",
+          "percent"
+        ],
+        "fraggt10_h": [
+          "INTEGER",
+          "percent"
+        ],
+        "frag3to10_l": [
+          "INTEGER",
+          "percent"
+        ],
+        "frag3to10_r": [
+          "INTEGER",
+          "percent"
+        ],
+        "frag3to10_h": [
+          "INTEGER",
+          "percent"
+        ],
+        "kwfact": [
+          "TEXT",
+          null
+        ],
+        "kffact": [
+          "TEXT",
+          null
+        ],
+        "sandvf_l": [
+          "REAL",
+          "percent"
+        ],
+        "sandvf_r": [
+          "REAL",
+          "percent"
+        ],
+        "sandvf_h": [
+          "REAL",
+          "percent"
+        ],
+        "sieveno10_l": [
+          "REAL",
+          "percent"
+        ],
+        "sieveno10_r": [
+          "REAL",
+          "percent"
+        ],
+        "sieveno10_h": [
+          "REAL",
+          "percent"
+        ]
+      }
+    },
+    "chfrags": {
+      "key": "chfragskey",
+      "fields": {
+        "fragvol_l": [
+          "INTEGER",
+          "percent"
+        ],
+        "fragvol_r": [
+          "INTEGER",
+          "percent"
+        ],
+        "fragvol_h": [
+          "INTEGER",
+          "percent"
+        ],
+        "fragkind": [
+          "TEXT",
+          null
+        ],
+        "fragsize_l": [
+          "INTEGER",
+          "millimeters"
+        ],
+        "fragsize_r": [
+          "INTEGER",
+          "millimeters"
+        ],
+        "fragsize_h": [
+          "INTEGER",
+          "millimeters"
+        ],
+        "fragshp": [
+          "TEXT",
+          null
+        ],
+        "fraground": [
+          "TEXT",
+          null
+        ],
+        "fraghard": [
+          "TEXT",
+          null
+        ],
+        "chkey": [
+          "id",
+          null
+        ],
+        "chfragskey": [
+          "id",
+          null
+        ]
+      }
+    },
+    "chtexturegrp": {
+      "key": "chtgkey",
+      "fields": {
+        "texture": [
+          "TEXT",
+          null
+        ],
+        "stratextsflag": [
+          "TEXT",
+          null
+        ],
+        "rvindicator": [
+          "TEXT",
+          null
+        ],
+        "texdesc": [
+          "TEXT",
+          null
+        ],
+        "chkey": [
+          "id",
+          null
+        ],
+        "chtgkey": [
+          "id",
+          null
+        ]
+      }
+    },
+    "chtexture": {
+      "key": "chtkey",
+      "fields": {
+        "texcl": [
+          "TEXT",
+          null
+        ],
+        "lieutex": [
+          "TEXT",
+          null
+        ],
+        "chtgkey": [
+          "id",
+          null
+        ],
+        "chtkey": [
+          "id",
+          null
+        ]
+      }
+    },
+    "chtexturemod": {
+      "key": "chtexmodkey",
+      "fields": {
+        "texmod": [
+          "TEXT",
+          null
+        ],
+        "chtkey": [
+          "id",
+          null
+        ],
+        "chtexmodkey": [
+          "id",
+          null
+        ]
+      }
+    }
+  }
+}

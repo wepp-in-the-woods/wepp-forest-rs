@@ -1,0 +1,149 @@
+{
+  "inputs": {
+    "ca046006.par": "ca38c64beae76a87aab3a3b2c66c1ecc165a34c6a79b76b3d20b45180b255351",
+    "daily.prn.parquet": "0d42ef0b1eca0c0c4afc7487ad13852a8d2c9ca0cbeb081690b230fe138ef4d0",
+    "hourly.parquet": "a0a8cf41a34f97c7785403235236d97d7bdcf5a154af69b13ac9ed1f7eaeb7b9",
+    "inp.yaml": "6742b420fe7f4cb3f3290066dbbec816024a2a79e0ce10b2e2ff0c81cb0f8819"
+  },
+  "series": {
+    "gridMET": {
+      "method": "melodist_h4_v1",
+      "counts": {
+        "provided": 731
+      },
+      "examples": [
+        [
+          "2019-01-01",
+          45.0,
+          85.0,
+          "provided"
+        ],
+        [
+          "2019-01-02",
+          46.0,
+          86.0,
+          "provided"
+        ],
+        [
+          "2019-01-03",
+          47.0,
+          87.0,
+          "provided"
+        ],
+        [
+          "2020-02-29",
+          49.0,
+          89.0,
+          "provided"
+        ]
+      ],
+      "v2": {
+        "config": "c0eedcd2c55d257a4867be32ea60fda6831610387073ef9a7420189adb996b91",
+        "prepared": "ef7fe7448e3b56d14dbac1895f15b2d03c44fdfacc7fd3ed19ef7f5569f4719f",
+        "product": "22248a999c73acd5750cfec56f7395b2c872b9484877e033b4ac34b0fe474574"
+      },
+      "v3": {
+        "config": "419a2f45b8610990339fafe07da402ccc6c42c4dd281fe11122837f7810fe4fb",
+        "prepared": "ef7fe7448e3b56d14dbac1895f15b2d03c44fdfacc7fd3ed19ef7f5569f4719f",
+        "product": "465cc11e5dc85c9871c08d1fed8b19d58bfab076f618c17aeb9d2c1b422cce61"
+      }
+    },
+    "Daymet": {
+      "method": "daily_vp_v1",
+      "counts": {
+        "derived": 366,
+        "capped": 365
+      },
+      "examples": [
+        [
+          "2019-01-01",
+          40.25215858001599,
+          79.67160394028852,
+          "derived"
+        ],
+        [
+          "2019-01-02",
+          54.70382629684987,
+          100.0,
+          "capped"
+        ],
+        [
+          "2019-01-03",
+          79.9793441041536,
+          79.9793441041536,
+          "derived"
+        ],
+        [
+          "2020-02-29",
+          41.47426086452109,
+          80.28046338752354,
+          "derived"
+        ]
+      ],
+      "v2": {
+        "config": "73e7335a5a156991e37657adf10388a47796a262b64ca6db983878f39f244ad5",
+        "prepared": "2433a4c7d526c142905d552482a324ecd5768830feb1fef3ed437778138e3815",
+        "product": "e2ea669ff72b415c528d22ffb4ac7635fa542997e240b96902d4518b536a1cc3"
+      },
+      "v3": {
+        "config": "5c887161cdfc54c87b2057588e99867301fe4620c3eecfb319f516730b9af57e",
+        "prepared": "2433a4c7d526c142905d552482a324ecd5768830feb1fef3ed437778138e3815",
+        "product": "4409969ff49b3fc272281676aac16eeb3bb538d95830de0936171705f14e1b6c"
+      }
+    },
+    "PRISM": {
+      "method": "melodist_h4_v1",
+      "counts": {
+        "derived": 729,
+        "invalid_pair": 1,
+        "reversed": 1
+      },
+      "examples": [
+        [
+          "2019-01-01",
+          69.04244783337775,
+          89.78755458013929,
+          "derived"
+        ],
+        [
+          "2019-01-02",
+          54.70382629684987,
+          100.0,
+          "invalid_pair"
+        ],
+        [
+          "2019-01-03",
+          100.0,
+          100.0,
+          "reversed"
+        ],
+        [
+          "2020-02-29",
+          76.41042554571416,
+          92.38972988375151,
+          "derived"
+        ]
+      ],
+      "v2": {
+        "config": "c0eedcd2c55d257a4867be32ea60fda6831610387073ef9a7420189adb996b91",
+        "prepared": "1129d1f00971a937ed5ce4b971e352786cd57829589e7e15cfd26a86c7baa4b2",
+        "product": "105beffd846ef089dcca07f40514af6534e98e422b44e2a31e20759b216bd0b2"
+      },
+      "v3": {
+        "config": "419a2f45b8610990339fafe07da402ccc6c42c4dd281fe11122837f7810fe4fb",
+        "prepared": "1129d1f00971a937ed5ce4b971e352786cd57829589e7e15cfd26a86c7baa4b2",
+        "product": "3a15fc3d02efa9bb0815a9a116bc16a9ce9c7a2519e5eedb5a11c620ab1e1d55"
+      }
+    }
+  },
+  "pressure_pa_and_snow_mm": [
+    [
+      394.2041417944914,
+      0.9890636427033579
+    ],
+    [
+      591.3062126917372,
+      0.5415491000695543
+    ]
+  ]
+}

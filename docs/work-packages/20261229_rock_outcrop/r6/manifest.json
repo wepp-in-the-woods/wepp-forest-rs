@@ -1,0 +1,90 @@
+{
+  "schema": "disturbed-oss-integration-v1",
+  "status": "reference_only",
+  "date": "2026-12-29",
+  "sources": {
+    "soil-data-access": {
+      "revision": "900a13abced8ad1193a88aca4694f848286a2b94",
+      "version": "0.1.0"
+    },
+    "wepppy": {
+      "revision": "74df7e3d8f42340ac149d0cae5ccb1b2ca3736b6",
+      "version": "source"
+    },
+    "wepppy-cligen-plan": {
+      "revision": "8ef9d509036927523a30d0d23fdbe23dd554459d",
+      "version": "source"
+    },
+    "wepppyo3": {
+      "revision": "9a3b669cb6fda8afb36c900f1d3eba4262f4236c",
+      "version": "forest_soils 0.1.0 API 1 + rosetta-ptf 0.1.0"
+    },
+    "cligen-rs": {
+      "revision": "b63800b2508e8d12de19f2d2cb5185458393a43f",
+      "version": "6.0.1"
+    },
+    "wepp-forest-rs": {
+      "revision": "62cfc4b491e591473e6045485d817d347f3e1171",
+      "version": "1.3.3"
+    }
+  },
+  "environment": {
+    "python": "3.12.3",
+    "pyarrow": "26.0.1",
+    "rustc": "rustc 1.92.0 (ded5c06cf 2025-12-08)"
+  },
+  "survey": {
+    "dataset": "SSURGO",
+    "release": "2026-10-01",
+    "profile": "forest-survey-v1",
+    "source_sha256": "b971fea0a1a40cad85a28b24b33eaeef1a850723cb993a2260a7f37548df11a2",
+    "max_mukeys": 64
+  },
+  "preset": {
+    "name": "disturbed-oss",
+    "mapping": "disturbed-oss-v1",
+    "soil": "wepp-forest-soil-v2",
+    "builder": "forest_soils API 2",
+    "policy": "rock-mineral-v1",
+    "pass": "interval_recharge/3.0",
+    "default": "daily",
+    "profiles": {
+      "daily": [
+        "observed_parquet_v1",
+        2,
+        "smoothed"
+      ],
+      "hourly": [
+        "observed_hourly_parquet_v1",
+        3,
+        "bounded_smooth_v1"
+      ]
+    }
+  },
+  "binary_sha256": {
+    "cligen": "7eee9018335c944965ea3c0f9b09a9f3283e34b5c98980480229ea03bcd74a7f",
+    "forest": "01de514210292bd0d59472ee76f80845288ce5a17b335cbd866c718c6ba8e449",
+    "hill": "e9b8887ee134091758bef93e820b3978f49e2913491e18277f8ecb23d016f565",
+    "watershed": "e9b8887ee134091758bef93e820b3978f49e2913491e18277f8ecb23d016f565",
+    "forest_soils": "3d247520242bdbdca732cf7631e16773d53b86d58b248ffcb9643ad7b9c8e1bc"
+  },
+  "control_7778_sha256": "7f1d172337ac065f5024ae9b32549579edde895c8a3b065ec00466b39cef9954",
+  "artifacts": {
+    "boundary.soil.yaml": "9d20f83fb810c25f9d86c7af22ae07055cd8ac37a2246a233e0f308ca7c42145",
+    "cases.json": "02338842fbf750df9233d69bd5d723e967efc25e21894da38881439517a38b1c",
+    "check.py": "16f24ddf3920001b593bc3d278fcdbb6220a732682ad72ff2a1214083fa7c9eb",
+    "mapping.json": "0692c573bb9b675075d68be51facf312d52548683c242bdd0b7d412faefae48f",
+    "metadata.json": "e44631f6520997148f35307eebcaf9d037851d940d8002adf8def4045e61bad8",
+    "pins/cligen.json": "a585ae002e2bc49f0747194cd523eea52274fb0a7c946ab63d19a9549f4e2cdb",
+    "pins/forest.json": "3fbc90b45deaa1f478fdc3da09903753ed03a5fd19dbaa84d8697fbc4978a0eb",
+    "pins/generator-sidecar.json": "100161be2855b97626e33ccdba192226a62f912cc2a0411bd45a91b522cdeb3a",
+    "pins/hill.json": "56407df8ae0bfca08355550c41a16c05f1911d91f3ada511f6599598a8f5bd24",
+    "pins/watershed.json": "24a0be5b8f4cbafa711e70f082a7b7c18af1a7b48f91ecc431852088dd969778",
+    "reader.rs": "8e0c8f71025c0239604d3e0ee1aea0a9b36dc7c6ac9e601d14dae8348ea632d0",
+    "request.json": "8204422c75a8052626225c0b17e23934c1586835b16864b8c4e4af7a392e065b",
+    "survey.json": "d0bd097ac1b2180b6dd4c1b5c7a147c59b070d2873055308666a3c6c7967bcc3",
+    "survey.py": "f5050233ca8e2c7abdddc8a9a6ce08c5ec3ed4659e3dd0d5d31f709a2cbf267f",
+    "weather.json": "f951a5e1c9f4af08c7bbe8a8fdfea5f47cf3ddeda322d879041606953a8802df",
+    "weather.py": "011f8c2ac3035f1c81a5b99a0bf97acafd00f8a15fac32357892935152dd08d0"
+  }
+}

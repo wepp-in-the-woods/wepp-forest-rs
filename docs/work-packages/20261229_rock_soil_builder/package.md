@@ -1,6 +1,6 @@
 # RS · National rock and mineral soil builder
 
-**29 December 2026 · RS1 complete · Operator review before R6 · No production changes**
+**29 December 2026 · R6 reference ready · RS2 and RS3 next · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Rock outcrop campaign](../20261229_rock_outcrop/package.md) · [Cedar decision](../20261229_rock_outcrop/r5/README.md) · [National coverage explorer](rs0/coverage.html) · [RS0 evidence](rs0/README.md) · [Planning counts](scope.csv) · [SQL](scope.sql)
 
@@ -14,7 +14,7 @@ Use the same native builder for a project and for the national exercise. Keep on
 
 **RS1 finding** — [Interactive fallback study](rs1/study.html) · [Decisions and replay](rs1/README.md). Across 60,194 matched transfers, local same-series profiles recovered plant-available water with 22.1 mm mean absolute error, compared with 31.3 mm outside the survey and 67.9 mm for one national profile. Of 49,547 map units containing a positive identified soil share without horizons, 4,311 lack a complete in-unit candidate. Potential donor counts are an upper bound on coverage. A profile does not authorize converting the rest of a mixture to soil.
 
-**Next action** — Stop for operator review of RS1 together with R5. Decide whether to allow a traceable last-resort profile for identified mineral soil after same-series and survey choices, and when an unresolved mixture must stop a project. Preserve known fields and cap transfers at mapped contacts. The operator has approved revising the soil-data API. Freeze the scientific rules and fixtures in R6 before service and native implementation.
+**Next action** — Start RS2 and RS3 from the [joint reference set](../20261229_rock_outcrop/r6/README.md) and [survey and soil rules](../20261229_rock_outcrop/r6/soil.md). The last-resort profile applies only to identified mineral soil and remains subject to review. Report rubble and incomplete shares separately. Reconcile all exceptions at RS4 before project integration.
 
 ## Why a national build
 
@@ -56,7 +56,7 @@ The [query](scope.sql) starts from the map-unit table. It uses name prefixes onl
 | RS4 · Comprehensive build | Run the release builder on every national key in bounded, resumable partitions. Resolve or explain every failure class. Rebuild the complete catalog after rule changes. | One terminal status per source key. Reconcile profile hashes, material shares, restrictions, provenance and unsupported reasons across all partitions. Publish national results and independently replay a stratified sample through the API. **Review exceptions before integration.** |
 | RS5 · Project verification | Exercise the approved profiles through R7–R10 with the Forest-RS reader, Disturbed specialization and NoDb. | Reproduce representative regional projects, mixed OFEs, manual edits, exports and restart. Hand off the catalog, compatibility matrix and open exceptions for R11–R15. Deployment remains under the parent campaign. |
 
-RS2 and RS3 share R6 fixtures and can proceed in parallel after approval. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.
+RS2 and RS3 share R6 fixtures and can proceed in parallel. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.
 
 ## Material decisions to test in RS1
 
@@ -73,7 +73,7 @@ For donor tests, mask measured fields individually and in realistic missing comb
 
 Use the [soil-data-access checkout](https://github.com/rogerlew/soil-data-access/tree/900a13abced8ad1193a88aca4694f848286a2b94) at `/workdir/soil-data-access`. Its [current catalog](https://github.com/rogerlew/soil-data-access/blob/900a13abced8ad1193a88aca4694f848286a2b94/contracts/runtime-query-catalog.json) supports five fixed query families. For example, the restriction response contains only COKEY and kind. The existing component response lacks component kind and major status. A client cannot reconstruct missing depths or child identities from this projection.
 
-**Proposed interface for R6.** The [v1 metadata schema](https://github.com/rogerlew/soil-data-access/blob/900a13abced8ad1193a88aca4694f848286a2b94/contracts/metadata.schema.json) rejects additional fields. Keep `GET /v1/metadata`, `POST /Tabular/post.rest` and the `wepppy-json-v1` query shapes unchanged. Advertise survey capabilities and batch limits through a proposed `GET /v2/metadata`. Use a typed `POST /v2/survey` request with dataset, immutable release and a bounded MUKEY list. Return survey evidence independent of Forest-RS choices. A client requiring this evidence must report an unavailable capability if only v1 is offered.
+**R6 [service contract](../20261229_rock_outcrop/r6/soil.md#service-contract).** The [v1 metadata schema](https://github.com/rogerlew/soil-data-access/blob/900a13abced8ad1193a88aca4694f848286a2b94/contracts/metadata.schema.json) rejects additional fields. Keep `GET /v1/metadata`, `POST /Tabular/post.rest` and the `wepppy-json-v1` query shapes unchanged. Advertise survey capabilities and batch limits through `GET /v2/metadata`. Use a typed `POST /v2/survey` request with dataset, immutable release and a bounded MUKEY list. Return survey evidence independent of Forest-RS choices. A client requiring this evidence must report an unavailable capability if only v1 is offered.
 
 Freeze the endpoint names, schemas, fixtures and error semantics in soil-data-access before implementation. Audit the importer and database columns first. Where the old projection discarded fields, stage a new immutable import from the original release. Check `component.compkind`, `component.majcompflag`, `corestrictions.reskind` and `corestrictions.resdept_r` explicitly. Test one component with multiple restrictions, horizons and fragment rows to catch joins that duplicate component percentages.
 
@@ -102,4 +102,4 @@ Run bulk builds locally from partitioned data. Avoid per-key network calls and m
 - Require zero silent drops, duplicate outputs, unexplained failures, invented bedrock soil or lost measured zeros. Each supported build must satisfy ordered depths, finite values, consistent retention and pore limits, correct fragment accounting and valid material shares. Show unchanged controls and explain each difference against the pinned producer. Preserve unresolved keys in the denominator.
 - Include Cedar 61825, 61829, 61859 and 61718, Blackwood 1652136 and 464804, and both watersheds' full inventories. Add diverse independent regions and all rare failure classes. Test bare and forest cover, no exposure, partial and complete exposure, shallow contacts, multiple restrictions, mixed disturbed treatments, ties, missing evidence and existing water and urban paths.
 - Generate an interactive national summary with filters by survey area, material, fallback and status. Link failures to representative source rows and decisions, with downloadable counts, uncertainty summaries and replay instructions. Publish the first failing key and field for each discrepancy. Have an independent check reconstruct expected source records directly from the GeoPackage.
-- Before R6, review classification precedence, allowed donors, treatment of incomplete shares and rubble, and the versioned API. Before deployment, require installed producer and reader identities, linked verification receipts and the parent campaign's rollback review.
+- Use R6 to verify classification precedence, allowed donors, handling of incomplete shares and rubble, and the versioned API. Before deployment, require installed producer and reader identities, linked verification receipts and the parent campaign's rollback review.

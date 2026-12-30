@@ -1,0 +1,109 @@
+{
+  "binary_name": "wepp_forest_rs_261228",
+  "binary_role": "watershed",
+  "built_utc": "2026-12-29T07:05:08Z",
+  "features": {
+    "channel_sediment_daily_supported": true,
+    "climate_hourly_air": [
+      "bounded_smooth_v1"
+    ],
+    "climate_hourly_humidity": [
+      "melodist_h4_v1",
+      "linear_vpd_v1"
+    ],
+    "climate_parquet_version": 2,
+    "climate_parquet_versions": [
+      2,
+      3
+    ],
+    "default_distributed_hydrology": true,
+    "default_hbp_profile": "interval_recharge",
+    "default_hourly_temperature": "smoothed",
+    "default_snow_precipitation_phase": "harder_pomeroy_hourly",
+    "default_snowpack_model": "single_layer_hourly",
+    "harder_pomeroy_hourly_requires": "single_layer_hourly",
+    "hbp_calendar_policy": "wepp-gregorian-v1",
+    "hbp_pass_family": "H*.hbp",
+    "hbp_read_profiles": [
+      {
+        "day_minor": 0,
+        "major": 3,
+        "minor": 0,
+        "producer": "wepp-forest-rs/interval-recharge-v1"
+      }
+    ],
+    "hbp_schema_major": 2,
+    "hbp_schema_minor": 2,
+    "hbp_supported": true,
+    "hbp_write_profiles": [
+      {
+        "day_minor": 0,
+        "major": 3,
+        "minor": 0,
+        "producer": "wepp-forest-rs/interval-recharge-v1"
+      }
+    ],
+    "hillslope_sediment_event_threshold_supported": true,
+    "hillslope_sediment_tracing_supported": true,
+    "hillslope_sediment_tracing_version": 1,
+    "hillslope_watbal_aggregation": "mofe-water-v2",
+    "hillslope_watbal_file": "H.wat.annual.parquet",
+    "hillslopes_attempt_all": true,
+    "hillslopes_progress": "jsonl-v1",
+    "hillslopes_threads_max": 16,
+    "hourly_temperature_methods": [
+      "smoothed",
+      "legacy_hrtmp"
+    ],
+    "mofe_supported": true,
+    "parquet_field_definitions": 1,
+    "phosphorus_txt_supported": false,
+    "pollutants_hbp_schema": "2.3",
+    "pollutants_supported": true,
+    "pollutants_version": 1,
+    "recharge_schemas": {
+      "channel": "wepp-forest-channel-groundwater-v2",
+      "gauge": "wepp-forest-gauge-groundwater-v2",
+      "hill": "wepp-forest-hillslope-runfile-v2",
+      "interval": "wepp-forest-gauge-interval-v2",
+      "ledger": "wepp-forest-reach-groundwater-v1",
+      "projection": "wepp-forest-hill-recharge-v1",
+      "restart": "wepp-forest-recharge-restart-v2",
+      "watershed": "wepp-forest-watershed-runfile-v3"
+    },
+    "reporting_generation": "H.reporting.json",
+    "run_file_format": "toml",
+    "run_file_schemas": {
+      "hillslope": "wepp-forest-hillslope-runfile-v1",
+      "watershed": "wepp-forest-watershed-runfile-v1"
+    },
+    "run_file_version": 1,
+    "single_user_defined_inputs_supported": false,
+    "snow_albedo_supported": true,
+    "snow_precipitation_phases": [
+      "legacy_rst",
+      "harder_pomeroy_hourly"
+    ],
+    "snowpack_models": [
+      "legacy_forest",
+      "single_layer_hourly"
+    ],
+    "soil_export_format": "7778",
+    "soil_yaml_schema": "wepp-forest-soil-v1",
+    "totalwatsed3_inline": true,
+    "totalwatsed3_schema": "wepp-forest-totalwatsed3-v1",
+    "totalwatsed3_standalone": true,
+    "totalwatsed3_subset": "wepp-forest-totalwatsed3-subset-v1",
+    "wq_daily_schema": "wepp-forest-wq-daily-v2",
+    "wq_supported": true
+  },
+  "release_tag": "261228",
+  "schema": "wepp-binary-release-metadata-v1",
+  "sha256": "e9b8887ee134091758bef93e820b3978f49e2913491e18277f8ecb23d016f565",
+  "source_branch": "feature/distributed-hillslope-hydrology",
+  "source_commit": "831319f345e8c61b3eded8a455f5c3ad26746e1b",
+  "source_repo": "wepp-in-the-woods/wepp-forest-rs",
+  "validation": {
+    "status": "candidate"
+  }
+}
