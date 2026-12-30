@@ -1,0 +1,96 @@
+{
+  "acquisition": {
+    "blocks": [
+      {
+        "bytes": 207652,
+        "key": "32cbb05ad3aa8116212b85e7d05bc66883e4974350ad4aa686694c897577cb2e",
+        "params": {
+          "cell_selection": "nearest",
+          "elevation": "nan",
+          "end_date": "2019-12-31",
+          "hourly": "temperature_2m",
+          "latitude": "38.9",
+          "longitude": "-120.0",
+          "models": "era5_land",
+          "start_date": "2019-01-01",
+          "timezone": "GMT"
+        },
+        "sha256": "a02fe7962c9351fa54e4780fbcf4700ef0a0997f5d82a0a5f8f4e0821dbf3dee"
+      },
+      {
+        "bytes": 208413,
+        "key": "59a2dd500fa22fd3b065ac5ba437e88bfd79e2069a759c5968b6890991f0ef2c",
+        "params": {
+          "cell_selection": "nearest",
+          "elevation": "nan",
+          "end_date": "2020-12-31",
+          "hourly": "temperature_2m",
+          "latitude": "38.9",
+          "longitude": "-120.0",
+          "models": "era5_land",
+          "start_date": "2020-01-01",
+          "timezone": "GMT"
+        },
+        "sha256": "ec0857ca1f75450afff6896913dfb6da91da5f8606c7ba9117dc47250c1a2390"
+      },
+      {
+        "bytes": 834,
+        "key": "65d21d51507a86fdbc0ef236949b349391d4495457e0fd3b577d06b20cc6c042",
+        "params": {
+          "cell_selection": "nearest",
+          "elevation": "nan",
+          "end_date": "2021-01-01",
+          "hourly": "temperature_2m",
+          "latitude": "38.9",
+          "longitude": "-120.0",
+          "models": "era5_land",
+          "start_date": "2021-01-01",
+          "timezone": "GMT"
+        },
+        "sha256": "1e45f987ded8b91893500a0ac8d56d4fa0b4cbf90849af5eb0feca2004c24fb9"
+      }
+    ],
+    "elevation": "native",
+    "locations": {
+      "x": {
+        "cells": [
+          [
+            38.9,
+            -120.0,
+            1.0
+          ]
+        ],
+        "target": [
+          38.8939,
+          -119.9953
+        ]
+      }
+    },
+    "product": "era5_land",
+    "provider": "https://archive-api.open-meteo.com/v1/archive",
+    "requests": 3,
+    "revision": "TVL-20261229",
+    "sampling": "nearest",
+    "seconds": 3.144356006057933,
+    "transferred": 416899,
+    "unit": "\u00b0C"
+  },
+  "gridmet": {
+    "days": 731,
+    "hours": 17544,
+    "max_abs_range_endpoint_error_c": 0.0,
+    "hourly_sha256": "fe9f21b19e5d432272510776c98cb6879251f31d3d91d41c9d3b8a216807451a"
+  },
+  "daymet": {
+    "days": 731,
+    "hours": 17544,
+    "max_abs_range_endpoint_error_c": 0.0,
+    "hourly_sha256": "c93015667d72f10f2ec97ae23af88f5dc65e4b21118ed2694ccf94dd6f17fb31"
+  },
+  "prism800m": {
+    "days": 731,
+    "hours": 17544,
+    "max_abs_range_endpoint_error_c": 0.0,
+    "hourly_sha256": "e0fe83f8409c0ef625124964ed46e95f78d305cc25841f131b305b1b30fe41bc"
+  }
+}

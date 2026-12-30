@@ -46,6 +46,12 @@ The [donor probe](donors.py) requested native-elevation 2 m air from the [Open-M
 
 At the midpoint the nearest rule resolves ties toward increasing coordinates. This is a sampling sensitivity check over 72 hours, separate from the synthetic model runs. It does not select a donor rule. Check terrain, coverage edges and longer histories before freezing the choice. Measure request counts, storage and NFS reads at project scale.
 
+### Two years of retrieved air
+
+The [longer check](full_air.py) ran the mapped-frame adapter and CLIGEN for each synthetic humidity source with real hourly temperature at the nearest ERA5-Land grid point to Tahoe airport. The [retrieval record and output hashes](full_air.json) identify the inputs. Three serial requests took 3.14 s, transferred 416,899 bytes and produced 452,629 bytes of cache files. The three blocks include 1 January 2021 UTC to complete the last local day of 2020 at UTC−8.
+
+Each output covered 17,544 hours. The hourly minimum and maximum equaled both supplied extrema on all 731 days for all three sources. The daily and hourly products agreed on every shared column except the run ID and generation profile. A fresh workspace with just the saved blocks made zero requests and reproduced all three hourly climate files byte for byte. This additional comparison stops at CLIGEN. The outlet totals above use the original synthetic donors.
+
 ## Reproduce the checks
 
 Use [Forest Python](../../../python.md) and the isolated WEPPpy worktree. Preserve existing projects and archives. Use the [R6 instructions](../r6/README.md#offline-replay) to generate the six reference products and the [R7 instructions](../r7/README.md#reproduce-the-checks) for the native catalog and four single-key survey responses. Use an empty scratch destination. Compare the [fixture inventory](fixtures.sha256) before use. A different binary digest requires an independently reviewed pin set.
@@ -78,6 +84,12 @@ From Forest, set `work` to the retained pytest basetemp's `test_qualification0` 
 ```sh
 "$p" -B "$r/audit.py" "$work" "$scratch/fixture/results/results.json" > "$scratch/audit.json"
 cmp "$scratch/audit.json" "$r/results.json"
+```
+
+For the optional two-year retrieval, set `w` to the WEPPpy checkout and use a Python environment with its dependencies. The first call contacts Open-Meteo unless `air/blocks` already contains the snapshot. Use a new output directory with a copy of those three blocks to repeat offline. Compare the block hashes and climate hashes. Timing, request counts and transfer bytes depend on cache state.
+
+```sh
+"$wpython" -B "$r/full_air.py" "$w" "$scratch/fixture/bin/cligen" "$work" "$scratch/air" > "$scratch/air.json"
 ```
 
 The manual suite passed six tests in 211.39 s with the native library and frozen donor catalog mounted read-only. WEPPpy receipt `42a3bffbc649481f899cafd1c5f42fe6` covers the climate and project checks. The affected domain run passed 1,691 tests with 52 skipped in 347.15 s, receipt `cd7b640ff0bd498cb790ce391df7417c`. Both isolated source checks passed. The stub checks covered the two modified controllers.
