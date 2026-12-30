@@ -94,6 +94,8 @@ For the optional two-year retrieval, set `w` to the WEPPpy checkout and use a Py
 
 The manual suite passed six tests in 211.39 s with the native library and frozen donor catalog mounted read-only. WEPPpy receipt `42a3bffbc649481f899cafd1c5f42fe6` covers the climate and project checks. The affected domain run passed 1,691 tests with 52 skipped in 347.15 s, receipt `cd7b640ff0bd498cb790ce391df7417c`. Both isolated source checks passed. The stub checks covered the two modified controllers.
 
+On 30 December 2026, the WEPPpy broad run at `17ba3f4c3` passed 14,935 tests with 577 skipped and 1,154 deselected in 2,324.08 seconds. Receipt `b0344c3ecd394c908e85167d4838e58e` verifies unchanged source and runtime files. This revision only removed an unused import after the manual gate. Run `wctl run-pytest tests --maxfail=1` separately from other broad preflights in the same checkout. An overlapping bundle rebuild invalidated an earlier receipt.
+
 ## Before promotion
 
 R9 qualifies a prepared-input job with a private receipt shared by Climate and Soils. Keep the installed release, standard reports and old projects on their current paths. R10 still owns the actual Builder and supported API workflow, full project creation, ordinary database and report integration, UI availability, source coverage, fork and rollback checks. Retain [RS4 review](../../20261229_rock_soil_builder/rs4/README.md) for unresolved materials and the [R8 full-rock sediment decision](../r8/README.md#why-the-fully-exposed-cases-differ). This test supplies no basis for adopting a mineral proxy on those areas.
