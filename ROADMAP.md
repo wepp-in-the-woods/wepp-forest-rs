@@ -8,11 +8,11 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Release review | [Review the R10 handoff](docs/work-packages/20261229_rock_outcrop/r10/handoff.md), [RS4 exceptions](docs/work-packages/20261229_rock_soil_builder/rs4/README.md) and [full-rock sediment](docs/work-packages/20261229_rock_outcrop/r8/README.md#why-the-fully-exposed-cases-differ). | Agree on material treatment, executable releases, performance budget, protection margins, independent basin and Forest owner. |
-| RS5 and R10 release checks | [Qualify regional projects](docs/work-packages/20261229_rock_soil_builder/package.md#sequence-and-review-gates) with the approved set. | Verify actual source coverage, manual edits, signed-in operations, reporting, fork, restart and recovery. |
-| After approval | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
+| Now · R10a–R10b | [Build soils across CONUS](docs/work-packages/20261229_rock_soil_builder/conus.md) in a separate change. Preserve the [R10 baseline](docs/work-packages/20261229_rock_outcrop/r10/README.md). | Top-horizon rock and exposed rubble affect inputs. Missing survey information never prevents a valid build. Record all assumptions. |
+| RS5 and release review | [Verify actual projects](docs/work-packages/20261229_rock_soil_builder/package.md#sequence-and-review-gates) and [operational readiness](docs/work-packages/20261229_rock_outcrop/r10/handoff.md). | Review fully exposed sediment, protection margins, signed-in operations, release identities, recovery and Forest owner. |
+| After approval | [R11–R13 and R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify Cedar and Blackwood and report. | Operator reviews evidence for adoption. R14 independent basins are follow-on work. |
 
-**Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
+**Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.
 
 ## Board rules
 

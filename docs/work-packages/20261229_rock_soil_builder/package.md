@@ -1,12 +1,12 @@
 # RS · National rock and mineral soil builder
 
-**29 December 2026 · RS2–RS4 local builds complete · Review exceptions before RS5**
+**30 December 2026 · R10 baseline pinned · Complete CONUS coverage required next**
 
 [Campaign board](../../../ROADMAP.md) · [Rock outcrop campaign](../20261229_rock_outcrop/package.md) · [Cedar decision](../20261229_rock_outcrop/r5/README.md) · [National coverage explorer](rs0/coverage.html) · [RS0 evidence](rs0/README.md) · [Planning counts](scope.csv) · [SQL](scope.sql)
 
 ## Goal
 
-Build and verify a reproducible Forest-RS soil description for every supported SSURGO map unit. Attempt **every map unit** in the pinned national release, including island jurisdictions, ordinary soils and units with missing values. Return an explicit, inspectable result for each key. A water body, a rock face and an incomplete survey require different outcomes. Report how much can actually be built and why the rest cannot.
+**Every continental US project must be able to build soils.** The [30 December operator decision](conus.md) supersedes the earlier review holds for missing information in the next producer. Preserve honest uncertainty, with no minimum quality requirement where observations are scarce. Represent every top-horizon rock or exposed-rubble signal. Verify usable model inputs across CONUS and keep reporting the full national inventory separately.
 
 Use the same native builder for a project and for the national exercise. Keep one survey record per component, one derivation per distinct profile and a separate record of how each OFE combines those materials. The national run should expose errors before a project encounters them. A watershed job should only need its own keys and any identified donors.
 
@@ -18,7 +18,7 @@ Use the same native builder for a project and for the national exercise. Keep on
 
 **Representative soil decision, 29 December 2026.** Keep the largest eligible mineral component. Preserve selected and excluded identifiers, reported shares and exclusion reasons in the [soil build artifacts](../20261229_rock_outcrop/r7/README.md#audit-a-staged-soil). An excluded component's relative size does not require review.
 
-**Next action** — Review restrictions, weathered contacts, rubble and incomplete shares. Preserve separate outcomes for known non-soil surfaces and unclassified material. Keep the survey and national centers diagnostic. The [R10 Builder check](../20261229_rock_outcrop/r10/README.md) reproduced the [R9 prepared inputs](../20261229_rock_outcrop/r9/README.md). Both gridMET forks rejected 61829 without replacing completed output. Hold representative RS5 project verification pending review.
+**Next action** — Implement [R10a and R10b](conus.md#implementation-sequence) separately from the verified R10 stack. The [R10 Builder check](../20261229_rock_outcrop/r10/README.md) still rejects 61829. Use it to demonstrate the transition from a held unit to an auditable build. Verify all Cedar and Blackwood inputs in RS5.
 
 ## Why a national build
 
@@ -58,6 +58,7 @@ The [query](scope.sql) starts from the map-unit table. It uses name prefixes onl
 | RS2 · [Service verified](../20261229_rock_outcrop/r7/README.md) | Revise the soil-data-access import, capability advertisement and bounded read API. Freeze shared source and consumer fixtures first. | Compare the new responses with direct GeoPackage rows for every required field and cardinality. Keep the existing profile and clients working. Record version, release and cache invalidation behavior. |
 | RS3 · [Native builder verified](../20261229_rock_outcrop/r7/README.md) | Implement the approved rules in wepppyo3 and connect WEPPpy through the new profile. Start with ordinary soils, Cedar and Blackwood, then each distinct failure class found in RS0. | Direct and API inputs produce the same canonical decisions, profiles and reasons. Run one-key, batch and reordered builds. Verify native Rosetta use and preserve existing unaffected soil behavior. |
 | RS4 · [Exception review](rs4/README.md) | Run the release builder on every national key in bounded, resumable partitions. Resolve or explain every failure class. Rebuild the complete catalog after rule changes. | One terminal status per source key. Reconcile profile hashes, material shares, restrictions, provenance and unsupported reasons across all partitions. Publish national results and independently replay a stratified sample through the API. **Review exceptions before integration.** |
+| [R10a–R10b · CONUS coverage](conus.md) | Classify all surface signals and complete every remaining data gap with an explicit, versioned decision. | Stage valid inputs for the entire CONUS footprint. Separate area and key counts. Retain low-confidence cases in the audit. |
 | RS5 · Project verification | Exercise the approved profiles through R7–R10 with the Forest-RS reader, Disturbed specialization and NoDb. | Reproduce representative regional projects, mixed OFEs, manual edits, exports and restart. Hand off the catalog, compatibility matrix and open exceptions for R11–R15. Deployment remains under the parent campaign. |
 
 RS2 and RS3 share R6 fixtures and can proceed in parallel. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.

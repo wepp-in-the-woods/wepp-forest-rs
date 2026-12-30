@@ -64,7 +64,9 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **R10 · [Disturbed OSS in Config Builder](r10/README.md)** — [Inventory and outputs](r10/results.json) · [Forest handoff](r10/handoff.md). Six new projects reproduced the corresponding shared-series R9 controls. Both gridMET forks repeated those results and survived an unsuccessful soil rebuild and archive restore. Three further runs used cached ERA5-Land temperature through the outlet. The direction of the hourly response depended on the donor. The isolated recipe has no ordinary registration.
 
-**Next action** — Review the R8 full-rock treatment and RS4 exceptions, especially weathered contacts at Blackwood and unresolved rubble at Cedar. Only four of Cedar’s 14 keys and none of Blackwood’s 34 can proceed automatically. Complete RS5 with representative sources, approved binaries and the normal reporting and service paths. Agree on Forest deployment and recovery before R11. Keep installed presets unchanged.
+**Operator decision · 30 December 2026** — Keep the verified R10 stack in isolated development. Performance is accepted as measured. Independent basin validation moves to follow-on work. [Complete CONUS coverage](../20261229_rock_soil_builder/conus.md) is mandatory in the next producer. Every signal of surface rock or exposed rubble must influence parameterization. Missing rock protection is a working explanation for excessive simulated sediment on shallow California soils.
+
+**Next action** — R10a and R10b cover material classification and deterministic completion before RS5. Keep the installed R10 baseline reproducible. Review the R8 fully exposed transport assumptions, Blackwood protection criteria and deployment ownership separately before R11.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -161,7 +163,7 @@ Use the [R6 integration manifest](r6/manifest.json) and [owner gates](r6/README.
 
 ### Soil and land-use contract
 
-- Follow the [RS sequence and review gates](../20261229_rock_soil_builder/package.md#sequence-and-review-gates). Keep the local GeoPackage as the independent reference for the revised API. Review national exceptions before RS5 project integration and include the project verification receipt in R10.
+- Follow the [RS sequence and review gates](../20261229_rock_soil_builder/package.md#sequence-and-review-gates). Keep the local GeoPackage as the independent reference for the revised API. Review national exceptions before RS5 project integration and retain the RS5 verification receipt. The [CONUS coverage decision](../20261229_rock_soil_builder/conus.md) governs the producer after R10.
 - Start from the [WEPPpy Forest survey contract](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/schemas/forest-rs-soil-producer-contract.md), [Forest soil reader](../../run-files/v1/soil.md), [Armored Bare policy](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/adrs/ADR-0179-armored-bare-pilot.md) and [selection decision](https://github.com/rogerlew/wepppy/blob/0f916a89a/docs/adrs/ADR-0180-armored-bare-soil-majority.md). Reconcile WEPPpy local Rosetta work `74df7e3d8`, [wepppyo3 9a3b669](https://github.com/wepp-in-the-woods/wepppyo3/commit/9a3b669cb6fda8afb36c900f1d3eba4262f4236c) and the GW8 runner against the actual integration base. Verify release status before depending on any checkout.
 - Preserve horizon designation, component identity and percentage, all applicable restriction kinds and measured depths, source vintage and units across cache and native boundary. Invalidate or reacquire incomplete caches explicitly. Distinguish a missing value from measured zero. Never send known consolidated rock through the mineral-soil estimator. Keep the conductivity rule for mineral horizons and prevent depth extension across a confirmed contact.
 - Keep geology on the immutable base. Mutations change specialization only. Test ordinary and multiple OFEs, Disturbed and override paths, NoDb soils, the soil database, `soils.parquet`, serialization, regenerated runs and output reports. Produce a versioned map derived from `disturbed-rs.json` and a key-by-key change list including natural Bare, forest, manual overrides and Armored Bare. Preserve historical maps and presets. Defer new fire-response physics.
@@ -218,14 +220,14 @@ Use **Forest** as the validation deployment. Confirm the serving host, environme
 | R11 | Deploy the pinned WEPPpy, wepppyo3, Forest-RS and CLIGEN-RS set to Forest. Check web and workers, mounted vs packaged artifacts, data access, native libraries and sidecars. | Verify hashes on each service. Smoke-test legacy, daily and hourly creation, a real queued climate build, a hill, network and reports. Exercise rollback and restore the candidate for qualification. |
 | R12 | Reproduce the complete R1 cohort, Cedar controls and accepted candidates from fresh projects using identical archived forcing first. | Trace from raw components to actual model inputs and outputs. Reconcile differences due to the revised mapping separately. Verify balances, export, restarts and equivalent segmentation. |
 | R13 | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
-| R14 | Test independent rocky terrain and a low-exposure control. Repeat operational benchmarks, quantify storage, weather build and simulation costs. | Prefer a basin with independent outcrop mapping, observed floods and sediment data. Distinguish input uncertainty, treatment response and transferability. |
+| R14 · Follow-on | Test independent rocky terrain and a low-exposure control after this campaign. This does not block R15. | Prefer a basin with independent outcrop mapping, observed floods and sediment data. Distinguish input uncertainty, treatment response and transferability. |
 | R15 | Publish the deployment receipt, scientific synthesis, regression matrix, exceptions, release compatibility and rollback instructions. | Operator decides adoption, defaults and wider rollout. Keep unresolved mechanisms and new calibration outside this campaign. |
 
 Use a paired attribution sequence on Forest. First compare R5 scratch and production under frozen climate. Then hold soil and land use fixed and switch climate within a source. Cross the accepted geology with both weather modes on representative storms to detect interactions. Agree numerical and application-specific non-regression limits before running the comparisons.
 
 ## Decisions for review
 
-The operator settled three requirements on 29 December 2026. Preserve existing vegetation cover over outcrop-bearing terrain and require daily humidity extrema for both climate options. Keep HBP 3.0 unchanged.
+On 30 December the operator accepted the measured costs and deferred R14. The operator settled three requirements on 29 December 2026. Preserve existing vegetation cover over outcrop-bearing terrain and require daily humidity extrema for both climate options. Keep HBP 3.0 unchanged.
 
 | Decision | Recommendation | Needed by |
 | --- | --- | --- |
@@ -240,6 +242,6 @@ The operator settled three requirements on 29 December 2026. Preserve existing v
 | Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |
 | ERA5 product and variables | Begin with ERA5-Land temperature only. Confirm coverage, sampling and data hosting. Preserve each daily supplier's precipitation and humidity. | R6 |
 | Revised map and preset | Use a versioned derivative of disturbed-rs for disturbed-oss. Review armor eligibility on natural Bare after R3. Keep forest selections intact. | R6 |
-| Deployment and acceptance | Confirm Forest target and owner, Blackwood protection margins, cost budget and independent validation basin. | Before R10 packaging |
+| Deployment and acceptance | Confirm Forest target and owner and Blackwood protection margins. Performance accepted. Independent basins are follow-on work. | Before R11 |
 
 The [R6 contracts](r6/README.md) record the implementation choices for the earlier decision points above. Deployment, real donor sampling and unresolved material treatments remain open. Production defaults are unchanged.
