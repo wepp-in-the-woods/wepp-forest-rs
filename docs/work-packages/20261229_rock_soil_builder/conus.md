@@ -4,7 +4,7 @@
 
 **Every continental US project must be able to build soils.** Sparse or inconsistent survey information can lower confidence as far as necessary. It cannot by itself prevent generation of model inputs. This is the acceptance rule for the next implementation. The pinned R10 stack preserves the earlier classification for reproducibility.
 
-[R10a–R10b results](r10ab/README.md) · [Decision rules](r10ab/contract.md) · [RS5 remains open](#implementation-sequence)
+[R10a–R10b results](r10ab/README.md) · [Decision rules](r10ab/contract.md) · [RS5 regional verification](rs5/README.md)
 
 ## What changes
 

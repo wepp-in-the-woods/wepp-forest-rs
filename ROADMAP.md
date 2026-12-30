@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · RS5 | [Verify regional projects](docs/work-packages/20261229_rock_soil_builder/package.md#sequence-and-review-gates) with the [qualified offline producer](docs/work-packages/20261229_rock_soil_builder/r10ab/README.md) and pinned R10 controls. | Verify actual mixed footprints, saved inputs, edits, restarts and exports. Evaluate shallow California sites and matched controls. |
+| Before R11 | [Carry the RS5 continental catalog into the paired application](docs/work-packages/20261229_rock_soil_builder/rs5/README.md#compatibility-and-handoff). | Promote the verified survey-to-coverage adapter, coordinate the extension, policy, catalog and recipe identities, then rerun the controls without the test adapter. Preserve R10 rollback. |
 | Release review | [Verify operational readiness](docs/work-packages/20261229_rock_outcrop/r10/handoff.md). | Review fully exposed sediment, protection margins, signed-in operations, release identities, recovery and Forest owner. |
 | After approval | [R11–R13 and R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify Cedar and Blackwood and report. | Operator reviews evidence for adoption. R14 independent basins are follow-on work. |
 

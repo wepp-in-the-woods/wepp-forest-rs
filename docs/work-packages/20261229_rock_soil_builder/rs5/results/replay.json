@@ -1,0 +1,290 @@
+{
+  "BL174": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p174.cli": "95d703baece783220280424c259ac0fbaf99429445ed3d564ea13aa724d28629",
+      "p174.man": "21f71a75815a0c62df59d043634c2df1911462f1966b00b58aa52009c4855c88",
+      "p174.slp": "996d00f9f4461e19d0df06b5370ca67b75fbbbbffa20b4cb9bba086d6fcf4ff5",
+      "p174.sol": "9446b9e3673aa8403b784f3a62e6262228b86a1c2341a52d00bf8546989ee822",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "642f292848faec8f856628adb212bbc28e940d3da8b2c97cacb9ba42df963a90",
+      "candidate": "b20556e77c80de1caf4339278e2c11d786a04f1520aafb406b12ef1095e41398",
+      "mineral": "ad2bbd3fb4b16c351d822bbc9b9d23f16db5bef79f70bf31f3618954ac89cd4e",
+      "water": "0a7a3b14fa847782b2ec57d0352001da37379dee05c0a9a145942c19552860d9"
+    }
+  },
+  "BL215": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p215.cli": "4990a43073ec7208eaacbee38f7f10c99bff27ce5e754196e1e2f460d4ef7126",
+      "p215.man": "77646b1514b8c3a3730b680381762bb1c6ab06519c07bd43c181b96d1d1cd6af",
+      "p215.slp": "d2702af82903c9b618703a71ee87a8be1de5b6e83e0202ccca93fb83829c31d3",
+      "p215.sol": "c213de1577f3da8d4afc0ea207303489fb6a974738c05c7fa0b8b74a0b64fe8d",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "a131f34213c6fb8c0397a413df7961438a3550de5ec0a97210d7f506116d66be",
+      "candidate": "17e131b2c73e5df663a9a8bed4561e98d9637abe72d6c5a311c5c0970faf80a5",
+      "mineral": "169b228b0f2c8dfd8aad3d89372cbe32e242b806e8e3d14f1ad31a22b7d70c49",
+      "water": "59f1967ee7b01005a7e8458c3e5b7c042212a41a657ca909a23edbcf4d8b98ae"
+    }
+  },
+  "BL250": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p250.cli": "68f3d0b80bc5dd85f90ec8735a3fd6d17a0f6ca8361fca3926d3501c14edc214",
+      "p250.man": "77646b1514b8c3a3730b680381762bb1c6ab06519c07bd43c181b96d1d1cd6af",
+      "p250.slp": "16791cb0ed0ec10a41a2f25e66b2f920fd65827315685b151a027a397b0d363a",
+      "p250.sol": "8d649a03767b802e989f14bd0a8e3c1f674f1e2e0eda4241aa65bfb173404a91",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "551b9a4d0a8109e8d0d4cd9af58bde24c3dc3adbbcd5976060bd8295a605fd3f",
+      "candidate": "ce591c604c1ce6413d72ddea88fcbc3c21c56db48508108a11698b0468adf89d",
+      "mineral": "8c6c3a07640322f30dceeda576035aafeb462a1928f3810271fa695198fd827c",
+      "water": "ce591c604c1ce6413d72ddea88fcbc3c21c56db48508108a11698b0468adf89d"
+    }
+  },
+  "BL272": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p272.cli": "df6d9af556eb27f5a848e09222edfa858cb39bb379a00562095241d50df4a315",
+      "p272.man": "77646b1514b8c3a3730b680381762bb1c6ab06519c07bd43c181b96d1d1cd6af",
+      "p272.slp": "a30eef6eb26bbee5375b50a4c3d0d9631f771d953f6bcca8e00444859c7cd726",
+      "p272.sol": "8028a35fc59cad93d3f6a2f0f794cedca7dd08b5241d0031fbca3ea1e03c17f5",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "7c7ba7bd576e77a9876425047c72fd7cf80255fc6c3b85032ebfb42e2ca94d6a",
+      "candidate": "7ae4acc776b67afb18cbec2fe60f73d321afadea88f76b20ecfc815d64b9931a",
+      "mineral": "2bfcc0c80a7638cb7cac568328955906acaa402bafced98e189ae2d441c27319",
+      "water": "7ae4acc776b67afb18cbec2fe60f73d321afadea88f76b20ecfc815d64b9931a"
+    }
+  },
+  "BL285": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p285.cli": "4869ae0e7a32ee85b97e279a3fb1908ee0b41160149870c66dbd17409f7682f7",
+      "p285.man": "77646b1514b8c3a3730b680381762bb1c6ab06519c07bd43c181b96d1d1cd6af",
+      "p285.slp": "9c8dec2db7d9e71f29b2f64bbb644145133bd44c8347d87081fcc2ed438c27b1",
+      "p285.sol": "8d649a03767b802e989f14bd0a8e3c1f674f1e2e0eda4241aa65bfb173404a91",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "a11375116b9e2f3deec2db0cb4a017b29c758cbdf3f1dd6f38459f8152b0dde2",
+      "candidate": "f13ea990eca856c10eccc3d49b01542a13f155b2c7f988420ce52e62f69683e1",
+      "mineral": "378e148a79e74c72c233c7397b4bdaeb187490fe39a318c0d494404cd66a67d8",
+      "water": "f13ea990eca856c10eccc3d49b01542a13f155b2c7f988420ce52e62f69683e1"
+    }
+  },
+  "BL330": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p330.cli": "22fc486e4943215bea25d9177e2295cb8115b54a3e35ffa86606f80f6bdf7f0c",
+      "p330.man": "f01fcbfa14d96bbb7e7bb3a560fc8e88bad5f1f487e9af6676919b97c03674ac",
+      "p330.slp": "cb3b2273eec97f16e43ad6ef25afff79cedb803093a22fd251099b3f1e77b1fc",
+      "p330.sol": "d2088adb5e32ab63dce5bd168d40b6404a322f7e11157b1d9607387432d61450",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "c2e8e2304c57cd74b3feb5f92c32cd2d76596b006cd6a9f82ebc55fc7f0d0872",
+      "candidate": "bd379eadf7c2c14680ce8f54227265ba6829f6d556208f4d8107b8a64b9dcb66",
+      "mineral": "433c044c7a4835b054d7cd90956f224410ea16b314998417f97b700874c288d9",
+      "water": "26e17d4dacf25ca0d66166add3bad95826e91ba3fb611387bdd255abbf8a4e56"
+    }
+  },
+  "BL405": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p405.cli": "bd15e01e143ee4893e70d776a3d4b1a5a1042bc1ea84b3efb979bdf725b972bf",
+      "p405.man": "77646b1514b8c3a3730b680381762bb1c6ab06519c07bd43c181b96d1d1cd6af",
+      "p405.slp": "d7d33acc2851f094713932d4ae4acf344f4a4fd88aa1bc52eb2f38633e5d31f3",
+      "p405.sol": "17c099905ec3489d844ca2da26bdf2e0ee7ac0b881486c1259be6c0748d029b6",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "6ac293c979e4c20a3115a5a2a0ddb980ae56ed3d8c665718b74431b1a72265aa",
+      "candidate": "0630119340991264257965664ca284e05988abf4f3a9de3a8e966d0d1c82c604",
+      "mineral": "ffdb6b6ed25a6f378412e0557cd9bcf351cec5603e0220233c56e43fdf3f1a36",
+      "water": "0630119340991264257965664ca284e05988abf4f3a9de3a8e966d0d1c82c604"
+    }
+  },
+  "BL434": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p434.cli": "8341d55240d0db734ec20d145769cfda8bf9b3c4857b45363a16d1b3f4876b70",
+      "p434.man": "b6c4b98f1c911dcc1df883cf612f51fd18dd879062c2a9f0aa2ce22e7007eb3e",
+      "p434.slp": "e414c5c80273deb8402d86c8a2a4367dd85265641e2b5e946b131ecac8e26933",
+      "p434.sol": "8b9521f1a4d3f94462854a62cf2f1a7c80884a11fa85e3a05ae4c8c0927aae62",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "daa9e69b5c6793c38685d3f9adcf4e6f5f4d25cbc097e536b1a48affab583436",
+      "candidate": "93c5515be6f5b85c490523995269f2dc46152ade06e5fb9c5b94b191752749ea",
+      "mineral": "be9cb2e47f47e826577562fd6461bfd5ffd253264f08b9147e401a36d1f524ad",
+      "water": "9278293473f2f4c291ccc9d8294c4d3e409554c20782ce8218b35b2d856b69e8"
+    }
+  },
+  "BL456": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p456.cli": "06f714dacd66facde88ac6dde59074ec9e8e0394dbd688e7e680e902f5049c50",
+      "p456.man": "025945f7a7e9f0a4b5ccd70dc9e5b4581f94a4d30de68f0b3749f0abec968bcf",
+      "p456.slp": "54711863a5532805f898437ec9e4a652e991d7ea653c5c395f83db3b3af6bbb3",
+      "p456.sol": "c8986011ce2e0d674d8ecc1670eaae9846e6a6a13cd6940ed7f0837cb08c3f7e",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "c37ee73e063ef3aa26868cb93a8cc3604ed4644471fc6915a4b0526c463969d9",
+      "candidate": "3a89f19f22fd76b7c8385e64f11db33498344bd018cf3decee9d8f3798552ae8",
+      "mineral": "51170dea655c7d7ad38a6f16e703d79162bbedb6756e5953371c4436ac91aa1b",
+      "water": "a3e8a3cd31986ff6d1bec361e290c38ad25eb21f641892028a04ce3d265a42b9"
+    }
+  },
+  "BL476": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p476.cli": "ac0003896bf690036e14f2bdfa912d786054f0a22f0ebc53713952e2da1c2e4c",
+      "p476.man": "a8babd6fe0085723f758d1650c9feb94381138542439eeddfa49cd115f3ff4d0",
+      "p476.slp": "1d7d2c4a019cebf9301dc43e79b26999c188ccb6250603a9f0e4b976e36c0d07",
+      "p476.sol": "ef5a79abfd2c8bbbbbff60e0b512dfbb7294143562c90c3dd3742c1c47996714",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "e11c014a1ea1de8d1a640a27169681c9962858b5dec7ab81f9891e156afc6e25",
+      "candidate": "0e0f7440c31ab76d25a57d88f19ee6770a06e0b42e78aae092dc3bb8e31cca5f",
+      "mineral": "eceba7720cedf7b75169eac81ffe267c2f3b1b99cc032274bb6e80cc7fe58ba5",
+      "water": "c322a545fecc70f2819dee842f08a274aa9d2f01d0de682fb949a60a3d791e3c"
+    }
+  },
+  "BL481": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p481.cli": "df80f941986455b0421b2d2cfb65cbbbbfdd5783103bf8b0fb92e9efc87ed9df",
+      "p481.man": "3bd1f7f03cf9a1100039378e4d5e423893893676a220beac0be3001724c75353",
+      "p481.slp": "2a2404e2dbdd079a957f2d94926a51e751f659ff06455ef82b9bb0d865daf3d0",
+      "p481.sol": "7ce7ceb1bf35a8fcda2f2536d983829f1ad589c22d13b92696b478024c21d6d8",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "b615ec925ace1fa4b190b2bd56b2dd5fdceb64f3ebc762452facebff6456803d",
+      "candidate": "044f29ee24c1a8053c7354507c29041b2f8d6db06d4b35672176c846d015025d",
+      "mineral": "ecfc84c743b0a304f6dcd1af04fdfa353319ba960820d8e0f0a778c21924c271",
+      "water": "2cf8b0b346f070ccc2fefbb16ba06aa675bf0be8930c635f212381ff2659e5b3"
+    }
+  },
+  "BL495": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p495.cli": "038f97d2d85a50aca06980344200f9aff54b013aaa657da0154155ddcaae7f73",
+      "p495.man": "a8babd6fe0085723f758d1650c9feb94381138542439eeddfa49cd115f3ff4d0",
+      "p495.slp": "a4713a9fbb1b48332fc931867103d2edcdab334ec0aed2d328cbb6cc7710732b",
+      "p495.sol": "ef5a79abfd2c8bbbbbff60e0b512dfbb7294143562c90c3dd3742c1c47996714",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "4ec5388d52347ecbca91e8e3ab734f73a445f706e113c1cf59a3d826aad9ca57",
+      "candidate": "7bef4292627118ce139d98efd60db96847c21285bb08ff5db5bcee151c4aa757",
+      "mineral": "c0fc41c24c451b4da18a58ef108cf582df77363251197df01e5eedb49c545a5d",
+      "water": "ca14365897b9a2ab7200c13aab7606a1862387229acc1ae56ca7f8c5fe595b53"
+    }
+  },
+  "BL522": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p522.cli": "b3f20bbb925360307a228df969cc55a29cd8f47980f0388d383c9c91ff35fafc",
+      "p522.man": "aa8fb5e29076042402d98c92e5c9aa166cd1b5bef95aa9147dc9c079f02edde0",
+      "p522.slp": "67621d7758c50c7cd62c5831951d1927f6a93475b33ab5ef65f62467afd7397e",
+      "p522.sol": "fc33b001be7956d6b66654c532e098fff5d1e1418ff939801838e468d39ac632",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "3b0419fd9ee3ba08fa7fd19356702e693c4e23cfdeaa177e652500b33ceeeb87",
+      "candidate": "57e59bcfee47cc35363743d89d10ea3f365367b7b564794ade76eb92d20e6489",
+      "mineral": "94242c176d3ad86132166511cc3791c6b55eb08242a216bdd1826c4039f95d23",
+      "water": "7c8d7e84a352f9c6cebb7b1c918feb6f397a708616b334786cddb6ad52a87b19"
+    }
+  },
+  "BL547": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p547.cli": "2af9af9f97cdb81fafb5f83545aedba24087bdc8ea3281e6dc8d07579e5b4c2c",
+      "p547.man": "872b263fd3b76d89aad6073ac5abd9bd10f22a1daaa9ca6e5b3b91b7d48c63f8",
+      "p547.slp": "169e290706ed47847dbd4c9248499131154b45bc73b4b1d74f3d2f1eef3ed899",
+      "p547.sol": "944b7c71fdda3baac876d33458de2ed5a27d02d2b5c8d143d9fdee4e70dda5c8",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "60362b92a17de205f1a491ad8af36f5387c0263e2fa12d8809569847ab2da82a",
+      "candidate": "387689cd217b6289ab1d3faa6e2ea9e0f4899598d69db05c6ab29ff4d1480e00",
+      "mineral": "0aa1372e1983b2c64f84013bf6c5aebc1db8730a4cf0fb4a8e35b2017e9cbc74",
+      "water": "5bb0b01c5462b1b12e776340e23182d2453f0ef22d1311df373509f3c9c9cf06"
+    }
+  },
+  "BL560": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p560.cli": "70e933926ab3e74b45504745c6548be20c1cb9b076817d1346694d4fb6b140e5",
+      "p560.man": "025945f7a7e9f0a4b5ccd70dc9e5b4581f94a4d30de68f0b3749f0abec968bcf",
+      "p560.slp": "2ae7ed8abb77c4bcf4cec1581ab500a7d9a66dd06abca04369ef70d6ead64b05",
+      "p560.sol": "4fc67d978ea3a6fdbd374203e17878e057e6ccbcedce7ef3734e6b3c2a157f29",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "3e3858a237f9b3d7c0ed984bf3f8849db061d4cd0bfb7792a81f7ffd885f139b",
+      "candidate": "da2ed23bea9c0134ca84ea8b6ae041b62eb9be8c89cae51d515c221d193e67c5",
+      "mineral": "a54b82fceb5343da90a8a89ddc0cb39ff689af2753097fa07d461bade4cbf396",
+      "water": "85c782802d5258f78fcbfc4275e97bbcfb574c544ed54729dc17345692ae2a25"
+    }
+  },
+  "BL77": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p77.cli": "6e388e9c669d3f02bebf3ec3dbbd376ddcf5c56e12a907f5aa37138a33c5e1dd",
+      "p77.man": "77646b1514b8c3a3730b680381762bb1c6ab06519c07bd43c181b96d1d1cd6af",
+      "p77.slp": "1725dd3070565e36f4c8db5c1efd601990fac2385bb8357500bcc3f052f38952",
+      "p77.sol": "fc12f3ddf6fa3bc8d83fec12b6ceccd317be92bbf6a27f0012610b2c709bc18b",
+      "pmetpara.txt": "7467452de8cbb618b316ca0fc109e3877c716f98cd02592f225821545150aa82"
+    },
+    "passes": {
+      "archive": "ce977a2eddf68dbb8fd6878b618ec2e60f0b2cfbd63feaaff52180c0b885f961",
+      "candidate": "b0e0e64703ed8ff6335f164069258e94b506afd1fcae1cb20451da0a84e1fac3",
+      "mineral": "747849ae1437e5088589c95f061092d80b8942e850403dad2cb003d3d08fec15",
+      "water": "b0e0e64703ed8ff6335f164069258e94b506afd1fcae1cb20451da0a84e1fac3"
+    }
+  },
+  "CE149": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p149.cli": "d7e85d77f0daa77dbf45c10f740e1bc85141d9467fdb4365f659500246d3cb36",
+      "p149.man": "e8293959a5d3a4dc74098a5788f5aec05af2bb82a8a554f610ab3e029d7731f2",
+      "p149.slp": "0d72842599ae45cf5398abfb662ebf649056fe0b7ce8ffcc4eb9f23a8d2becbe",
+      "p149.sol": "3b1cd3791ef592dbf059ab1b9d025cfc5793fc46c764e0e8a57f30e6ea94a1ac",
+      "pmetpara.txt": "fbc419b013e56ba055b7c84580a27d02e2434372f2322bb9cf612f72326f03ee"
+    },
+    "passes": {
+      "archive": "35c9a96fce3705a97f4ec1ddf550f7e8d7375ed6d58963fa64a03342eaab3f34",
+      "candidate": "ae32a3ac867c708bc3ea24adf8440133bb43545c50b32e693fa745f2d6fbb335",
+      "mineral": "16f31a2d9b375c51ef268b0eb729e51b736de073e88106901e209d4dc5a0fd67",
+      "water": "3bd4f4d2603831f1d2c4f8a2e616cde760c99afc0c34a48bd018b6ef1f06b4ac"
+    }
+  },
+  "CE793": {
+    "inputs": {
+      "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+      "p793.cli": "608a8dd6279ab1e347b159ea299cefcf5b21a414d7444dbcb10233bd7c54a50d",
+      "p793.man": "e8293959a5d3a4dc74098a5788f5aec05af2bb82a8a554f610ab3e029d7731f2",
+      "p793.slp": "96a385179b05bd98d7a0ea981aa27273293629f0f051b4edbba636ffe628b2d8",
+      "p793.sol": "eeb2df84ae138af9677f8526817124ffa15dd3784894f6541e0ffd99a5106772",
+      "pmetpara.txt": "fbc419b013e56ba055b7c84580a27d02e2434372f2322bb9cf612f72326f03ee"
+    },
+    "passes": {
+      "archive": "03211882397e7628148252ab1f1eb2dabbf56d0aeab6483d2f671b7952cf89a3",
+      "candidate": "1d8fa6928dd1efa49772770b3475a9bd36e21033d9172693319d3f92efdb4b1c",
+      "mineral": "44cfb99a2d72e7844d05b54d44889b8025658d0c30db70584cd91fb152fd7360",
+      "water": "8d87a467eab755ce46cb18a5870e1e2c204a49e5d7f54a23f9a8c9ab43ef29e4"
+    }
+  }
+}

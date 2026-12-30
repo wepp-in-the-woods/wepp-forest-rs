@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**30 December 2026 · R10a–R10b offline build complete · RS5 next · No deployment**
+**30 December 2026 · RS5 verified in isolation · R11 pending release review · No deployment**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -66,7 +66,9 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **Operator decision · 30 December 2026** — Keep the verified R10 stack in isolated development. Performance is accepted as measured. Independent basin validation moves to follow-on work. [Complete CONUS coverage](../20261229_rock_soil_builder/conus.md) is mandatory in the next producer. Every signal of surface rock or exposed rubble must influence parameterization. Missing rock protection is a working explanation for excessive simulated sediment on shallow California soils.
 
-**Next action** — Use the [R10a–R10b offline build](../20261229_rock_soil_builder/r10ab/README.md) in RS5 regional project checks. Keep the installed R10 baseline reproducible. Review the R8 fully exposed transport assumptions, Blackwood protection criteria and deployment ownership separately before R11.
+**[RS5 regional verification](../20261229_rock_soil_builder/rs5/README.md)** · [Interactive soil and sediment comparisons](../20261229_rock_soil_builder/rs5/regional.html). All 4,239 OFEs loaded. The coverage harness reproduced the nine R10 controls. Increased surface delivery can offset the reduction in fresh sediment supply.
+
+**Next action** — Integrate the verified policy and inventory in the paired job. Rerun controls without test substitutions and preserve R10 rollback. Review fully exposed receiver transport, Blackwood protection criteria, signed-in workflows and ownership before R11.
 
 ## Phase 1 — Individual hillslopes and Cedar
 

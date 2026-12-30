@@ -1,6 +1,6 @@
 # RS · National rock and mineral soil builder
 
-**30 December 2026 · R10a–R10b offline build complete · RS5 project checks next**
+**30 December 2026 · RS5 regional checks complete in isolation · Release review pending**
 
 [Campaign board](../../../ROADMAP.md) · [Rock outcrop campaign](../20261229_rock_outcrop/package.md) · [Cedar decision](../20261229_rock_outcrop/r5/README.md) · [National coverage explorer](rs0/coverage.html) · [RS0 evidence](rs0/README.md) · [Planning counts](scope.csv) · [SQL](scope.sql)
 
@@ -20,7 +20,9 @@ Use the same native builder for a project and for the national exercise. Keep on
 
 **[R10a–R10b results](r10ab/README.md)** — Forest read 324,031 CONUS units and all 331,762 national units. Read the [61829 example](r10ab/61829.json) alongside the [unchanged R10 hold](../20261229_rock_outcrop/r10/README.md). The provisional half-rubble assumption remains unvalidated.
 
-**Next action** — Verify regional projects in RS5. Use the existing R10 installation as a control. Check actual raster areas, persistence and the influence of surface assumptions on shallow California sites.
+**[RS5 regional results](rs5/regional.html)** · [Evidence and limitations](rs5/README.md) · [Replay](rs5/methods.md). All 1,465 regional soil files loaded, and all nine R10 reference jobs reproduced. At fixed runoff, rock protection reduced delivery on six shallow California hills selected for higher archived delivery. Four still delivered less and two more after including the runoff response. Hillslope measurements are unavailable.
+
+**Next action** — Connect the verified catalog to the paired WEPPpy job without the isolated test adapter and rerun the release controls. Preserve the R10 fallback. Return to the [parent release review](../20261229_rock_outcrop/r10/handoff.md) before R11.
 
 ## Why a national build
 
@@ -61,7 +63,7 @@ The [query](scope.sql) starts from the map-unit table. It uses name prefixes onl
 | RS3 · [Native builder verified](../20261229_rock_outcrop/r7/README.md) | Implement the approved rules in wepppyo3 and connect WEPPpy through the new profile. Start with ordinary soils, Cedar and Blackwood, then each distinct failure class found in RS0. | Direct and API inputs produce the same canonical decisions, profiles and reasons. Run one-key, batch and reordered builds. Verify native Rosetta use and preserve existing unaffected soil behavior. |
 | RS4 · [Exception review](rs4/README.md) | Run the release builder on every national key in bounded, resumable partitions. Resolve or explain every failure class. Rebuild the complete catalog after rule changes. | One terminal status per source key. Reconcile profile hashes, material shares, restrictions, provenance and unsupported reasons across all partitions. Publish national results and independently replay a stratified sample through the API. **Review exceptions before integration.** |
 | [R10a–R10b · Offline coverage complete](r10ab/README.md) | Classify all surface signals and complete every remaining data gap with an explicit, versioned decision. | Stage valid inputs for the entire CONUS footprint. Separate area and key counts. Retain low-confidence cases in the audit. |
-| RS5 · Project verification | Exercise the approved profiles through R7–R10 with the Forest-RS reader, Disturbed specialization and NoDb. | Reproduce representative regional projects, mixed OFEs, manual edits, exports and restart. Hand off the catalog, compatibility matrix and open exceptions for R11–R15. Deployment remains under the parent campaign. |
+| RS5 · [Verified in isolation](rs5/README.md) | Exercise regional profiles through R7–R10 with the Forest-RS reader, Disturbed specialization and NoDb. | [Compatibility and handoff](rs5/README.md#compatibility-and-handoff) cover the catalog, manual edits, exports, restart and remaining release work. |
 
 RS2 and RS3 share R6 fixtures and can proceed in parallel. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.
 
