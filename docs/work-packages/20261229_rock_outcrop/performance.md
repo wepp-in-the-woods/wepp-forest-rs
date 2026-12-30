@@ -77,11 +77,11 @@ The compact reader is the sole candidate. Resolve the extra eight bytes per dens
 
 ### Deferred size experiment
 
-The remainder records the original contingency for future reference. The R4a decision removes this experiment and migration from the active campaign.
+Include `WATER_ONLY` in the [next independently required HBP revision](../../requirements/hbp-recharge.md#next-hbp-revision--zero-sediment-export). Keep the R campaign on 3.0.
 
-Only if pass I/O or decoding remains consequential, measure an isolated `WATER_ONLY` prototype against the best 3.0 implementation under a distinct scratch identity. Preserve the surface event timing, peak, daily class concentrations and fractions, gross detachment and deposition, lateral and tile flow, bottom recharge, all 25 state IDs and their snapshots, 24 hourly water values and 144 ten-minute water volumes. Omit only hourly sediment and ten-minute sediment class arrays. Reconstruct exact zeros only for this explicitly tagged kind. Keep ordinary events, calendar padding and recharge-only days unchanged.
+At that revision, measure an isolated `WATER_ONLY` prototype against the best 3.0 implementation under a distinct scratch identity. Preserve the surface event timing, peak, daily class concentrations and fractions, gross detachment and deposition, lateral and tile flow, bottom recharge, all 25 state IDs and their snapshots, 24 hourly water values and 144 ten-minute water volumes. Omit only hourly sediment and ten-minute sediment class arrays. Reconstruct exact zeros only for this explicitly tagged kind. Keep ordinary events, calendar padding and recharge-only days unchanged.
 
-The interval values alone shrink from 144 × 6 × 8 = 6,912 bytes to 144 × 8 = 1,152 bytes. Removing 24 hourly sediment doubles saves another 192 bytes before framing and compression. Zero arrays compress well. Compare actual pass bytes, NFS reads, CPU, RSS and end-to-end time against compact in-memory 3.0. Stay on 3.0 if the incremental gain does not justify migration.
+The interval values alone shrink from 144 × 6 × 8 = 6,912 bytes to 144 × 8 = 1,152 bytes. Removing 24 hourly sediment doubles saves another 192 bytes before framing and compression. Zero arrays compress well. Compare actual pass bytes, NFS reads, CPU, RSS and end-to-end time against compact in-memory 3.0.
 
 ## Conditional HBP delivery
 

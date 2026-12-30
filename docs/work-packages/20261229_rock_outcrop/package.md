@@ -208,7 +208,7 @@ The operator settled three requirements on 29 December 2026. Preserve existing v
 | Surface armor | Keep canopy, assign no fresh mineral supply to intact rock and preserve manual management. Check active interrill conditions before extending the result to natural Bare. | R4–R6 |
 | How to represent uncertain connectivity | Start with lower and upper bounds. Require evidence before selecting a fractional interception rule or bedrock leakage parameter. | R5 |
 | What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Preserve assigned vegetation and manual land use. | R5 |
-| HBP event encoding | Retain HBP 3.0. Focus on decoding and in-memory processing. | Settled at R4a |
+| HBP event encoding | Retain HBP 3.0 for R. Include [zero-export events](../../requirements/hbp-recharge.md#next-hbp-revision--zero-sediment-export) when HBP next needs a revision. | Deferred to the next format revision |
 | Meaning of v1 and v2 | Name the UI choices Daily and Hourly temperature. Use typed schemas v2 and v3 respectively. Keep historical text as a separate compatibility route. | R6 |
 | Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |
 | ERA5 product and variables | Begin with ERA5-Land temperature only. Confirm coverage, sampling and data hosting. Preserve each daily supplier's precipitation and humidity. | R6 |

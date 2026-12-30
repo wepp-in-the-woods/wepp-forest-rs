@@ -43,6 +43,24 @@ here **before** distributing it. Reject unknown versions even when a
 reader understands a higher minor. A later pollutant profile needs its
 own allocation and a groundwater solute contract.
 
+### Next HBP revision · Zero sediment export
+
+When HBP next needs a format revision, include an explicit `WATER_ONLY`
+surface event. Keep 3.0 frozen and leave the next version number unassigned
+until that revision is scoped. This optimization alone does not warrant a
+format change.
+
+After closing the sediment balance, require exact zero in all five daily
+class concentrations, all 24 hourly masses and all 144 × 5 interval masses.
+Any positive export keeps the full event. Omit only the hourly and interval
+sediment arrays. Readers supply exact zeros only for the explicit tag.
+Preserve all water and timing data, gross detachment and deposition,
+recharge, and state snapshots. Continue channel sediment routing.
+
+Coordinate the [producer, consumer and fixture changes](../work-packages/20261229_rock_outcrop/performance.md#conditional-hbp-delivery)
+in the same revision. Use the [R4c carryover and channel examples](../work-packages/20261229_rock_outcrop/r4c/README.md#why-r3-still-runs)
+as regression cases.
+
 ## Exact producer contract
 
 Use the [2.2 writer](../../src/continuous/hbp.rs) as the structural
