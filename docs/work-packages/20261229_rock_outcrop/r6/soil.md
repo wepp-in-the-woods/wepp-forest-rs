@@ -21,6 +21,8 @@ Retry only transport failures and transient unavailability within the existing j
 
 ## Native decisions
 
+**R10a amendment.** The [coverage contract](../../20261229_rock_soil_builder/r10ab/contract.md) supersedes the review holds, classification and completion rules below only for the separate rock-mineral-v2 producer. These v1 rules remain the pinned R10 reference.
+
 Use `forest_soils` API 2 and policy `rock-mineral-v1` for this path. Keep API 1 unchanged. Emit one keyed result per requested unit. The [unit fixture](cases.json) gives status, leading COKEY or principal diagnostic, and confirmed outcrop percent. A candidate proceeds to hydraulic validation. A review case retains all reason codes and component decisions and cannot be auto-published. Missing keys block staging. Keep rejected, zero-share and ambiguous components in the evidence. Distinguish software failures from these scientific outcomes.
 
 1. **Identify material first.** Group evidence by COKEY. In this revision confirmed outcrop requires Rock outcrop identity, master R starting at zero and Lithic bedrock at zero. A surface lithic contact precludes mineral depth even when the other indicators disagree. Keep single signals, incompatible depths, missing shares, uncertain substrate and overlapping horizons in review. Keep water, developed ground and organic materials in their existing dedicated paths. Rubble, talus, weathered or paralithic material, exposed consolidated rock and fragments inside soil are separate classes. No mineral defaults, donor or Rosetta on those non-mineral records.
