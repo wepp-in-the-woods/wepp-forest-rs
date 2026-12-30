@@ -224,3 +224,110 @@ fn recharge_read_ahead_is_optional_and_preserves_calendar_and_retry() {
         assert_eq!(damaged.get(0, 730).recharge, 2.5);
     }
 }
+
+#[test]
+fn compact_water_preserves_midnight_and_gross_exchange() {
+    use super::{Day, Intervals, Surface, Water, convert, retained};
+    let mut event = recharge::Event {
+        duration_s: 600.,
+        concentration_time_h: 2.,
+        alpha: 0.5,
+        surface_m3: 7.,
+        peak_m3_s: 7. / 600.,
+        detachment_kg: 4.,
+        deposition_kg: 4.,
+        fractions: [0.2; 5],
+        concentrations: [0.; 5],
+        water_m3: [0.; 24],
+        sediment_kg: [0.; 24],
+        intervals: [[0.; 6]; 144],
+    };
+    event.water_m3[23] = 7.;
+    event.intervals[143][0] = 7.;
+    let row = recharge::Day {
+        year: 2000,
+        julian: 366,
+        lateral_m3: 2.,
+        tile_m3: 1.,
+        bottom_drainage_m3: 5.,
+        event: Some(Box::new(event)),
+    };
+    assert_eq!(
+        retained(std::slice::from_ref(&row)),
+        size_of::<Day>() + size_of::<Surface>() + size_of::<Water>()
+    );
+    let d = convert(row);
+    let h = d.inflow(true);
+    assert_eq!(
+        (h.lateral, d.recharge, h.duration, d.hours, h.peak),
+        (3., 5., 600., 2., (7. / 600.) as f32)
+    );
+    assert_eq!(
+        (d.loss.detached, d.loss.deposited, d.loss.sediment),
+        (4., 4., 0.)
+    );
+    assert_eq!(h.hourly.unwrap()[23], 7.);
+    let rows = h.intervals.unwrap();
+    assert!(matches!(rows, Intervals::Water(_)));
+    for (i, water) in rows.water().enumerate() {
+        assert_eq!(water, if i == 143 { 7. } else { 0. });
+        assert_eq!(rows.classes(i), [0.; 5]);
+    }
+    assert_eq!(*d.weights(), [0.; 24]);
+}
+
+#[test]
+fn even_the_smallest_positive_export_stays_dense() {
+    use super::{Arrivals, Day, Intervals, Surface, convert, retained, zero_export};
+    let tiny = f64::from_bits(1);
+    for k in 0..5 {
+        let mut e = recharge::Event {
+            duration_s: 600.,
+            concentration_time_h: 2.,
+            alpha: 0.5,
+            surface_m3: 1.,
+            peak_m3_s: 1. / 600.,
+            detachment_kg: tiny,
+            deposition_kg: 0.,
+            fractions: [0.2; 5],
+            concentrations: [0.; 5],
+            water_m3: [0.; 24],
+            sediment_kg: [0.; 24],
+            intervals: [[0.; 6]; 144],
+        };
+        e.water_m3[0] = 1.;
+        e.intervals[0][0] = 1.;
+        // Exercise the predicate alone with one changed field at a time.
+        e.concentrations[k] = tiny;
+        assert!(!zero_export(&e));
+        e.concentrations[k] = 0.;
+        e.sediment_kg[0] = tiny;
+        assert!(!zero_export(&e));
+        e.sediment_kg[0] = 0.;
+        e.intervals[0][1 + k] = tiny;
+        assert!(!zero_export(&e));
+        e.concentrations[k] = tiny;
+        e.sediment_kg[0] = tiny;
+        let row = recharge::Day {
+            year: 2001,
+            julian: 1,
+            lateral_m3: 0.,
+            tile_m3: 0.,
+            bottom_drainage_m3: 0.,
+            event: Some(Box::new(e)),
+        };
+        assert_eq!(
+            retained(std::slice::from_ref(&row)),
+            size_of::<Day>()
+                + size_of::<Surface>()
+                + size_of::<Arrivals>()
+                + size_of::<[f32; 24]>()
+        );
+        let d = convert(row);
+        let h = d.inflow(true);
+        assert!(matches!(h.intervals, Some(Intervals::Full(_))));
+        assert_eq!(h.intervals.unwrap().classes(0)[k], tiny);
+        assert_eq!(h.classes[k], tiny);
+        assert_eq!(d.loss.sediment, tiny);
+    }
+}

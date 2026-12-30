@@ -578,7 +578,7 @@ fn a_future_pulse_cannot_change_the_accepted_prefix() {
                 amounts[0][0] = 600.;
                 amounts[N - 1][0] = last;
                 hills[slot].surface = (600. + last) as f32;
-                hills[slot].intervals = Some(&amounts);
+                hills[slot].intervals = Some(crate::pass_store::Intervals::Full(&amounts));
                 let mut r = Reach {
                     interval: Some(Box::default()),
                     ..Default::default()

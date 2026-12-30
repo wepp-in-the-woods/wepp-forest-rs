@@ -32,8 +32,9 @@ mod connected;
 mod interval;
 pub use wepp_forest_rs::runfile::{SedimentMode, SourceSampling};
 type Rates = [f32; N + 1];
+use crate::pass_store::HillView as Hill;
+use wepp_forest_rs::KG_PER_LB;
 use wepp_forest_rs::interchange::{ChannelDay, Date, Watershed};
-use wepp_forest_rs::{KG_PER_LB, pass_day::HillView as Hill};
 trait Inflow {
     fn distribute(
         &self,
@@ -52,12 +53,12 @@ impl Inflow for Hill<'_> {
         sampling: SourceSampling,
     ) -> Result<(), Box<dyn Error>> {
         if let Some(rows) = &self.intervals {
-            let total = rows.iter().map(|r| r[0]).sum::<f64>();
+            let total = rows.water().sum::<f64>();
             if !total.is_finite() || total <= 0. {
                 return Err("invalid interval volume".into());
             }
-            for (rate, row) in q[1..].iter_mut().zip(rows.iter()) {
-                *rate += (f64::from(volume) * row[0] / total / f64::from(DT)) as f32;
+            for (rate, water) in q[1..].iter_mut().zip(rows.water()) {
+                *rate += (f64::from(volume) * water / total / f64::from(DT)) as f32;
             }
             return Ok(());
         }
