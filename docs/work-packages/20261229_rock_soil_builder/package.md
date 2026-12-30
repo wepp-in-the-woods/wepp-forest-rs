@@ -1,8 +1,8 @@
 # RS · National rock and mineral soil builder
 
-**29 December 2026 · Roadmap · RS0 ready · No production changes**
+**29 December 2026 · RS0 complete · RS1 ready · No production changes**
 
-[Campaign board](../../../ROADMAP.md) · [Rock outcrop campaign](../20261229_rock_outcrop/package.md) · [Cedar decision](../20261229_rock_outcrop/r5/README.md) · [Planning counts](scope.csv) · [SQL](scope.sql)
+[Campaign board](../../../ROADMAP.md) · [Rock outcrop campaign](../20261229_rock_outcrop/package.md) · [Cedar decision](../20261229_rock_outcrop/r5/README.md) · [National coverage explorer](rs0/coverage.html) · [RS0 evidence](rs0/README.md) · [Planning counts](scope.csv) · [SQL](scope.sql)
 
 ## Goal
 
@@ -10,7 +10,9 @@ Build and verify a reproducible Forest-RS soil description for every supported S
 
 Use the same native builder for a project and for the national exercise. Keep one survey record per component, one derivation per distinct profile and a separate record of how each OFE combines those materials. The national run should expose errors before a project encounters them. A watershed job should only need its own keys and any identified donors.
 
-**Next action** — RS0 freezes the national source and enumerates the evidence. RS1 tests the selection policy offline. Bring the evidence and proposed API contract to the R6 review. The operator has approved revising the soil-data API. No service change, production rollout or new model physics is part of this planning commit.
+**RS0 finding** — All 331,762 map units reconcile to the source. Of 38,391 components whose names start with Rock outcrop, 24,934 have no horizon rows. Only 9,645 have both a surface R horizon and a surface lithic restriction. The [national inventory](rs0/README.md) includes cases where a map unit contains all three signals but they belong to different components. Keep COKEY through every join.
+
+**Next action** — RS1 tests the selection policy offline. Start with [the contrasting evidence groups](rs0/results/signals.csv) and [replay keys](rs0/results/checks.csv), including components with no horizon rows. Bring coverage, donor errors and the proposed API contract to the R6 review. The operator has approved revising the soil-data API. Production and deployment remain on hold.
 
 ## Why a national build
 
@@ -29,7 +31,7 @@ In [Cedar 61829](../20261229_rock_outcrop/r0/results/components.csv), 55% is out
 
 ### Reproduce the planning counts
 
-Run from the Forest-RS repository root. The local `data/national/import-prepared.json` manifest records SSURGO release `2026-10-01` with SHA-256 `b971fea0a1a40cad85a28b24b33eaeef1a850723cb993a2260a7f37548df11a2`. Verify the extracted GeoPackage independently in RS0. Record the separate archive digest and the importer revision.
+Run from the Forest-RS repository root. The local `data/national/import-prepared.json` manifest records SSURGO release `2026-10-01` with SHA-256 `b971fea0a1a40cad85a28b24b33eaeef1a850723cb993a2260a7f37548df11a2`. RS0 verified both [source hashes](rs0/source.sha256) and recorded the available [import provenance](rs0/README.md#source-and-replay).
 
 ```sh
 set -eo pipefail
@@ -45,14 +47,14 @@ The [query](scope.sql) starts from the map-unit table. It uses name prefixes onl
 
 | Stage | Work | Evidence required to advance |
 | --- | --- | --- |
-| RS0 · National inventory | Scan all components, horizons, restrictions, fragments and textures, including minor components and unranked records. Match each to its survey area and map unit. | Reconcile the release totals, duplicate and orphan keys, incomplete percentages, source units, nulls and contradictions. Publish a coverage explorer, stable test keys and input hashes. |
+| RS0 · [Complete](rs0/README.md) | Scan all components, horizons, restrictions, fragments and textures, including minor components and unranked records. Match each to its survey area and map unit. | Reconcile the release totals, duplicate and orphan keys, incomplete percentages, source units, nulls and contradictions. Publish a coverage explorer, stable test keys and input hashes. |
 | RS1 · Material and donor study | Exercise the classification and missing-property rules below on raw records. Test donors against deliberately withheld known values. Compare the existing builder and R5 controls. | Show coverage gained and errors by method, material, region and missing field. Review uncertain mixtures, tie handling, zero soil, measured zero conductivity and unsupported cases. **Stop for scientific and R6 contract review.** |
 | RS2 · API and fixtures | Revise the soil-data-access import, capability advertisement and bounded read API. Freeze shared source and consumer fixtures first. | Compare the new responses with direct GeoPackage rows for every required field and cardinality. Keep the existing profile and clients working. Record version, release and cache invalidation behavior. |
 | RS3 · Native builder | Implement the approved rules in wepppyo3 and connect WEPPpy through the new profile. Start with ordinary soils, Cedar and Blackwood, then each distinct failure class found in RS0. | Direct and API inputs produce the same canonical decisions, profiles and reasons. Run one-key, batch and reordered builds. Verify native Rosetta use and preserve existing unaffected soil behavior. |
 | RS4 · Comprehensive build | Run the release builder on every national key in bounded, resumable partitions. Resolve or explain every failure class. Rebuild the complete catalog after rule changes. | One terminal status per source key. Reconcile profile hashes, material shares, restrictions, provenance and unsupported reasons across all partitions. Publish national results and independently replay a stratified sample through the API. **Review exceptions before integration.** |
 | RS5 · Project verification | Exercise the approved profiles through R7–R10 with the Forest-RS reader, Disturbed specialization and NoDb. | Reproduce representative regional projects, mixed OFEs, manual edits, exports and restart. Hand off the catalog, compatibility matrix and open exceptions for R11–R15. Deployment remains under the parent campaign. |
 
-RS0–RS1 can run in scratch against the local source while R5 is under review. RS2 and RS3 share R6 fixtures and can proceed in parallel after approval. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.
+RS1 can run in scratch against the local source while R5 is under review. RS2 and RS3 share R6 fixtures and can proceed in parallel after approval. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.
 
 ## Material decisions to test in RS1
 

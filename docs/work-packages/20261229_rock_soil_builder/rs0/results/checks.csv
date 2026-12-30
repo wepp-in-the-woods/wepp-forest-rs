@@ -1,0 +1,46 @@
+level,screen,rows,map_units,first_mukey,first_key
+components,missing percentage,6724,2623,57502,28898219
+components,reported zero share,487,456,111081,28012083
+components,missing major status,0,0,,
+components,no horizons,251810,113350,49334,28165589
+components,no horizons on major,27618,26389,49335,28165590
+components,multiple restrictions,21516,16469,49348,28210934
+components,multiple lithic depths,42,38,286244,29230941
+components,no lithic depth despite lithic row,304,232,75961,29064857
+components,surface lithic without surface R,5474,5419,52232,28056188
+components,surface R without surface lithic,463,463,50602,28239250
+components,first R and lithic depths differ,1918,1672,49776,28430411
+components,R name without master R,1987,1548,49455,28434644
+components,rock label without horizons,24934,24886,49384,28233736
+components,rock label without either surface indicator,23270,23226,49384,28233736
+components,rock label with both surface indicators,9645,9632,50161,28477449
+components,both surface indicators without label,990,987,50958,28240880
+components,buried lithic with no master R,32159,20749,49342,28165515
+components,first top below surface,0,0,,
+horizon_evidence,missing depth endpoint,0,0,,
+horizon_evidence,nonpositive interval,67,67,276559,86137110
+horizon_evidence,overlap,0,0,,
+horizon_evidence,gap,0,0,,
+horizon_evidence,missing K,62720,30108,49454,85353296
+horizon_evidence,zero K,10143,6013,49315,84547902
+horizon_evidence,negative K,0,0,,
+horizon_evidence,R with reported K,86847,46272,49624,85340220
+horizon_evidence,surface R with positive K,5679,5654,50161,85466447
+horizon_evidence,surface R with zero K,537,537,56182,86852071
+horizon_evidence,surface R with reported K,6216,6189,50161,85466447
+horizon_evidence,missing retention endpoint,330857,127056,49315,84547902
+horizon_evidence,retention inversion,2643,1519,50258,84488609
+horizon_evidence,missing texture fraction,395913,133954,49315,84547902
+horizon_evidence,nonpositive density,0,0,,
+horizon_evidence,no fragment rows,1170224,220523,49315,84547902
+horizon_evidence,fragment volume missing,2527,1894,49482,85353646
+horizon_evidence,fragment volumes exceed 100,48,45,55370,87697629
+horizon_evidence,no texture groups,2321,1417,50977,84804396
+horizon_evidence,groups without representative,26942,5537,55337,87697492
+horizon_evidence,multiple representative groups,4383,1617,55760,86532241
+units,missing share but sum 100,2077,2077,166412,166412
+units,missing share,2623,2623,57502,57502
+units,sum below 100,45876,45876,50115,50115
+units,outcrop and rubble labels,2877,2877,49384,49384
+units,paired signals only on a different component,1,1,1689919,1689919
+units,outcrop label only at zero known share,407,407,111081,111081

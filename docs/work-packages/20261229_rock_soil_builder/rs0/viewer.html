@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="29 December 2026 · National SSURGO 2026-10-01 · RS0 inventory v1 · No model simulation">
+<title>Where does SSURGO document exposed rock?</title>
+<style>
+/*THEME*/
+main,.wrap {max-width:1170px;margin:auto;padding:0 20px}
+.mast {padding:26px 0 20px}
+.mast p,.mast h1 {margin:6px 0}
+.mast p {color:#d2e7e3}
+.eyebrow,h3 {font-weight:700;letter-spacing:.065em;font-size:12px;text-transform:uppercase}
+h3 {color:var(--pine);margin:0 0 8px}
+h2 {margin:0 0 8px;font-size:19px}
+p {margin:6px 0 12px}
+section {background:white;border:1px solid var(--rule);border-radius:9px;margin:16px 0;padding:19px;scroll-margin:12px}
+.lead {font-size:16px;max-width:88ch;margin:20px 0}
+.row,.pair,.metrics {display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.row {margin:10px 0}
+.pair {align-items:start;gap:20px}
+.pair>div {flex:1 1 385px;min-width:0}
+.metrics {margin:18px 0;gap:8px}
+.metrics div {background:#eff6f5;flex:1 1 160px;padding:10px 14px;border-radius:6px}
+.metrics b {display:block;font-size:23px}
+label {display:grid;gap:5px;max-width:100%;font-weight:600}
+input,select {font-weight:400;min-width:0}
+#search {width:280px}
+small,.note,footer {font-size:13px;color:var(--muted)}
+footer {padding:5px 0 35px}
+.scroller {overflow:auto;max-height:410px}
+table {width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;font-size:13px}
+th,td {padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right}
+th {position:sticky;top:0;z-index:1;background:#edf4f4}
+td:first-child,th:first-child,.left {text-align:left}
+tr:hover td {background:#f3f9f8}
+.track {border-radius:3px;background:#edf2f3;display:flex;overflow:hidden;height:13px;margin:3px 0 10px}
+.track i {display:block;background:var(--rust)}
+.track .a {background:var(--amber)}
+.track .b {background:var(--native)}
+.track .c {background:#788e95}
+.bar {display:flex;justify-content:space-between;gap:10px}
+.bar b {white-space:nowrap}
+.hilite {background:#eef6f4;border-left:3px solid var(--rust);padding:10px 14px;margin:12px 0}
+.link {color:var(--pine);text-decoration:underline;border:0;padding:2px 4px}
+details {padding:10px 0}
+summary {font-weight:600;cursor:pointer}
+#case {width:min(100%,620px)}
+#caseText {max-width:92ch}
+@media(max-width:620px){main,.wrap{padding:0 12px}section{padding:13px}.metrics div{flex-basis:120px;padding:8px}.bar{font-size:13px}.row{gap:8px}}
+</style></head><body>
+<header class="mast"><div class="wrap"><div class="eyebrow">Forest-RS &nbsp; / &nbsp; Soil evidence &nbsp; / &nbsp; RS0</div>
+<h1>Where does SSURGO document exposed rock?</h1>
+<p>29 December 2026 · National tabular release of 1 October 2026 · Inventory v1</p>
+<nav><a href="#coverage">Survey coverage</a><a href="#signals">Surface evidence</a><a href="#issues">Checks</a><a href="#records">Source examples</a></nav>
+</div></header>
+<main>
+<p class="lead">Only <strong>9,645 of 38,391</strong> components named Rock outcrop have both a surface R horizon and an explicit surface lithic restriction. Another 23,270 have neither surface indicator. These are record counts. Estimating land area requires spatial weights.</p>
+<section id="coverage"><h3>01 &nbsp; Geographic coverage</h3><h2>How complete are the mixtures?</h2>
+<p>Each survey area contains map units. Each unit lists one or more components with representative percentages. A unit is complete here when all percentages are present, valid and sum to 100.</p>
+<div class="row"><label>Survey prefix<select id="prefix"><option value="">All prefixes</option></select></label>
+<label>Survey code or name<input id="search" type="search" placeholder="e.g. OR051 or Tahoe" autocomplete="off"></label>
+<label>Include surveys with<select id="filter"><option value="">Any records</option><option value="rock">Rock outcrop label</option><option value="rubble">Rubble land label</option><option value="triple">All three signals together</option><option value="other_surface">Other names with surface evidence</option><option value="missing">Missing percentage</option><option value="short_sum">Sum below 100</option></select></label></div>
+<div class="row"><button onclick="focusSurvey('OR051')">Cedar · OR051</button><button onclick="focusSurvey('CA693')">Tahoe Basin · CA693</button><button onclick="focusSurvey('CA719')">Tahoe Forest · CA719</button><button onclick="focusSurvey('')">Reset national</button></div>
+<div id="stats" class="metrics" aria-live="polite"></div>
+<div class="pair"><div><h3>All map units in selected surveys</h3><div id="shares"></div></div>
+<div><h3>Overlapping map-unit counts</h3><div id="features"></div></div></div>
+<p class="note">The survey prefix is part of the survey identifier. Boundaries may span jurisdictions. Filters retain whole surveys and also update section 02. A unit may have multiple signals on different components.</p>
+<div class="row"><label>List surveys by<select id="sort"><option value="areasymbol">Survey code</option><option value="rock">Most units with outcrop names</option><option value="missing">Most missing shares</option><option value="triple">Most with all three signals</option></select></label><button id="csv">Download selected surveys</button></div>
+<div id="list" class="scroller" tabindex="0" aria-label="Survey results"></div>
+<div class="row"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div>
+</section>
+<section id="signals"><h3>02 &nbsp; Components in selected surveys</h3><h2>Do the records agree on the same component?</h2>
+<p>The name test looks for a Rock outcrop prefix. The horizon test requires master designation R at 0 cm. The restriction test requires Lithic bedrock at 0 cm. “Absent” includes missing evidence. A surface entry can have zero recorded thickness.</p>
+<div class="row"><label>Component name<select id="named"><option value="true">Rock outcrop prefix</option><option value="false">Other or missing name</option><option value="">All names</option></select></label>
+<label>Component status<select id="major"><option value="">All components</option><option value="major">Major only</option><option value="minor">Other components</option></select></label><button id="signalCsv">Download component counts</button></div>
+<div id="context" class="note"></div><div class="pair"><div id="evidence"></div><div id="signalNote" class="hilite" aria-live="polite"></div></div>
+<p class="note">The four categories are mutually exclusive. Component percentages do not weight these counts. Components without horizons can still have a restriction record.</p>
+</section>
+<section id="issues"><h3>03 &nbsp; National checks · independent of filters</h3>
+<h2>A reported conductivity does not settle the material question</h2>
+<p>Of 11,098 surface R horizons, 5,679 carry positive saturated conductivity, 537 report zero and 4,882 lack a value. Preserve the reported field and its units. Using it to decide whether rock carries mineral soil would conflate water transmission with soil depth.</p>
+<div class="scroller" id="k"></div>
+<p class="note">The counts include 62 surface R records with nonpositive thickness. Other designations exclude missing master codes.</p>
+<details><summary>Restriction types and top depths</summary><div class="scroller" id="restrictions"></div></details>
+<h2>Records worth checking</h2><p>Each test counts matching rows and distinct affected map units. Several tests can flag the same record. Missing child rows may be expected. Select a map unit to inspect the first example.</p>
+<div class="row"><label>Record type<select id="level"><option value="">All levels</option><option value="units">Map unit</option><option value="components">Component</option><option value="horizon_evidence">Horizon</option></select></label><button id="checkCsv">Download checks</button></div>
+<div id="checks" class="scroller" tabindex="0" aria-label="National field checks"></div>
+</section>
+<section id="records"><h3>04 &nbsp; Source examples · independent of filters</h3><h2>Follow a map unit to the original records</h2>
+<p>Selected cases include Cedar, Blackwood and the first key for each positive check. Empty values appear as a dash. Depths are in cm, saturated conductivity in µm/s and water retention in percent by volume of the whole soil.</p>
+<div class="row"><select id="case" aria-label="Map unit"></select><button id="exCsv">Download components</button></div>
+<div id="caseText" class="hilite"></div><div id="profiles" class="scroller" tabindex="0" aria-label="Component records"></div>
+<p class="note">Choose a component to see its horizons and restrictions. Both depth columns show the shallowest reported top of the indicated type.</p>
+<h3 id="profile"></h3><div id="horizons" class="scroller"></div><div id="contacts" class="scroller"></div>
+</section>
+<footer>Source · USDA NRCS national SSURGO GeoPackage, 1 October 2026. Read-only inventory. No Forest simulation, donor selection or API import. Study and documentation revision 1 · 29 December 2026. <a href="https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/feature/distributed-hillslope-hydrology/docs/work-packages/20261229_rock_soil_builder">Work package and methods</a></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), n=x=>Number(x).toLocaleString('en-US'),
+ pct=(x,y)=>y?(100*x/y).toFixed(1)+'%':'—',
+ esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),
+ field=s=>s===''?'—':esc(s);
+const rows=name=>data[name].slice(1).map(r=>Object.fromEntries(r.map((v,i)=>[data[name][0][i],v])));
+const surveys=rows('surveys'),signals=rows('survey_signals'),examples=rows('examples'),tests=rows('checks');
+function table(id,heads,body){
+ $(id).innerHTML=body.length?'<table><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+
+ body.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>No records in this selection.</p>';
+}
+function download(name,list){
+ if(!list.length)return;
+ const cols=Object.keys(list[0]);
+ const csv=[cols,...list.map(r=>cols.map(k=>r[k]))].map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n';
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='rs0-'+name+'.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function bars(id,values,total){
+ $(id).innerHTML=values.map(([label,v],i)=>'<div class="bar"><span>'+label+'</span><b>'+n(v)+' · '+pct(v,total)+'</b></div><div class="track"><i class="'+['','a','b','c'][i%4]+'" style="width:'+(total?100*v/total:0)+'%"></i></div>').join('');
+}
+const sum=(list,k)=>list.reduce((s,r)=>s+Number(r[k]),0);
+let selected=[],page=0,signalRows=[],filteredTests=[],profiles=[];
+for(const code of [...new Set(surveys.map(r=>r.areasymbol.slice(0,2)))].sort())$('prefix').add(new Option(code,code));
+function focusSurvey(code){
+ $('prefix').value='';$('filter').value='';$('search').value=code;
+ $('named').value='true';$('major').value='';update();
+}
+function update(){
+ const q=$('search').value.toLowerCase().trim(),flag=$('filter').value;
+ selected=surveys.filter(r=>r.areasymbol.startsWith($('prefix').value)&&
+  (r.areasymbol+' '+r.areaname).toLowerCase().includes(q)&&(!flag||+r[flag]>0));
+ const units=sum(selected,'units');
+ $('stats').innerHTML=[[selected.length,'Survey areas'],[units,'Map units'],[sum(selected,'components'),'Components'],[sum(selected,'rock'),'Units with outcrop names']].map(([v,k])=>'<div><b>'+n(v)+'</b>'+k+'</div>').join('');
+ bars('shares',[['Complete percentages',sum(selected,'complete')],['Sum below 100',sum(selected,'short_sum')],['Missing share',sum(selected,'missing')]],units);
+ bars('features',[['Outcrop name',sum(selected,'rock')],['Rubble name',sum(selected,'rubble')],['All three signals together',sum(selected,'triple')],['Any component lacks horizons',sum(selected,'missing_horizon')]],units);
+ $('csv').disabled=!units;
+ sortList();drawSignals();
+}
+function sortList(){
+ const k=$('sort').value;
+ selected.sort((a,b)=>(k==='areasymbol'?0:b[k]-a[k])||a.areasymbol.localeCompare(b.areasymbol));
+ page=0;drawList();
+}
+function drawList(){
+ const start=page*12;
+ table('list',['Survey area','Units','Complete','Short sum','Missing','Outcrop','Rubble','All three'],selected.slice(start,start+12).map(r=>[
+  '<button class="link" data-code="'+esc(r.areasymbol)+'">'+esc(r.areasymbol)+'</button> '+esc(r.areaname),
+  ...['units','complete','short_sum','missing','rock','rubble','triple'].map(k=>n(r[k]))]));
+ $('prev').disabled=!page;$('next').disabled=start+12>=selected.length;
+ $('page').textContent=selected.length?(start+1)+'–'+n(Math.min(start+12,selected.length))+' of '+n(selected.length):'No matches';
+}
+function drawSignals(){
+ const codes=new Set(selected.map(r=>r.areasymbol)),name=$('named').value,mode=$('major').value;
+ const counts=[0,0,0,0],empty=[0,0,0,0];
+ function count(all,major){return mode==='major'?+major:mode==='minor'?all-major:+all}
+ for(const r of signals){
+  if(!codes.has(r.areasymbol)||(name&&r.rock_label!==name))continue;
+  const i=(r.r_zero==='true'?0:1)+(r.lithic_zero==='true'?0:2);
+  counts[i]+=count(r.components,r.major);empty[i]+=count(r.no_horizons,r.major_no_horizons);
+ }
+ const total=counts.reduce((x,y)=>x+y,0),missing=empty.reduce((x,y)=>x+y,0);
+ const labels=['Both surface indicators','Lithic only','R only','Both absent'];
+ $('context').textContent=n(total)+' components in '+n(selected.length)+' selected surveys';
+ bars('evidence',labels.map((v,i)=>[v,counts[i]]),total);
+ $('signalNote').innerHTML=total?'<b>'+n(missing)+' of '+n(total)+' ('+pct(missing,total)+') have no horizons.</b><p>'+n(empty[1])+' of those still have a surface lithic record. Another '+n(empty[3])+' have neither surface indicator.</p>Inspect the source before assigning soil properties.':'No components match these filters.';
+ signalRows=labels.map((label,i)=>({prefix:$('prefix').value,search:$('search').value,filter:$('filter').value,rock_label:name||'all',status:mode||'all',signals:label,components:counts[i],no_horizons:empty[i]}));
+ $('signalCsv').disabled=!total;
+}
+function drawChecks(){
+ filteredTests=tests.filter(r=>!$('level').value||r.level===$('level').value);
+ table('checks',['Screen','Level','Rows','Units','Map unit','Source key'],filteredTests.map(r=>[esc(r.screen),
+  ({components:'Component',units:'Map unit',horizon_evidence:'Horizon'})[r.level],n(r.rows),n(r.map_units),
+  r.first_mukey?'<button class="link" data-unit="'+r.first_mukey+'">'+r.first_mukey+'</button>':'—',field(r.first_key)]));
+}
+const units=new Map(examples.map(r=>[r.mukey,r]));
+for(const [key,r] of units)$('case').add(new Option(key+' · '+r.areasymbol+' · '+r.muname,key));
+function showUnit(key,component){
+ $('case').value=key;
+ profiles=examples.filter(r=>r.mukey===key);
+ const total=sum(profiles,'comppct_r'),missing=profiles.filter(r=>!r.comppct_r).length;
+ const notes={'61829':'Cedar · A 4% Aschoff component occurs alongside 55% outcrop and 30% rubble.',
+ '61859':'Cedar · Dominant Zygore coexists with a 25% outcrop component.',
+ '1652136':'Blackwood · Four different soils each account for 2%.',
+ '1689919':'Lava flows has both indicators. The separate 5% Rock outcrop component has no horizons.',
+ '464804':'Rubble land and outcrop account for 90% together. Neither component has horizon rows.'};
+ $('caseText').textContent=units.get(key).muname+' · '+total+'% reported · '+missing+' missing shares. '+(notes[key]||'');
+ table('profiles',['Component','COKEY','Share %','Major','Horizons','R top cm','Lithic top cm','Restrictions'],profiles.map(r=>[
+  '<button class="link" data-key="'+r.cokey+'">'+field(r.compname)+'</button>',r.cokey,field(r.comppct_r),field(r.majcompflag),r.horizons||0,field(r.r_cm),field(r.lithic_cm),r.restrictions||0]));
+ showProfile(component||profiles[0].cokey);
+}
+function showProfile(key){
+ const row=profiles.find(r=>r.cokey===key);
+ $('profile').textContent=row.compname+' · '+key;
+ for(const b of $('profiles').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.key===key);
+ const matching=name=>rows(name).filter(r=>r.cokey===key);
+ const horizons=matching('example_horizons'),contacts=matching('example_restrictions');
+ table('horizons',['CHKEY','Name','Master','Top cm','Base cm','K µm/s','33 kPa %','1500 kPa %'],horizons.map(r=>[r.chkey,r.hzname,r.desgnmaster,r.hzdept_r,r.hzdepb_r,r.ksat_r,r.wthirdbar_r,r.wfifteenbar_r].map(field)));
+ table('contacts',['Restriction key','Kind','Top cm','Hardness'],contacts.map(r=>[r.corestrictkey,r.reskind,r.resdept_r,r.reshard].map(field)));
+ if(!horizons.length)$('horizons').textContent='No horizon rows.';
+ if(!contacts.length)$('contacts').textContent='No restriction rows.';
+}
+$('search').oninput=update;$('prefix').onchange=$('filter').onchange=update;
+$('major').onchange=$('named').onchange=drawSignals;$('sort').onchange=sortList;
+$('next').onclick=()=>{page++;drawList()};$('prev').onclick=()=>{page--;drawList()};
+$('list').onclick=e=>{if(e.target.dataset.code){focusSurvey(e.target.dataset.code);$('search').focus()}};
+$('csv').onclick=()=>download('surveys',selected);$('signalCsv').onclick=()=>download('signals',signalRows);
+$('checkCsv').onclick=()=>download('checks',filteredTests);$('exCsv').onclick=()=>download($('case').value,profiles);
+$('level').onchange=drawChecks;
+$('checks').onclick=e=>{
+ const key=e.target.dataset.unit;if(!key)return;
+ const r=filteredTests[e.target.closest('tr').sectionRowIndex];
+ const component=r.level==='components'?r.first_key:r.level==='horizon_evidence'?rows('example_horizons').find(h=>h.chkey===r.first_key).cokey:null;
+ showUnit(key,component);$('case').focus();$('records').scrollIntoView();
+};
+$('profiles').onclick=e=>{if(e.target.dataset.key)showProfile(e.target.dataset.key)};
+$('case').onchange=e=>showUnit(e.target.value);
+table('k',['Master code','Position','Horizons','Missing K','Zero K','Positive K'],rows('conductivity').map(r=>[r.master,r.position_cm,...[r.horizons,r.missing,r.zero_k,r.positive].map(n)]));
+table('restrictions',['Kind','Records','Components','At 0 cm','Below','Missing depth'],rows('restrictions').map(r=>[field(r.reskind),...[r.records,r.components,r.surface,r.buried,r.unknown_depth].map(n)]));
+update();drawChecks();showUnit('61829');
+</script></body></html>

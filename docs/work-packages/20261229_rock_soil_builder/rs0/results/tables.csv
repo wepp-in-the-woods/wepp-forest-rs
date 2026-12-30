@@ -1,0 +1,10 @@
+table,key,parent,rows,null_keys,duplicates,orphans,parents_without_children,prior_count
+legend,lkey,,3386,0,0,,,
+mapunit,mukey,legend,331762,0,0,0,0,331762
+component,cokey,mapunit,1204944,0,0,0,0,1204944
+corestrictions,corestrictkey,component,366754,0,0,0,860159,366754
+chorizon,chkey,component,3855789,0,0,0,251810,3855789
+chfrags,chfragskey,chorizon,6529264,0,0,0,1170224,6529264
+chtexturegrp,chtgkey,chorizon,8130087,0,0,0,2321,8130087
+chtexture,chtkey,chtexturegrp,8265636,0,0,0,3639,
+chtexturemod,chtexmodkey,chtexture,2629243,0,0,0,5755336,
