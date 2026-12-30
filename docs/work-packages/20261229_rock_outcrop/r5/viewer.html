@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R5 · 29 Dec 2026 · Forest-RS GW8 831319f3, e6593dd4 and experimental reader · hills babcf255 + R2 · Cedar Map · 1980–2003">
+<title>Cedar Creek · The case for fractional rock</title>
+<style>
+@@STYLE@@
+header{background:var(--mast);color:white;padding:22px 0 32px}
+main,.wrap{width:min(1110px,94%);margin:auto}
+header h1{text-wrap:balance;font-size:clamp(29px,4vw,42px);line-height:1.12;max-width:850px;margin:26px 0 10px}
+header p{color:#d6e7ed}header a,header a:hover{color:#b8f1e1}
+main{padding:18px 0 50px}p{max-width:96ch}h2{font-size:22px;margin:4px 0 13px}
+section,.card{padding:clamp(14px,2.3vw,25px);background:white;border:1px solid var(--rule);border-radius:9px}
+section{margin-top:16px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card strong{display:block;font-size:29px;color:var(--pine)}.small,.card span{color:var(--muted);font-size:13px}
+.controls,.legend,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.controls{margin:14px 0}label{font-weight:600}label select{margin-left:5px}input{accent-color:var(--pine)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-weight:600}th:first-child{text-align:left}thead{background:#eef5f5}
+tr.chosen{background:#e6f5f0}tbody tr:hover{background:#eff8f6}
+button,select{padding:7px 10px;max-width:100%;border:1px solid #8aa2a5;border-radius:5px;background:#fff;cursor:pointer}
+button:hover{background:#e8f5f2}.note{border-left:3px solid var(--pine);padding:10px 15px;background:#eff8f6}
+nav{gap:10px 18px}a{font-weight:600}header p{max-width:88ch}
+.card p{margin:3px 0 0}summary{cursor:pointer;color:var(--pine);font-weight:650}
+details{margin:16px 0 0}.pair{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px}
+#chart svg{display:block;width:100%;cursor:crosshair}#day{width:100%;margin:12px 0}
+.legend b{display:flex;align-items:center;gap:6px;font-size:13px}.legend i{width:23px}
+#point{min-height:2em}h3{font-size:17px;margin:12px 0 7px}
+#decisions{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}
+#decisions article{padding:9px 0;border-top:1px solid var(--rule)}
+#decisions p{margin:6px 0}#decisions b{color:var(--pine)}.muted{color:var(--muted)}
+.controls label{max-width:100%}
+@media(max-width:810px){.pair,.cards,#decisions{grid-template-columns:minmax(0,1fr)}.card{padding:10px 14px}.card strong{font-size:22px}.card p{display:inline;margin-left:4px}h2{font-size:19px}th,td{padding:7px}.controls{gap:10px}label select{display:block;margin:4px 0}header h1{font-size:29px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav aria-label="Campaign"><a href="../package.md">Rock outcrop campaign</a><a href="README.md">Methods and decisions</a><a href="#decisions">Implementation choices</a><a href="#download">Data</a></nav>
+<h1>How much of Cedar Creek’s missing floodwater can exposed rock explain?</h1>
+<p>R5 · 29 December 2026 · Cedar Creek, Oregon · 864 hillslopes · 371 reaches · 1980–2003</p>
+<p>Representing rock under the existing canopy recovers about one ninth of the autumn flood deficit. More water reaches the gauge early in the storm. The model still misses much of the peak and recession.</p>
+</div></header>
+<main>
+<div class="cards">
+<div class="card"><span>Autumn volume deficit recovered</span><strong>11.1%</strong><p>209 mm across 23 weeks</p></div>
+<div class="card"><span>Weeks with smaller volume error</span><strong>22 of 23</strong><p>Missed floods fall from 12 to 8</p></div>
+<div class="card"><span>Weeks with better normalized shape</span><strong>5 of 23</strong><p>62% of the gain precedes the peak</p></div>
+</div>
+<section>
+<h2>01 &nbsp; Separate the soil changes</h2>
+<p>SSURGO identifies exposed bedrock in five Cedar map units. The historical producer filled missing rock properties as mineral soil in one unit and usually kept only the dominant component elsewhere. These cases change one decision at a time. No calibration or weather input changed.</p>
+<p class="note"><b>Recommendation for review</b> — Correct the soil classification. Carry D0 forward as the smallest hydraulic design worth implementing, conditional on defensible soil beneath the remaining area. Keep forest management and the compact reader. Avoid automatic diversion of all arriving subsurface water on mixed units.</p>
+<div class="scroll" id="steps"></div>
+<p class="small">Each change is relative to the row above. Volume is cumulative basin depth over 23 October–November flood weeks at USGS 14139700. The gauge recorded 4,218.35 mm. Soil and sediment columns average 1982–2003. A through D1 are research comparisons. C is a separate hill-only boundary test.</p>
+<nav><a href="../r0/inventory.html">Survey</a><a href="../r1/hillslopes.html">OFE assignments</a><a href="../r2/transfers.html">Water paths</a><a href="../r3/armor.html">Armor</a><a href="../r4/cedar.html">Outlet analysis</a></nav>
+</section>
+<section>
+<h2>02 &nbsp; Does the additional water arrive when it matters?</h2>
+<div class="controls">
+<label>Flood group <select id="group"><option value="autumn">Autumn · 23</option><option value="autumn_no_flags">Autumn, no estimates · 22</option><option value="early">Autumn 1982–94 · 12</option><option value="late">Autumn 1995–2003 · 11</option><option value="other">Other floods · 77</option><option value="all">All floods · 100</option></select></label>
+<label>Observed peak <select id="event"></select></label>
+<label>Compare with A <select id="case"><option value="B">B · Spatial assignment</option><option value="M">M · Proxy soil</option><option value="D0" selected>D0 · Intact rock</option><option value="D1">D1 · Lateral diversion</option></select></label>
+<label><input id="shape" type="checkbox"> Show weekly shares</label>
+</div>
+<div class="pair">
+<div><div id="legend" class="legend"></div><div id="chart"></div>
+<label for="day">Day relative to observed peak</label><input type="range" id="day" min="-3" max="3" value="0">
+<div id="point" aria-live="polite" class="note"></div></div>
+<div><h3 id="period"></h3><div class="scroll" id="flood"></div><p id="flags" class="small"></p><p id="water"></p></div>
+</div>
+<p class="small">Daily means at the outlet. The group chart averages all selected weeks at each offset. Weekly shares normalize each series within each week before averaging. A miss means that the highest simulated daily mean within one day of the observed peak is below half that peak. A lower shape error means the seven daily shares follow observations more closely. The historical wepp_260430 run differs in several inputs and processes.</p>
+<details><summary>How sensitive is the conclusion to the years selected?</summary>
+<p>Omitting one peak year at a time leaves 10.72–11.43% of the historical autumn deficit recovered by D0. D1 sends less water to the gauge than D0 on every such subset. This checks dependence on particular years. It cannot quantify uncertainty in mapped rock, material properties or measurements.</p>
+<div id="omit" class="scroll"></div></details>
+</section>
+<section>
+<h2>03 &nbsp; Why the full-record bias gets larger</h2>
+<p>Of the 496 mm added by D0 over the observed record, 467 mm arrived during the 100 selected flood weeks. A already delivered too much water outside those weeks. Improving the low flood volumes makes the offsetting error in the rest of the record more apparent.</p>
+<div class="controls"><label>Daily record <select id="sample"><option value="all">All matched days</option><option value="unflagged">Exclude estimated days</option></select></label></div>
+<div class="scroll" id="budget"></div>
+<p class="small">Observed and modeled totals are basin depths in mm, 1 January 1982 through 29 September 2003. Positive error means excess discharge. This filter removes individual flagged days. The flood selector above can exclude whole weeks. The following tables use their own fixed periods.</p>
+<h3>Annual water pathways and summer storage</h3>
+<div id="annual" class="scroll"></div>
+<p>D0 trades lower evapotranspiration (ET), lateral export and recharge for more surface runoff. A smaller soil volume can hold less water. The 39.5 mm decline in September storage alone cannot diagnose plant stress. Mean snow water equivalent stays near 90.36 mm. The mean observed summer low week is 0.238 m³/s.</p>
+<p class="small">Annual fluxes in mm/year and mean 30 September and 30 November stocks in mm use 22 full calendar years. Low flows use the same lowest observed July–September week each year. Daily fit uses all 7,942 matched days.</p>
+</section>
+<section>
+<h2>04 &nbsp; Where can subsurface water go?</h2>
+<p>Each overland flow element (OFE) can contain mineral soil and outcrop. D0 admits incoming lateral water to the soil that remains. D1 brings all of it to the surface at 71 selected contacts. During the 23 autumn weeks, D1 diverted 56.97 mm but delivered 39.38 mm less than D0. Drier opening profiles took up more water.</p>
+<h3>Fate of diverted water · 22–28 November 1999</h3>
+<div id="paths" class="scroll"></div>
+<p class="small">Tagged water in m³ at day seven. Hill 149 ends at the receiver. Hill 793 has three downstream OFEs where water can infiltrate again. These modeled paths end at first intake or at the hill toe. Water reaching the toe is only one contribution to the routed gauge response.</p>
+<details><summary>Compare the 68 transition hills before channel routing</summary>
+<div class="scroll" id="contacts"></div>
+<p>C removes mineral soil wherever 61829 leads. That map unit is only 55% outcrop. The case tests a zero-soil boundary. Using it as a map conversion would erase the remaining material. These depths are over the 68 hills and cannot be added to the basin depths above.</p></details>
+</section>
+<section>
+<h2>05 &nbsp; The mineral remainder controls much of the sediment result</h2>
+<p>Map unit 61829 contains 55% outcrop, 30% rubble and only 4% Aschoff. M borrows an Aschoff profile. That choice affects 22 OFEs on 15 hills but reduces annual hillslope supply by 11.90 tonnes relative to B. Exposing the rock in D0 reduces it by a further 4.09 tonnes while outlet load rises by 0.53 tonnes per year relative to M.</p>
+<div id="sed" class="scroll"></div>
+<p class="small">Annual loads and bed gains in tonnes per year, 1982–2003. Episodes are contiguous days above A’s 99th percentile (1.8304 t/day). The source share uses the full 1980–2003 sediment ledger including initialization. No matched Cedar sediment observations establish which case is closer.</p>
+<div class="pair"><div><h3>Which hills drive the proxy effect?</h3>
+<div class="scroll" id="proxy"></div><p class="small">Largest absolute changes in modeled hill export, 1980–2003 totals in tonnes. These are supply changes before channel transport.</p></div>
+<div><h3>How much can armor change supply?</h3>
+<div id="armor" class="scroll"></div>
+<p class="small">Annual tonnes from the 68 transition hills with water held fixed within each row. R3 found no active interrill delivery under this roughness. The comparison tests rill sensitivity. It cannot establish splash protection on smoother bare ground.</p></div></div>
+</section>
+<section>
+<h2>06 &nbsp; Decisions for operator review</h2>
+<div id="decisions">
+<article><b>Correct material identification</b><p>Identify consolidated rock before filling texture or invoking Rosetta. Stop mineral depth at confirmed contacts. Keep the conductivity rule for actual soil and distinguish depth from leakage through rock.</p></article>
+<article><b>Map soil per OFE</b><p>Use footprint evidence and record ambiguous assignments. Keep a separate area-weighted rock fraction. Do not turn a leading rock complex into an entirely bare OFE.</p></article>
+<article><b>Require evidence for the remainder</b><p>Use a documented soil-bearing component where justified. Flag unresolved rubble and missing mineral profiles. Do not silently substitute the Cedar Aschoff proxy.</p></article>
+<article><b>Advance fractional intact rock</b><p>Account for mineral storage, roots and fresh sediment supply once over soil area. Keep local rock runoff available for downstream infiltration. Preserve canopy and explicit Armored Bare assignments.</p></article>
+<article><b>Limit forced resurfacing to zero soil</b><p>Where no mineral receiver exists, return incoming lateral volume once at hour close. Keep D1 as a sensitivity. Defer new connectivity, leakage, fines and runon partition rules.</p></article>
+<article><b>Carry the compact reader into R8</b><p>Keep HBP 3.0 and annual reads. Compact confirmed zero export in memory after validation. Retain all water pulses and channel sediment calculations. Require explicit mineral area and restart identity before deployment.</p></article>
+</div>
+<p class="note">The operator closed the performance study. One hill pair cost 13.62% more with D0. Across five routing pairs, compact D0 cost 4.51% more than frozen A at the median. On the same D0 files the compact reader cut peak process memory 51.5%. These are separate comparisons.</p>
+<nav><a href="../r4a/performance.html">Transfer profile</a><a href="../r4c/reader.html">Reader design</a><a href="../r4d/performance.html">Measured costs</a><a href="../package.md">Review gate</a></nav>
+</section>
+<section>
+<h2>07 &nbsp; Reproduction and data</h2>
+<p>Experimental Forest-RS babcf255 with R2 and R3 research changes, GW8 routing 831319f3, R4d reader e6593dd4 with the experimental patch. Cedar Map, gridMET ×1.00, distributed D6, hourly Harder–Pomeroy and pack, frost and existing management. No new model runs. The archive preserves the original inputs and evaluation periods.</p>
+<div class="controls"><label>Results <select id="dataset"></select></label><button id="download">Save CSV</button></div>
+<nav><a href="README.md">Methods, checks and limitations</a><a href="../package.md">Work package</a></nav>
+</section>
+</main>
+<script>
+const csv=@@DATA@@;
+const $=id=>document.getElementById(id),D=csv.tables;
+const f=(x,n=2)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const sign=(x,n=2)=>(x>0?'+':'')+f(x,n);
+const sum=a=>a.reduce((s,v)=>s+Number(v),0);
+const cases=['A','B','M','D0','D1'],name={A:'Historical soil',B:'Soil per OFE',M:'Aschoff proxy',D0:'Intact rock',D1:'Lateral diversion',obs:'Observed',wepp_260430:'wepp_260430'};
+const color={obs:'#172f39',A:'#ab4606',wepp_260430:'#3e54a9',candidate:'#00745d'};
+function table(id,head,rows){
+ $(id).innerHTML='<table><thead><tr>'+head.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr class="'+(r[0]==='D0'?'chosen':'')+'"><th scope="row">'+r[0]+'</th>'+r.slice(1).map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+const scores=(m,g)=>D.windows.find(r=>r.model===m&&r.group===g);
+function fixed(){
+ table('steps',['Case','Change','Gauge mm','Step Δ mm','Misses','Sept soil mm','Hill t/yr','Outlet t/yr'],D.cases.map((r,i)=>{
+  const m=r.model,s=scores(m,'autumn');
+  return [m,name[m],f(s.sim_mm),i?sign(s.sim_mm-scores(cases[i-1],'autumn').sim_mm):'—',s.misses,f(r.september,1),f(r.hills_t),f(r.outlet_t)];
+ }));
+ table('annual',['Case','Surface','Lateral','Recharge','ET','Outlet','Sep 30','Nov 30','Low week m³/s','NSE','KGE'],D.cases.map(r=>[r.model,...['surface','lateral','recharge','et','gauge','september','november'].map(k=>f(r[k],1)),f(r.low_sim,3),f(r.nse,3),f(r.kge,3)]));
+ table('sed',['Case','Hill supply','Fresh channel','Bed gain','Outlet','Channel share','Episodes','Days','Mean days','Largest episode t'],D.cases.map(r=>[r.model,...['hills_t','detached_t','bed_change_t','outlet_t'].map(k=>f(r[k])),f(r.channel_pct,1)+'%',r.episodes,r.days,f(r.mean_days),f(r.largest_episode_t)]));
+ table('proxy',['Hill','B','M','M − B','D0 − M'],D.sediment_by_hill.slice().sort((a,b)=>Math.abs(b.proxy_change_kg)-Math.abs(a.proxy_change_kg)).slice(0,5).map(r=>[r.hill,f(r.B/1000),f(r.M/1000),sign(r.proxy_change_kg/1000),sign(r.exposure_change_kg/1000)]));
+ table('armor',['Case','Loose','Protected','Intact'],D.armor.map(r=>[r.arm,...['L_export','E_export','I_export'].map(k=>f(r[k]/1000))]));
+ table('paths',['Hill','Diverted','Hill toe','Infiltrated','Retained','In transit','Toe share'],D.paths.map(r=>[r.hill,...['issued','arrived','taken','retained','queued'].map(k=>f(r[k])),f(100*r.arrived/r.issued,1)+'%']));
+ table('contacts',['Case','Surface mm','Lateral mm','Total mm','Δ vs B mm','Hills higher','Lower'],D.contacts.map(r=>[r.arm,...['surface','lateral','quick'].map(k=>f(r[k])),sign(r.delta_area),r.higher,r.lower]));
+ table('omit',['Peak year omitted','Weeks','Deficit recovered','D0 − M mm','D1 − D0 mm'],D.omit_year.map(r=>[r.omitted_peak_year,r.remaining,f(r.recovery_pct)+'%',sign(r.exposure_mm),sign(r.diversion_mm)]));
+}
+function budget(){
+ const rows=csv.tables.budget.filter(r=>r.sample===$('sample').value);
+ table('budget',['Period','Days','Observed','A','D0','A error','D0 error','D0 − A','A bias','D0 bias'],['flood','outside','total'].map((p,i)=>{
+  const get=m=>rows.find(r=>r.model===m&&r.part===p),a=get('A'),d=get('D0');
+  return [['Flood windows','Other days','Full record'][i],f(a.days,0),f(a.obs_mm),f(a.sim_mm),f(d.sim_mm),sign(a.error_mm),sign(d.error_mm),sign(d.delta_a_mm),sign(a.bias_pct)+'%',sign(d.bias_pct)+'%'];
+ }));
+}
+const mask=(r,g)=>({autumn:r.autumn==='True',autumn_no_flags:r.autumn==='True'&&+r.estimated===0,early:r.autumn==='True'&&r.date<'1995',late:r.autumn==='True'&&r.date>='1995',all:true,other:r.autumn==='False'})[g];
+function options(){
+ const select=$('event');select.replaceChildren(new Option('Group mean','mean'));
+ D.events.filter(r=>r.model==='A'&&mask(r,$('group').value)).forEach(r=>select.add(new Option(r.date+(+r.estimated?' *':''),r.date)));
+ plot();
+}
+let selected=[],xPos=[];
+function point(){
+ const i=+$('day').value+3;
+ $('point').textContent=(i===3?'Peak day':'Day '+sign(i-3,0))+' · '+selected.map(s=>s.label+' '+f(s.v[i],2)).join(' · ')+($('shape').checked?' %':' m³/s');
+ $('cursor').setAttribute('x1',xPos[i]);$('cursor').setAttribute('x2',xPos[i]);
+}
+function plot(){
+ const g=$('group').value,e=$('event').value,c=$('case').value,norm=$('shape').checked;
+ const events=D.events.filter(r=>r.model==='A'&&mask(r,g)&&(e==='mean'||e===r.date));
+ const ids=new Set(events.map(r=>r.date)),days=D.hydrographs.filter(r=>ids.has(r.center));
+ const estimates=days.filter(r=>+r.estimated);
+ const sets=['obs','wepp_260430','A',c];
+ selected=sets.map((m,i)=>{
+  const v=Array(7).fill(0);
+  for(let j=0;j<days.length;j+=7){
+   const week=days.slice(j,j+7).map(r=>+r[m]);
+   const scale=(norm?100/sum(week):1)/ids.size;
+   week.forEach((x,k)=>v[k]+=x*scale);
+  }
+  return {m,label:i<2?name[m]:m,v,col:color[m]||color.candidate,dash:['','2 4','7 4',''][i]};
+ });
+ $('legend').innerHTML=selected.map(s=>'<b><i style="border-top:3px '+(s.dash?(s.m==='A'?'dashed':'dotted'):'solid')+' '+s.col+'"></i>'+s.label+'</b>').join('');
+ const width=Math.max(285,$('chart').clientWidth),height=268,top=33,bottom=236;
+ const max=Math.max(...selected.flatMap(s=>s.v))*1.07;
+ xPos=Array.from({length:7},(_,i)=>45+i*(width-64)/6);
+ const y=v=>bottom-(bottom-top)*v/max;
+ const label=(x,y,t,anchor='middle')=>'<text font-size="12" fill="#49636b" text-anchor="'+anchor+'" x="'+x+'" y="'+y+'">'+t+'</text>';
+ let svg=label(0,16,norm?'Share of seven-day volume (%)':'Mean discharge (m³/s)','start');
+ for(let j=0;j<5;j++){
+  const u=max*j/4;
+  svg+='<path d="M45 '+y(u)+' H'+(width-19)+'" stroke="#d3dfe1"/>'+label(38,y(u)+4,f(u,1),'end');
+ }
+ svg+='<line id="cursor" y1="28" y2="'+bottom+'" stroke="#49636b" stroke-dasharray="4 3"/>';
+ xPos.forEach((x,i)=>{svg+=label(x,257,i===3?'Peak':sign(i-3,0))});
+ selected.forEach((s,j)=>{
+  svg+='<polyline fill="none" stroke="'+s.col+'" stroke-width="2.6" stroke-dasharray="'+(s.dash||'none')+'" points="'+s.v.map((v,i)=>xPos[i]+','+y(v)).join(' ')+'"/>';
+  if(j===0||j===3)s.v.forEach((v,i)=>{const x=xPos[i],cy=y(v);svg+=j?'<rect x="'+(x-3.4)+'" y="'+(cy-3.4)+'" width="6.8" height="6.8" stroke="'+s.col+'" stroke-width="2" fill="white"/>':'<circle cx="'+x+'" cy="'+cy+'" r="3.8" fill="'+s.col+'"/>'});
+ });
+ $('chart').innerHTML='<svg role="img" aria-label="Seven daily values centered on observed peak. Use the day slider to read exact values." viewBox="0 0 '+width+' '+height+'">'+svg+'</svg>';
+ point();
+ $('period').textContent=(e==='mean'?ids.size+' aligned weeks':e)+' · '+name[c];
+ const grouped=e==='mean';
+ const lines=sets.slice(1).map(m=>{
+  const row=grouped?scores(m,g):D.events.find(r=>r.model===m&&r.date===e);
+  return [m,sign(grouped?row.volume_pct:100*(row.sim7/row.obs7-1),1)+'%',f(row.mae),f(row.shape,3),grouped?row.misses:(row.miss==='True'?'Yes':'No')];
+ });
+ table('flood',['Model','Vol. bias','MAE','Shape',grouped?'Misses':'Miss'],lines);
+ $('flags').textContent='MAE in m³/s. '+estimates.length+' estimated observation days out of '+days.length+'. '+(estimates.length?'Asterisks mark weeks with estimates.':'');
+ const deltas=[[-3,-2,-1],[0],[1,2,3]].map(group=>sum(days.filter(r=>group.includes(+r.day)).map(r=>r[c]-r.A))*86400000/19258143.32);
+ $('water').textContent=c+' minus A in basin depth across this selection. Before peak '+sign(deltas[0])+' mm, peak day '+sign(deltas[1])+' mm, following three days '+sign(deltas[2])+' mm.';
+}
+$('chart').onclick=ev=>{
+ const box=$('chart').firstElementChild.getBoundingClientRect(),x=ev.clientX-box.left;
+ $('day').value=xPos.reduce((a,b,i)=>Math.abs(b-x)<Math.abs(xPos[a]-x)?i:a,0)-3;point();
+};
+$('day').oninput=point;$('group').onchange=options;
+$('case').onchange=$('shape').onchange=$('event').onchange=plot;
+$('sample').onchange=budget;window.addEventListener('resize',plot);
+for(const k of Object.keys(csv.raw))$('dataset').add(new Option(k+'.csv',k));
+$('dataset').value='windows';
+$('download').onclick=()=>{
+ const k=$('dataset').value,url=URL.createObjectURL(new Blob([csv.raw[k]],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='cedar-r5-'+k+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+fixed();budget();options();
+</script>
+</body></html>

@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R4d closed · Ready for R5 · No production changes**
+**29 December 2026 · R5 complete · Operator review before R6 · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -20,7 +20,7 @@ All 102 historical passes reproduced GW8. Among 68 candidates, assigning the lea
 
 **R2 decision** — [Follow the water](r2/transfers.html) · [Methods and replay](r2/README.md) · [Cohort results](r2/results/groups.csv)
 
-For the 68 transition hills, fractional exposure with lateral inflow admitted to the remaining soil (D0) raised cumulative autumn delivery by 322.92 mm relative to B. Returning all lateral arrivals at the 71 selected contacts (D1) raised it by only 10.52 mm. D1 began the weeks drier and stored an additional 311.2 mm over those weeks compared with D0. In November 1999 all 1,127 m³ diverted at hill 149 reached its toe. Only 25.1% of the 460 m³ diverted on hill 793 got there by day seven. No candidate has been routed through Cedar.
+For the 68 transition hills, fractional exposure with lateral inflow admitted to the remaining soil (D0) raised cumulative autumn delivery by 322.92 mm relative to B. Returning all lateral arrivals at the 71 selected contacts (D1) raised it by only 10.52 mm. D1 began the weeks drier and stored an additional 311.2 mm over those weeks compared with D0. In November 1999 all 1,127 m³ diverted at hill 149 reached its toe. Only 25.1% of the 460 m³ diverted on hill 793 got there by day seven. R2 ends at the hill toe. R4 below provides the later Cedar routing results.
 
 **R3 decision** — [Explore surface armor](r3/armor.html) · [Methods and checks](r3/README.md) · [Selection replay](r3/results/decisions.csv) · [Sediment budgets](r3/results/groups.csv)
 
@@ -46,11 +46,17 @@ The compact reader reduced peak process memory by 51.5% on the same D0 passes. R
 
 **Operator decision, 29 December 2026.** Close the performance investigation for this campaign. Carry the measured overhead and the uncertainty of a single hill pair into R5. The hill result remains above the original screen. No further profiling, optimization or timing pairs are planned. Production adoption remains a separate decision.
 
-**Next action** — In R5, separate geological classification, OFE assignment, the mineral remainder, fractional hydraulics, connectivity and armor. Keep the runon partition question deferred. Keep Forest, WEPPpy, wepppyo3 and CLIGEN-RS implementation on hold.
+**R5 decision for review** — [Interactive synthesis](r5/decision.html) · [Recommendations and methods](r5/README.md) · [Matched water budget](r5/results/budget.csv) · [Year sensitivity](r5/results/omit_year.csv)
+
+Across the 7,942 matched days, 466.78 of the 496.33 mm added by D0 arrived within the 100 flood windows. A already delivered 4,979.55 mm too much outside those windows. The aggregate volume bias grows from +2.04% to +2.82% even as flood volume improves. Removing one peak year at a time gives 10.72–11.43% recovery of the autumn deficit. September soil storage and normalized flood shape remain concerns.
+
+Recommend geological precedence, per-OFE soil assignment and the D0 intact fraction under existing management. Admit lateral water to the remaining mineral area. Force resurfacing only where there is no soil receiver. Keep automatic Armored Bare eligibility unchanged and defer runon partition. Carry the R4d compact reader into R8 with HBP 3.0 and its legacy admission checks. The experimental sidecars support flux replay only.
+
+**Next action** — Operator review before R6. Decide how to handle unresolved mineral and rubble mixtures. The Cedar proxy alone accounts for a reduction of 11.90 t/year in hill supply. Hills 143 and 790 account for 63.1% of the net 24-year proxy effect. Require an explicit source for a substitute profile. Keep production and cross-repository changes on hold.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
-Use archived outputs first, then scratch inputs and experimental Forest-RS builds. Preserve the original caches and production checkouts. No cross-repository changes, climate replacement or calibration in this phase. Each stage delivers its own standalone interactive HTML report, methods, generator, input and output hashes, machine-readable results and an explicit decision. R0 uses archived histories. Later filenames reserve future reports.
+Use archived outputs first, then scratch inputs and experimental Forest-RS builds. Preserve the original caches and production checkouts. No cross-repository changes, climate replacement or calibration in this phase. Each stage delivers its own standalone interactive HTML report, methods, generator, input and output hashes, machine-readable results and an explicit decision. R0 uses archived histories. R5 reuses the archived evidence without additional model runs.
 
 | Stage | Work and exit evidence | Interactive report |
 | --- | --- | --- |
@@ -60,10 +66,10 @@ Use archived outputs first, then scratch inputs and experimental Forest-RS build
 | R3 | Compare surface armor over the same geology with [vegetation cover held fixed](cover.md). Quantify water and sediment supply. | [Surface armor](r3/armor.html) · [Methods](r3/README.md) · Paired water, energy, erosion, deposition and transport plots |
 | R4 | Route retained candidates across Cedar. Compare event shape, seasonal storage, annual partition, sediment, speed and memory. | [Cedar outlet](r4/cedar.html) · [Methods](r4/README.md) · Observed and simulated outlet hydrographs, duration curves and event distributions |
 | R4a | Identify the cost of clean transfers and zero export. | [Cedar performance](r4a/performance.html) · [Methods](r4a/README.md) · Full inventory and paired hill profiles |
-| R4b | Defer streamlining pure return. | Reopen only if the measured transfer cost warrants it. |
+| R4b | Defer streamlining pure return. | Closed for this campaign under the R4d operator decision. |
 | R4c | Compact confirmed zero export in memory. | [Reader comparison](r4c/reader.html) · [Methods](r4c/README.md) · Cedar annual and read-ahead runs |
 | R4d | [Qualify the retained optimization](performance.md) without changing water, sediment or timing. | [Hill and watershed costs](r4d/performance.html) · [Decision and evidence](r4d/README.md) |
-| R5 | Synthesize evidence, sensitivity bounds, failed alternatives and costs. Identify the smallest defensible implementation. | `r5/decision.html` · Comparison matrix with linked cases, tradeoffs and unresolved questions |
+| R5 | Synthesize evidence, sensitivity bounds, failed alternatives and costs. Identify the smallest defensible implementation. | [Decision report](r5/decision.html) · [Methods and open decisions](r5/README.md) |
 
 Follow the [viewer guide](../20261223_pages_viewer/package.md). Use shared report styling, dates, tested revisions, units, common scales, observation quality flags, keyboard controls, downloadable values and an offline copy. Provide links back to this package and between stages. Verify desktop, mobile and offline use. Reuse plotting code and reduced data. Keep detailed diagnostics in scratch.
 
@@ -129,7 +135,7 @@ Use the [R4d measurements](r4d/README.md) in R5. Report hill and watershed costs
 
 ## Phase 2 — Implementation
 
-Carry accepted internal optimizations into R8. No pass-format migration is scheduled.
+Carry the [compact reader](r4d/candidate.patch) into R8 after approval. Preserve exact-zero classification, water timing, gross ledgers, 2.x admission and annual reads by default. No pass-format migration is scheduled.
 
 After R5 approval, establish one integration manifest across WEPPpy, wepppyo3, cligen-rs and Forest-RS. Pin source revisions, binary and sidecar digests, package versions, climate fixtures, preset, land-use mapping and schemas. Each repository owns its implementation plan and gates. Link them here. Soil and climate work can proceed in parallel after the contract checkpoint. Require both before R10.
 
@@ -137,7 +143,7 @@ After R5 approval, establish one integration manifest across WEPPpy, wepppyo3, c
 | --- | --- | --- |
 | R6 | Joint contracts and reference fixtures. Define geological precedence, measured values, units, optionality, fallback errors, mapping provenance, climate profiles and migration. | The same fixtures have unambiguous expected producer and reader results, including unsupported combinations. |
 | R7 | **wepppyo3** classifies eligible materials before defaults and Rosetta. **WEPPpy** acquires full evidence, versions the cache, maps it to OFEs and writes profiles. | Verify 61829, 61859, soil over R, weathered contacts, multiple restrictions, zero conductivity and incomplete surveys. Unaffected units preserve their results. |
-| R8 | **Forest-RS** implements accepted receiving boundaries, specialization, retention, root, frost, energy, transport and erosion accounting. | Match accepted R2–R3 controls, including zero soil and endpoints of any fractional representation. Verify restart and budgets. |
+| R8 | **Forest-RS** implements accepted receiving boundaries, specialization, retention, root, frost, energy, transport and erosion accounting. | Match accepted R2–R3 controls, including zero soil and fractional endpoints. Verify mineral-area identity, restart, budgets and R4d reader parity. |
 | R9 | **WEPPpy** integrates the revised Disturbed land-use mapping, the native producer and preparation with **Climate NoDb** and the paired executable inventories below. | Independent soil and climate fixtures reach actual hill and watershed inputs. Check stale caches, rebuilds, forks and output identity. |
 | R10 | **WEPPpy** adds the **disturbed-oss** preset (Open Source Science), backed by a qualified Forest-RS pair, revised Disturbed mapping, accepted geology, CLIGEN-RS and a choice of weather reconstruction. | Create fresh projects through Builder and supported APIs. Inspect effective inputs, reproduce pinned local results, verify legacy projects and package the Forest deployment and rollback. |
 
@@ -212,8 +218,9 @@ The operator settled three requirements on 29 December 2026. Preserve existing v
 | --- | --- | --- |
 | R2 reference | Retain A and measure the geological effect relative to [spatial assignment B](r1/README.md). All 102 hills completed. | R2 |
 | Surface armor | Keep canopy, assign no fresh mineral supply to intact rock and preserve manual management. Check active interrill conditions before extending the result to natural Bare. | R4–R6 |
-| How to represent uncertain connectivity | Start with lower and upper bounds. Require evidence before selecting a fractional interception rule or bedrock leakage parameter. | R5 |
-| What to adopt | Decide geological classification, OFE soil assignment, armor and connectivity separately. Preserve assigned vegetation and manual land use. | R5 |
+| How to represent uncertain connectivity | Admit lateral inflow to remaining soil. Return it once at zero mineral area. Keep blanket D1 diversion experimental. | R5 review |
+| What to adopt | Review the [D0 recommendation](r5/README.md) and compact reader. Preserve assigned vegetation and manual land use. | R5 review |
+| Unresolved mineral remainder | Flag mixtures without a defensible mineral analogue. Require explicit provenance for a substitute. Keep the Aschoff proxy experimental. | R5 review |
 | HBP event encoding | Retain HBP 3.0 for R. Include [zero-export events](../../requirements/hbp-recharge.md#next-hbp-revision--zero-sediment-export) when HBP next needs a revision. | Deferred to the next format revision |
 | Meaning of v1 and v2 | Name the UI choices Daily and Hourly temperature. Use typed schemas v2 and v3 respectively. Keep historical text as a separate compatibility route. | R6 |
 | Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |

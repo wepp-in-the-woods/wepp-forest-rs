@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · R5 | Synthesize the Cedar evidence for geological classification, OFE assignment, fractional rock, connectivity and armor. Use the [existing R4d measurements](docs/work-packages/20261229_rock_outcrop/r4d/performance.html). | Operator selects mechanisms for implementation. Keep runon partition deferred. |
+| Now · Operator review | Review the [R5 synthesis](docs/work-packages/20261229_rock_outcrop/r5/decision.html) and [recommended design](docs/work-packages/20261229_rock_outcrop/r5/README.md). | Decide on fractional intact rock, the mineral remainder, zero-soil receivers and the compact reader. Keep runon partition deferred. |
 | After R5 | [R6–R10](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Implement the accepted soil design. In parallel, complete the CLIGEN-RS and ERA5-Land workflow. | A pinned release set and a reproducible local `disturbed-oss` project pass both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
