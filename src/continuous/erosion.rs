@@ -798,6 +798,96 @@ mod hourly_tests {
     }
 
     #[test]
+    fn cedar_741_retry_keeps_deposition_within_inflow() {
+        // 1983 day 32, OFE 4, minutes 20–25. Same Zygore texture as H298.
+        // After the first deposition reach, Tc is increasing and there is
+        // no interrill input. A coarse RK step falsely re-enters deposition.
+        let mut enrichment = cedar_298_hour().enrichment.unwrap();
+        enrichment.fidel = [0.; 5];
+        enrichment.tcf1 = [0.; 5];
+        enrichment.inflow_fractions = Some([
+            0.03640000015497208,
+            0.1809999823570251,
+            0.2520000010728836,
+            0.3297276730813973,
+            0.200872343333722,
+        ]);
+        let profile = [
+            (0., 0.4745),
+            (0.0595, 0.4745),
+            (0.209, 0.5952),
+            (0.358, 0.4678),
+            (0.433, 0.4528),
+            (0.5075, 0.4590),
+            (0.7315, 0.3700),
+            (0.8805, 0.3743),
+            (1., 0.2481),
+        ];
+        let input = DirectWave1ContinuityInputs {
+            enabled: true,
+            enrichment: Some(enrichment),
+            segments: derive_wave1_slope_segments(&profile, 152.36, 0.4745 / 1.0750857423524718)
+                .unwrap(),
+            inter_ofe: Some(Wave1InterOfeContinuity {
+                shrspv_pa: 2.93266263159634,
+                tcprev_kg_s_m: 0.18576700310043762,
+                ktrprv: 1.0086773990870634,
+                prior_shear_last: (
+                    0.6542223942265438,
+                    0.1356860626574652,
+                    0.00014102171020348688,
+                ),
+                prior_transport_last: (
+                    0.6549027161942814,
+                    0.13514612916357854,
+                    6.332363525379805e-7,
+                ),
+            }),
+            peakro_m_s: 9.693488234319148e-10,
+            runoff_depth_m: 2.908046496941097e-7,
+            qin_m2_s: 0.00031263390576834557,
+            efflen_m: 152.36000061035156,
+            slplen_m: 152.36,
+            cntlen_m: 152.36,
+            rspace_m: 1.0,
+            width_m: 0.21313299238681793,
+            field_width_m: 43.2,
+            effdrn_s: 300.0,
+            effdrr_s: 300.0,
+            kr_s_m: 2.2322727272727275e-5,
+            kradjf: 0.13068048250402506,
+            shcrit_pa: 1.0,
+            tcadjf: 2.0,
+            detinr_kg_s_m2: 0.0,
+            shrsol_pa: 0.019893460352798414,
+            tcend_kg_s_m: 3.671074153768756e-8,
+            ktrato: 7.643149279945214e-5,
+            veleff_m_s: 0.00023337740497063743,
+            beta: 1.0,
+            strldn: 4750.730755607196,
+            surface_frozen: false,
+            theta_suppressed: true,
+        };
+        let r = distributed_quantum(&input).unwrap();
+        assert!(r.load.len() > DIRECT_WAVE1_GRID_POINTS);
+        let kg = r.exported_sediment_kg_m * input.field_width_m;
+        let available = r.inflow_sediment_kg_m * input.field_width_m + r.total_detachment_kg;
+        assert!(kg > 0. && kg < available);
+        // Allow one rounding unit per station in the gross mass sum.
+        assert!(
+            (available - r.total_deposition_kg - kg).abs()
+                <= r.load.len() as f64 * f64::EPSILON * available
+        );
+        // A genuinely missing supply must still fail at the finest trial.
+        let mut missing = input;
+        missing.enrichment.as_mut().unwrap().inflow_fractions = Some([0.; 5]);
+        assert!(matches!(
+            distributed_quantum(&missing),
+            Err(DirectRuntimeError::ClassSupplyDeficit { .. })
+        ));
+    }
+
+    #[test]
     fn cedar_298_1993_deposition_cannot_create_sediment() {
         // Rust 122577e, Cedar 1/8 conductivity, Kcb 1.00, OFE 3,
         // 1993 day 341 hour 19. Same profile as the 1990 test.

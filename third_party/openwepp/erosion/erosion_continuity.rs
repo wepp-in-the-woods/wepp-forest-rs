@@ -2497,7 +2497,10 @@ pub fn compute_direct_wave1_continuity_quantum(
     station_trial(inputs, passby_exempt, false, 1)
 }
 
-/// Only the independent rate integral can trigger a finer march. Keep
+/// Retry an unclosed rate integral or an infeasible particle balance.
+/// On rising capacity a stiff RK4 trial can falsely enter deposition
+/// and ask ENRICH to export more material than exists (Cedar 741).
+/// Discard the trial. Never adjust class supply or its tolerance. Keep
 /// S2's four halvings and the coarsest solution confirmed by every finer
 /// trial. If the last trial still fails, allow one more such sweep for
 /// steep inlet gradients (H202). Each trial starts with fresh loads and
@@ -2517,9 +2520,12 @@ pub(super) fn distributed_quantum(
                     break;
                 }
             }
-            Err(DirectRuntimeError::DirectClosureToleranceExceeded {
-                field: "erosion.wave1.flux_closure",
-            }) if level < MAX_HALVINGS => accepted = None,
+            Err(
+                DirectRuntimeError::DirectClosureToleranceExceeded {
+                    field: "erosion.wave1.flux_closure",
+                }
+                | DirectRuntimeError::ClassSupplyDeficit { .. },
+            ) if level < MAX_HALVINGS => accepted = None,
             Err(error) => return Err(error),
         }
     }
