@@ -18,7 +18,7 @@ Use the same native builder for a project and for the national exercise. Keep on
 
 **Representative soil decision, 29 December 2026.** Keep the largest eligible mineral component. Preserve selected and excluded identifiers, reported shares and exclusion reasons in the [soil build artifacts](../20261229_rock_outcrop/r7/README.md#audit-a-staged-soil). An excluded component's relative size does not require review.
 
-**Next action** — Review restrictions, weathered contacts, rubble and incomplete shares. Preserve separate outcomes for known non-soil surfaces and unclassified material. Keep the survey and national centers diagnostic. The [R9 local workflow](../20261229_rock_outcrop/r9/README.md) accepts resolved units and blocks 61829. Hold representative RS5 project verification pending review.
+**Next action** — Review restrictions, weathered contacts, rubble and incomplete shares. Preserve separate outcomes for known non-soil surfaces and unclassified material. Keep the survey and national centers diagnostic. The [R10 Builder check](../20261229_rock_outcrop/r10/README.md) reproduced the [R9 prepared inputs](../20261229_rock_outcrop/r9/README.md). Both gridMET forks rejected 61829 without replacing completed output. Hold representative RS5 project verification pending review.
 
 ## Why a national build
 

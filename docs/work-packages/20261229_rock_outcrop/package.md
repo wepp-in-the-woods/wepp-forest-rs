@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R9 prepared projects verified locally · Review before R10 · No deployment**
+**30 December 2026 · R10 local Builder checks · Release review · No deployment**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -62,7 +62,9 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **R9 · [Prepared projects and verification](r9/README.md)** — [Effective inputs and outlet totals](r9/results.json) · [Multiple OFEs](r9/multi.json) · [ERA5-Land comparison](r9/donors.json) · [Two-year offline replay](r9/README.md#two-years-of-retrieved-air). All 12 combinations of three synthetic humidity sources, two weather choices and two spatial assignments ran through hill and watershed controls with identical daily weather within each pair. A five-OFE test retained the soil sequence. Replacing one unit with unresolved 61829 blocked publication. These were private qualification projects, separate from the installed stack.
 
-**Next action** — Review the R8 full-rock assumptions and RS4 exceptions, especially weathered contacts at Blackwood and unresolved rubble at Cedar. Only four of Cedar’s 14 keys and none of Blackwood’s 34 can proceed automatically. Keep the installed presets unchanged. R10 and RS5 need qualified releases and representative projects, the complete Builder, API, source-acquisition and report paths, project forks and rollback.
+**R10 · [Disturbed OSS in Config Builder](r10/README.md)** — [Inventory and outputs](r10/results.json) · [Forest handoff](r10/handoff.md). Six new projects reproduced the corresponding shared-series R9 controls. Both gridMET forks repeated those results and survived an unsuccessful soil rebuild and archive restore. Three further runs used cached ERA5-Land temperature through the outlet. The direction of the hourly response depended on the donor. The isolated recipe has no ordinary registration.
+
+**Next action** — Review the R8 full-rock treatment and RS4 exceptions, especially weathered contacts at Blackwood and unresolved rubble at Cedar. Only four of Cedar’s 14 keys and none of Blackwood’s 34 can proceed automatically. Complete RS5 with representative sources, approved binaries and the normal reporting and service paths. Agree on Forest deployment and recovery before R11. Keep installed presets unchanged.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -155,7 +157,7 @@ Use the [R6 integration manifest](r6/manifest.json) and [owner gates](r6/README.
 | [R7 local evidence](r7/README.md) | **soil-data-access** delivers the revised survey profile. **wepppyo3** classifies materials before defaults and Rosetta. **WEPPpy** acquires evidence, versions the cache, maps it to OFEs and writes profiles. | RS2–RS4 verify API parity and national coverage including 61829, 61859, soil over R, weathered contacts, multiple restrictions, zero conductivity and incomplete surveys. Unaffected units preserve their results. |
 | [R8 local, C review](r8/README.md) | **Forest-RS** implements accepted receiving boundaries, specialization, retention, root, frost, energy, transport and erosion accounting. | Match accepted R2–R3 controls, including zero soil and fractional endpoints. Verify mineral-area identity, restart, budgets and R4d reader parity. |
 | [R9 prepared projects](r9/README.md) | **WEPPpy** integrates the revised Disturbed land-use mapping, the native producer and preparation with **Climate NoDb** and the paired executable inventories below. | Independent soil and climate fixtures reach actual hill and watershed inputs. Check stale caches, rebuilds, forks and output identity. |
-| R10 | **WEPPpy** adds the **disturbed-oss** preset (Open Source Science), backed by a qualified Forest-RS pair, revised Disturbed mapping, accepted geology, CLIGEN-RS and a choice of weather reconstruction. | Create fresh projects through Builder and supported APIs. Inspect effective inputs, reproduce pinned local results, verify legacy projects and package the Forest deployment and rollback. |
+| [R10 local](r10/README.md) | **WEPPpy** adds the **disturbed-oss** preset (Open Source Science), backed by a qualified Forest-RS pair, revised Disturbed mapping, accepted geology, CLIGEN-RS and a choice of weather reconstruction. | Create fresh projects through Builder and supported APIs. Inspect effective inputs, reproduce pinned local results, verify legacy projects and package the Forest deployment and rollback. |
 
 ### Soil and land-use contract
 

@@ -8,9 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · R9 review | [Inspect the qualified inputs](docs/work-packages/20261229_rock_outcrop/r9/README.md) and [RS4 exceptions](docs/work-packages/20261229_rock_soil_builder/rs4/README.md). | Agree how to handle unclassified materials and the [full-rock sediment comparison](docs/work-packages/20261229_rock_outcrop/r8/README.md#why-the-fully-exposed-cases-differ). Verify an approved executable inventory and provider coverage. |
-| R10 and RS5 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Create the local preset through Builder and supported APIs. | Fresh and forked projects reproduce both weather paths. Verify the actual survey, management, database and report flows and preserve historical projects. |
-| After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
+| Now · Release review | [Review the R10 handoff](docs/work-packages/20261229_rock_outcrop/r10/handoff.md), [RS4 exceptions](docs/work-packages/20261229_rock_soil_builder/rs4/README.md) and [full-rock sediment](docs/work-packages/20261229_rock_outcrop/r8/README.md#why-the-fully-exposed-cases-differ). | Agree on material treatment, executable releases, performance budget, protection margins, independent basin and Forest owner. |
+| RS5 and R10 release checks | [Qualify regional projects](docs/work-packages/20261229_rock_soil_builder/package.md#sequence-and-review-gates) with the approved set. | Verify actual source coverage, manual edits, signed-in operations, reporting, fork, restart and recovery. |
+| After approval | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
 **Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
 
