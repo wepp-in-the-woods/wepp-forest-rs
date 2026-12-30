@@ -1,0 +1,202 @@
+{
+  "bilinear": {
+    "provider": "https://archive-api.open-meteo.com/v1/archive",
+    "revision": "example-20261229",
+    "product": "era5_land",
+    "unit": "\u00b0C",
+    "elevation": "native",
+    "locations": {
+      "TVL": {
+        "target": [
+          38.8939,
+          -119.9953
+        ],
+        "cells": [
+          [
+            38.8,
+            -120.0,
+            0.05813299999997808
+          ],
+          [
+            38.8,
+            -119.9,
+            0.002867000000000549
+          ],
+          [
+            38.9,
+            -120.0,
+            0.8948669999999964
+          ],
+          [
+            38.9,
+            -119.9,
+            0.044133000000024916
+          ]
+        ]
+      },
+      "midpoint": {
+        "target": [
+          38.85,
+          -119.95
+        ],
+        "cells": [
+          [
+            38.8,
+            -120.0,
+            0.25
+          ],
+          [
+            38.8,
+            -119.9,
+            0.25
+          ],
+          [
+            38.9,
+            -120.0,
+            0.25
+          ],
+          [
+            38.9,
+            -119.9,
+            0.25
+          ]
+        ]
+      },
+      "node": {
+        "target": [
+          38.9,
+          -120.0
+        ],
+        "cells": [
+          [
+            38.9,
+            -120.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    "sampling": "bilinear",
+    "blocks": [
+      {
+        "params": {
+          "latitude": "38.8,38.8",
+          "longitude": "-120.0,-119.9",
+          "start_date": "2020-02-28",
+          "end_date": "2020-03-01",
+          "hourly": "temperature_2m",
+          "models": "era5_land",
+          "timezone": "GMT",
+          "elevation": "nan,nan",
+          "cell_selection": "nearest"
+        },
+        "key": "3a50917849439bd85f577df971590cc1617e47e6f3a859f347ee4eaaaaea6a9a",
+        "sha256": "c2e985b56f40c1f6025a601ee402fdd99bab1f810cf831d7a7c4e850a87de68f",
+        "bytes": 3956
+      },
+      {
+        "params": {
+          "latitude": "38.9,38.9",
+          "longitude": "-120.0,-119.9",
+          "start_date": "2020-02-28",
+          "end_date": "2020-03-01",
+          "hourly": "temperature_2m",
+          "models": "era5_land",
+          "timezone": "GMT",
+          "elevation": "nan,nan",
+          "cell_selection": "nearest"
+        },
+        "key": "f7e2da6cf5385dec90edaa1e33751b23363fbb6b58d42c099e200660f4bd8eaf",
+        "sha256": "fc88637657527e99a6e195b5df4de76094ad15c1206a836fe70113501b79c8e4",
+        "bytes": 3943
+      }
+    ],
+    "requests": 2,
+    "transferred": 7899,
+    "seconds": 1.6620689020492136
+  },
+  "nearest": {
+    "provider": "https://archive-api.open-meteo.com/v1/archive",
+    "revision": "example-20261229",
+    "product": "era5_land",
+    "unit": "\u00b0C",
+    "elevation": "native",
+    "locations": {
+      "TVL": {
+        "target": [
+          38.8939,
+          -119.9953
+        ],
+        "cells": [
+          [
+            38.9,
+            -120.0,
+            1.0
+          ]
+        ]
+      },
+      "midpoint": {
+        "target": [
+          38.85,
+          -119.95
+        ],
+        "cells": [
+          [
+            38.9,
+            -119.9,
+            1.0
+          ]
+        ]
+      },
+      "node": {
+        "target": [
+          38.9,
+          -120.0
+        ],
+        "cells": [
+          [
+            38.9,
+            -120.0,
+            1.0
+          ]
+        ]
+      }
+    },
+    "sampling": "nearest",
+    "blocks": [
+      {
+        "params": {
+          "latitude": "38.9,38.9",
+          "longitude": "-120.0,-119.9",
+          "start_date": "2020-02-28",
+          "end_date": "2020-03-01",
+          "hourly": "temperature_2m",
+          "models": "era5_land",
+          "timezone": "GMT",
+          "elevation": "nan,nan",
+          "cell_selection": "nearest"
+        },
+        "key": "f7e2da6cf5385dec90edaa1e33751b23363fbb6b58d42c099e200660f4bd8eaf",
+        "sha256": "fc88637657527e99a6e195b5df4de76094ad15c1206a836fe70113501b79c8e4",
+        "bytes": 3943
+      }
+    ],
+    "requests": 0,
+    "transferred": 0,
+    "seconds": 0.0014617529232054949
+  },
+  "absolute_differences_c": {
+    "TVL": {
+      "mean": 0.027077462499996666,
+      "maximum": 0.11539999999996553
+    },
+    "midpoint": {
+      "mean": 1.1149305555555553,
+      "maximum": 3.1750000000000114
+    },
+    "node": {
+      "mean": 0.0,
+      "maximum": 0.0
+    }
+  }
+}

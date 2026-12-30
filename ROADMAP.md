@@ -8,11 +8,11 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · R8 and RS4 review | [Review full-rock sediment](docs/work-packages/20261229_rock_outcrop/r8/README.md#why-the-fully-exposed-cases-differ). [Review national exceptions](docs/work-packages/20261229_rock_soil_builder/rs4/README.md) and [R7 staging limits](docs/work-packages/20261229_rock_outcrop/r7/README.md). | Decide on canopy demand, transport texture, weathered contacts, rubble, uncertain rock and incomplete shares before integration. |
-| R9–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Integrate approved soils and both weather inputs. Complete RS5 project checks. | A pinned local `disturbed-oss` project passes both climate paths. |
+| Now · R9 review | [Inspect the qualified inputs](docs/work-packages/20261229_rock_outcrop/r9/README.md) and [RS4 exceptions](docs/work-packages/20261229_rock_soil_builder/rs4/README.md). | Agree how to handle unclassified materials and the [full-rock sediment comparison](docs/work-packages/20261229_rock_outcrop/r8/README.md#why-the-fully-exposed-cases-differ). Verify an approved executable inventory and provider coverage. |
+| R10 and RS5 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Create the local preset through Builder and supported APIs. | Fresh and forked projects reproduce both weather paths. Verify the actual survey, management, database and report flows and preserve historical projects. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
-**Review gate** — Review the R8 full-rock comparison and RS4 exceptions before project integration. Require both soil and climate evidence before R10. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
+**Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
 
 ## Board rules
 
