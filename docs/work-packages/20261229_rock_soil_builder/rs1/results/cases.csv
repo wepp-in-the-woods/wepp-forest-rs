@@ -1,0 +1,81 @@
+basin,areasymbol,mukey,status,total_pct,rock,rubble_label,paired,single_signal,named,rubble,soil,other,unresolved,no_rows,no_soil,eligible,textured,leaders,choices,leader,profiled,major_missing,decision,native_status,native_name,native_key,retained_r,last_cm,top_k_mm_h
+RS0,AK615,49315,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,0,0,0,0,,3,False,no complete candidate,no selection,,,,,
+RS0,AK615,49334,sum_100,100,False,False,0,0,0,0,90,10,0,5,0,0,0,0,0,,2,False,no complete candidate,no selection,,,,,
+RS0,AK615,49335,sum_100,100,False,False,0,0,0,0,2,98,0,98,0,0,0,0,0,,1,True,no complete candidate,no selection,,,,,
+RS0,AK615,49342,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,0,0,0,0,,1,False,no complete candidate,no selection,,,,,
+RS0,AK625,49348,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,4,4,2,2,,7,False,leading tie,selected,Beales,28210938,0,19,32.4
+RS0,AK631,49384,sum_100,100,True,True,0,0,7,25,60,8,0,32,0,1,1,1,1,28233738,3,True,unique leader,selected,Chuit,28233738,0,152,10.152
+RS0,AK645,49454,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,2,2,1,1,28434640,3,False,unique leader,selected,Ulloa,28434642,0,122,33.012
+RS0,AK645,49455,sum_100,100,False,False,0,0,0,0,97,0,3,0,0,3,3,1,1,28434646,5,False,unique leader,selected,Ulloa,28434645,0,122,33.012
+RS0,AK645,49482,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,1,1,1,1,28434750,3,False,unique leader,selected,Lithic Humicryods,28434749,0,38,101.628
+RS0,AK644,49624,sum_100,100,False,False,0,0,0,0,95,5,0,0,0,3,3,1,1,28429678,4,False,unique leader,selected,Remedios,28429678,0,71,33.012
+RS0,AK644,49776,sum_100,100,False,False,0,0,0,0,51,5,44,0,0,2,2,1,1,28430410,4,False,unique leader,selected,Typic Humicryods,28430410,0,114,101.628
+RS0,AK646,50115,below_100,95,False,False,0,0,0,0,35,60,5,0,0,2,2,1,1,28477320,4,False,incomplete shares,selected,Chichagof,28477320,0,152,1260
+RS0,AK646,50161,sum_100,100,True,False,29,0,0,0,61,10,0,0,0,2,2,1,1,28477447,4,False,unique leader,selected,Histic Cryaquepts,28477447,0,152,28.8
+RS0,AK600,50258,sum_100,100,False,False,0,0,0,0,96,4,0,0,0,1,1,1,1,28144466,4,False,unique leader,selected,Well drained soils,28144466,0,152,33.012
+RS0,AK649,50602,sum_100,100,True,False,0,20,0,0,80,0,0,0,0,3,3,1,1,28239249,4,False,unique leader,selected,Cobblank,28239249,0,49,33.012
+RS0,AK651,50958,sum_100,100,False,False,0,0,0,0,90,0,10,0,0,5,5,1,1,28240982,6,False,unique leader,selected,Alpine-dwarf scrub gravelly diorite colluvial slopes,28240982,0,150,90
+RS0,AK651,50977,sum_100,100,False,False,0,0,0,0,98,2,0,0,0,3,3,1,1,28240820,5,False,unique leader,selected,Boreal-taiga/tussock silty terraces,28240820,0,64,28.8
+RS0,AZ623,52232,sum_100,100,True,False,0,30,0,0,60,0,10,40,0,2,2,1,1,28056185,2,True,unique leader,selected,Berzatic family,28056185,0,15,32.4
+RS0,AZ653,53441,sum_100,100,False,False,0,0,0,0,0,51,49,100,0,0,0,0,0,,0,True,no complete candidate,no selection,,,,,
+RS0,UT633,55337,sum_100,100,False,False,0,0,0,0,70,0,30,30,30,1,1,1,1,29170786,1,False,unique leader,selected,Cahona,29170786,0,152,101.628
+RS0,UT633,55370,sum_100,100,False,True,0,0,0,15,70,0,15,30,15,0,0,0,0,,1,False,no complete candidate,selected,Meredith,29170935,0,152,101.628
+RS0,NM600,55629,sum_100,100,False,False,0,0,0,0,15,0,85,0,0,2,2,1,1,28897817,3,False,unique leader,selected,Badland,28897819,1,152,7.2
+RS0,NM612,55760,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,1,1,1,1,28798853,4,False,unique leader,selected,Agustin,28798853,0,152,101.628
+RS0,NM650,56182,sum_100,100,True,False,20,0,0,0,80,0,0,0,0,4,4,1,1,28897208,5,False,unique leader,selected,Stout,28897208,1,46,33.012
+RS0,NM698,57502,missing_share,85,False,False,0,0,0,0,0,85,15,85,0,0,0,0,0,,0,True,incomplete shares,no selection,,,,,
+RS0,WA749,75961,sum_100,100,True,False,5,0,0,0,0,0,95,5,5,0,0,0,0,,3,False,no complete candidate,selected,Vitrandic Dystrocryepts,29064859,1,89,100.8
+RS0,NC149,111081,sum_100,100,True,False,0,0,0,0,100,0,0,0,0,4,4,1,1,28012086,4,False,unique leader,selected,Edneyville,28012086,0,203,100.8
+RS0,OH049,166412,missing_share,100,False,False,0,0,0,0,100,0,0,0,0,1,1,1,1,28151018,1,False,incomplete shares,selected,Rarden,28151018,0,8,33.012
+RS0,MA001,276559,sum_100,100,False,False,0,0,0,0,0,0,100,0,0,0,0,0,0,,1,False,no complete candidate,no selection,,,,,
+RS0,RI600,286244,sum_100,100,True,False,7,0,0,0,8,0,85,0,0,5,5,3,3,,7,False,leading tie,selected,Lippitt,29230941,0,66,101.628
+RS0,OR635,1689919,sum_100,100,True,False,0,5,0,0,50,0,45,5,0,1,1,1,1,28373016,2,False,unique leader,selected,Lithic Haploxerolls,28373016,1,53,79.2
+Residual,CO634,500960,sum_100,100,False,False,0,0,0,0,0,90,10,100,10,0,0,0,0,,0,True,no complete candidate,no selection,,,,,
+blackwood,CA719,464745,below_100,85,True,False,0,15,0,0,70,0,15,0,0,1,1,1,1,28257095,2,False,incomplete shares,selected,Meiss,28257095,0,58,100.8
+blackwood,CA719,464749,below_100,85,False,False,0,0,0,0,85,0,15,0,0,2,2,1,1,28257103,2,False,incomplete shares,selected,Meiss,28257103,0,38,100.8
+blackwood,CA719,464752,below_100,85,False,False,0,0,0,0,70,0,30,15,15,2,2,1,1,28257111,2,True,incomplete shares,selected,Meiss,28257111,0,58,100.8
+blackwood,CA719,464804,below_100,90,True,True,0,0,30,60,0,0,10,90,0,0,0,0,0,,0,True,incomplete shares,no selection,,,,,
+blackwood,CA693,471792,sum_100,100,False,False,0,0,0,0,0,100,0,100,0,0,0,0,0,,0,True,no complete candidate,no selection,,,,,
+blackwood,CA693,1652062,sum_100,100,True,False,40,0,0,0,60,0,0,0,0,5,5,1,1,28361776,6,False,unique leader,selected,Ellispeak,28361776,0,30,630
+blackwood,CA693,1652063,sum_100,100,True,False,40,0,0,0,60,0,0,0,0,5,5,1,1,28361781,6,False,unique leader,selected,Ellispeak,28361781,0,30,630
+blackwood,CA693,1652064,sum_100,100,True,False,40,0,0,0,60,0,0,0,0,5,5,1,1,28361787,6,False,unique leader,selected,Ellispeak,28361787,0,30,630
+blackwood,CA693,1652070,sum_100,100,False,False,0,0,0,0,95,5,0,5,0,4,4,1,1,28361812,5,False,unique leader,selected,Tahoe,28361812,0,117,100.8
+blackwood,CA693,1652095,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,5,5,1,1,28361939,5,False,unique leader,selected,Kneeridge,28361939,0,200,108
+blackwood,CA693,1652096,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,5,5,1,1,28361948,5,False,unique leader,selected,Kneeridge,28361948,0,200,108
+blackwood,CA693,1652098,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,5,5,1,1,28361958,5,False,unique leader,selected,Kneeridge,28361958,0,200,108
+blackwood,CA693,1652099,sum_100,100,True,False,0,0,10,0,90,0,0,10,0,4,4,1,1,28361962,4,False,unique leader,selected,Ellispeak,28361962,0,30,630
+blackwood,CA693,1652100,sum_100,100,True,False,0,0,10,0,90,0,0,10,0,4,4,1,1,28361967,4,False,unique leader,selected,Ellispeak,28361967,0,30,630
+blackwood,CA693,1652105,sum_100,100,True,False,0,0,25,0,75,0,0,25,0,7,7,1,1,28361995,7,True,unique leader,selected,Melody,28361995,0,38,270
+blackwood,CA693,1652106,sum_100,100,True,False,0,0,25,0,75,0,0,25,0,7,7,1,1,28362003,7,True,unique leader,selected,Melody,28362003,0,38,270
+blackwood,CA693,1652107,sum_100,100,True,False,0,0,25,0,75,0,0,25,0,7,7,1,1,28362011,7,True,unique leader,selected,Melody,28362011,0,38,270
+blackwood,CA693,1652108,sum_100,100,False,False,0,0,0,0,97,3,0,2,0,4,4,1,1,28362016,6,False,unique leader,selected,Watah,28362018,0,38,180
+blackwood,CA693,1652121,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,5,5,1,1,28362107,5,False,unique leader,selected,Paige,28362107,0,157,100.8
+blackwood,CA693,1652122,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,6,6,1,1,28362108,6,False,unique leader,selected,Paige,28362108,0,157,100.8
+blackwood,CA693,1652123,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,5,5,1,1,28362118,5,False,unique leader,selected,Paige,28362118,0,157,100.8
+blackwood,CA693,1652124,sum_100,100,False,False,0,0,0,0,0,90,10,10,10,0,0,0,0,,2,False,no complete candidate,no selection,,,,,
+blackwood,CA693,1652129,sum_100,100,False,False,0,0,0,0,98,2,0,2,0,5,5,1,1,28362155,6,False,unique leader,selected,Oxyaquic Cryorthents,28362155,0,284,180
+blackwood,CA693,1652133,sum_100,100,True,True,0,0,5,5,90,0,0,10,0,5,5,1,1,28362172,5,False,unique leader,selected,Mountrose,28362172,0,150,180
+blackwood,CA693,1652136,sum_100,100,True,True,90,0,0,2,8,0,0,2,0,4,4,4,4,,5,False,leading tie,selected,Rock outcrop,28362193,1,25,21.30377415
+blackwood,CA693,1652139,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,7,7,1,1,28362212,7,False,unique leader,selected,Sky,28362212,0,61,100.8
+blackwood,CA693,1652140,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,7,7,1,1,28362220,7,False,unique leader,selected,Sky,28362220,0,61,100.8
+blackwood,CA693,1652141,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,7,7,1,1,28362227,7,False,unique leader,selected,Sky,28362227,0,61,100.8
+blackwood,CA693,1652142,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,7,7,1,1,28362233,7,False,unique leader,selected,Sky,28362233,0,61,100.8
+blackwood,CA693,1652143,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,7,7,1,1,28362240,7,False,unique leader,selected,Sky,28362240,0,61,100.8
+blackwood,CA693,1652144,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,7,7,1,1,28362247,7,False,unique leader,selected,Sky,28362247,0,61,100.8
+blackwood,CA693,1652212,sum_100,100,True,False,0,0,5,0,95,0,0,5,0,6,6,1,1,28362370,6,False,unique leader,selected,Waca,28362370,0,97,100.8
+blackwood,CA693,1652213,sum_100,100,True,False,0,0,5,0,95,0,0,5,0,7,7,1,1,28362375,7,False,unique leader,selected,Waca,28362375,0,97,100.8
+blackwood,CA693,1652214,sum_100,100,True,False,0,0,5,0,95,0,0,5,0,6,6,1,1,28362382,6,False,unique leader,selected,Waca,28362382,0,97,100.8
+cedar,OR610,61718,sum_100,100,False,True,0,0,0,100,0,0,0,0,0,0,0,0,0,,1,False,no complete candidate,selected,Rubble land,28155813,0,152,21.30377415
+cedar,OR051,61768,sum_100,100,False,False,0,0,0,0,4,96,0,1,0,0,0,0,0,,5,False,no complete candidate,selected,Kinzel,28066430,0,152,100.8
+cedar,OR051,61784,sum_100,100,False,True,0,0,0,2,95,3,0,3,0,3,3,1,1,28066525,8,False,unique leader,selected,Kinzel,28066525,0,160,100.8
+cedar,OR051,61786,sum_100,100,False,True,0,0,0,20,80,0,0,0,0,2,2,1,1,28066538,6,False,unique leader,selected,Kinzel,28066538,0,160,100.8
+cedar,OR051,61787,sum_100,100,False,True,0,0,0,3,97,0,0,0,0,1,1,1,1,28066546,6,False,unique leader,selected,Lastance,28066546,0,156,100.8
+cedar,OR051,61788,sum_100,100,False,True,0,0,0,3,97,0,0,0,0,1,1,1,1,28066552,6,False,unique leader,selected,Lastance,28066552,0,156,100.8
+cedar,OR051,61825,sum_100,100,True,False,2,0,0,0,98,0,0,0,0,1,1,1,1,28066755,8,False,unique leader,selected,Aschoff,28066755,0,162,32.4
+cedar,OR051,61829,sum_100,100,True,True,55,0,0,30,15,0,0,0,0,0,0,0,0,,8,False,no complete candidate,selected,Rock outcrop,28066776,1,152,21.30377415
+cedar,OR051,61837,sum_100,100,False,True,0,0,0,3,97,0,0,0,0,2,2,1,1,28066819,8,False,unique leader,selected,Talapus,28066819,0,160,32.4
+cedar,OR051,61857,sum_100,100,True,False,6,0,0,0,94,0,0,0,0,1,1,1,1,28066930,5,False,unique leader,selected,Zygore,28066930,0,160,32.4
+cedar,OR051,61858,sum_100,100,True,False,6,0,0,0,94,0,0,0,0,1,1,1,1,28066935,5,False,unique leader,selected,Zygore,28066935,0,160,32.4
+cedar,OR051,61859,sum_100,100,True,True,25,0,0,6,69,0,0,0,0,1,1,1,1,28066940,6,False,unique leader,selected,Zygore,28066940,0,160,32.4
+cedar,OR051,61862,sum_100,100,False,False,0,0,0,0,100,0,0,0,0,1,1,1,1,28066955,5,False,unique leader,selected,Bull Run,28066955,0,157,32.4
+cedar,OR051,61880,sum_100,100,False,False,0,0,0,0,0,100,0,100,0,0,0,0,0,,0,True,no complete candidate,no selection,,,,,

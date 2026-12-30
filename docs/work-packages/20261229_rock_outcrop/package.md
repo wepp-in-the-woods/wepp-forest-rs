@@ -54,7 +54,7 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **Next action** — Operator review before R6. Decide how to handle unresolved mineral and rubble mixtures. The Cedar proxy alone accounts for a reduction of 11.90 t/year in hill supply. Hills 143 and 790 account for 63.1% of the net 24-year proxy effect. Require an explicit source for a substitute profile. Keep production and cross-repository changes on hold.
 
-The [national rock and mineral soil builder](../20261229_rock_soil_builder/package.md) supplies evidence for that decision. Use the [completed RS0 inventory](../20261229_rock_soil_builder/rs0/README.md) to test selection rules locally in RS1 during review. Test the Cedar proxy against the recipient component and evaluate alternatives across the national inventory. Bring incomplete mixtures, donor errors and the proposed survey API to R6.
+The [national soil study](../20261229_rock_soil_builder/rs1/README.md) is ready for joint review. [Compare the alternatives](../20261229_rock_soil_builder/rs1/study.html) before R6. Prefer the recipient’s mineral geometry and reported fields. Test same-series completion on missing fields first. Keep rubble distinct. The national control is a possible last resort for identified soil. The R5 Aschoff substitution remains an experimental sensitivity.
 
 ## Phase 1 — Individual hillslopes and Cedar
 

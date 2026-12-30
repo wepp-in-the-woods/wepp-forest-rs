@@ -1,0 +1,81 @@
+basin,mukey,status,cokey,compname,retained,last_cm,top_k_mm_h,top_ki,retained_r,estimated_k
+RS0,49315,no selection,,,,,,,,
+RS0,49334,no selection,,,,,,,,
+RS0,49335,no selection,,,,,,,,
+RS0,49342,no selection,,,,,,,,
+RS0,49348,selected,28210938,Beales,2,19,32.4,9451500,0,0
+RS0,49384,selected,28233738,Chuit,1,152,10.152,5502700,0,0
+RS0,49454,selected,28434642,Ulloa,5,122,33.012,5167670,0,1
+RS0,49455,selected,28434645,Ulloa,5,122,33.012,5167670,0,1
+RS0,49482,selected,28434749,Lithic Humicryods,3,38,101.628,5398190,0,1
+RS0,49624,selected,28429678,Remedios,3,71,33.012,5502700,0,0
+RS0,49776,selected,28430410,Typic Humicryods,3,114,101.628,6377900,0,0
+RS0,50115,selected,28477320,Chichagof,3,152,1260.0,4091910,0,0
+RS0,50161,selected,28477447,Histic Cryaquepts,3,152,28.8,5033200,0,0
+RS0,50258,selected,28144466,Well drained soils,3,152,33.012,6185800,0,0
+RS0,50602,selected,28239249,Cobblank,3,49,33.012,5502700,0,0
+RS0,50958,selected,28240982,Alpine-dwarf scrub gravelly diorite colluvial slopes,3,150,90.0,5148460,0,0
+RS0,50977,selected,28240820,Boreal-taiga/tussock silty terraces,1,64,28.8,4975570,0,0
+RS0,52232,selected,28056185,Berzatic family,2,15,32.4,5206090,0,0
+RS0,53441,no selection,,,,,,,,
+RS0,55337,selected,29170786,Cahona,3,152,101.628,6070540,0,0
+RS0,55370,selected,29170935,Meredith,3,152,101.628,5090830,0,0
+RS0,55629,selected,28897819,Badland,1,152,7.2,4649000,1,0
+RS0,55760,selected,28798853,Agustin,2,152,101.628,6224220,0,0
+RS0,56182,selected,28897208,Stout,3,46,33.012,5071620,1,0
+RS0,57502,no selection,,,,,,,,
+cedar,61718,selected,28155813,Rubble land,1,152,21.303774150025042,4649000,0,1
+cedar,61768,selected,28066430,Kinzel,2,152,100.8,4649000,0,0
+cedar,61784,selected,28066525,Kinzel,2,160,100.8,5227050,0,0
+cedar,61786,selected,28066538,Kinzel,2,160,100.8,5227050,0,0
+cedar,61787,selected,28066546,Lastance,3,156,100.8,6108960,0,0
+cedar,61788,selected,28066552,Lastance,3,156,100.8,6108960,0,0
+cedar,61825,selected,28066755,Aschoff,2,162,32.4,9778070,0,0
+cedar,61829,selected,28066776,Rock outcrop,1,152,21.303774150025042,4649000,1,1
+cedar,61837,selected,28066819,Talapus,2,160,32.4,5282180,0,0
+cedar,61857,selected,28066930,Zygore,3,160,32.4,9336240,0,0
+cedar,61858,selected,28066935,Zygore,3,160,32.4,9336240,0,0
+cedar,61859,selected,28066940,Zygore,3,160,32.4,9336240,0,0
+cedar,61862,selected,28066955,Bull Run,2,157,32.4,5171920,0,0
+cedar,61880,no selection,,,,,,,,
+RS0,75961,selected,29064859,Vitrandic Dystrocryepts,5,89,100.8,4994780,1,1
+RS0,111081,selected,28012086,Edneyville,3,203,100.8,6185800,0,0
+RS0,166412,selected,28151018,Rarden,1,8,33.012,4841140,0,0
+RS0,276559,no selection,,,,,,,,
+RS0,286244,selected,29230941,Lippitt,3,66,101.628,3131410,0,0
+blackwood,464745,selected,28257095,Meiss,3,58,100.8,4725840,0,1
+blackwood,464749,selected,28257103,Meiss,3,38,100.8,4725840,0,1
+blackwood,464752,selected,28257111,Meiss,3,58,100.8,4725840,0,1
+blackwood,464804,no selection,,,,,,,,
+blackwood,471792,no selection,,,,,,,,
+Residual,500960,no selection,,,,,,,,
+blackwood,1652062,selected,28361776,Ellispeak,3,30,630.0,5571080,0,0
+blackwood,1652063,selected,28361781,Ellispeak,3,30,630.0,5571080,0,0
+blackwood,1652064,selected,28361787,Ellispeak,3,30,630.0,5571080,0,0
+blackwood,1652070,selected,28361812,Tahoe,4,117,100.8,4912809,0,0
+blackwood,1652095,selected,28361939,Kneeridge,3,200,108.0,5033200,0,0
+blackwood,1652096,selected,28361948,Kneeridge,3,200,108.0,5033200,0,0
+blackwood,1652098,selected,28361958,Kneeridge,3,200,108.0,5033200,0,0
+blackwood,1652099,selected,28361962,Ellispeak,3,30,630.0,5571080,0,0
+blackwood,1652100,selected,28361967,Ellispeak,3,30,630.0,5571080,0,0
+blackwood,1652105,selected,28361995,Melody,3,38,270.0,5033200,0,0
+blackwood,1652106,selected,28362003,Melody,3,38,270.0,5033200,0,0
+blackwood,1652107,selected,28362011,Melody,3,38,270.0,5033200,0,0
+blackwood,1652108,selected,28362018,Watah,1,38,180.0,4341640,0,0
+blackwood,1652121,selected,28362107,Paige,3,157,100.8,5071620,0,0
+blackwood,1652122,selected,28362108,Paige,3,157,100.8,5071620,0,0
+blackwood,1652123,selected,28362118,Paige,3,157,100.8,5071620,0,0
+blackwood,1652124,no selection,,,,,,,,
+blackwood,1652129,selected,28362155,Oxyaquic Cryorthents,8,284,180.0,4111120,0,0
+blackwood,1652133,selected,28362172,Mountrose,4,150,180.0,4591370,0,0
+blackwood,1652136,selected,28362193,Rock outcrop,1,25,21.303774150025042,4649000,1,1
+blackwood,1652139,selected,28362212,Sky,3,61,100.8,5071620,0,0
+blackwood,1652140,selected,28362220,Sky,3,61,100.8,5071620,0,0
+blackwood,1652141,selected,28362227,Sky,3,61,100.8,5071620,0,0
+blackwood,1652142,selected,28362233,Sky,3,61,100.8,5071620,0,0
+blackwood,1652143,selected,28362240,Sky,3,61,100.8,5071620,0,0
+blackwood,1652144,selected,28362247,Sky,3,61,100.8,5071620,0,0
+blackwood,1652212,selected,28362370,Waca,4,97,100.8,4380060,0,0
+blackwood,1652213,selected,28362375,Waca,4,97,100.8,4380060,0,0
+blackwood,1652214,selected,28362382,Waca,4,97,100.8,4380060,0,0
+RS0,1689919,selected,28373016,Lithic Haploxerolls,3,53,79.2,5667130,1,1

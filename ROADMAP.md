@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · RS1 | [National soil builder](docs/work-packages/20261229_rock_soil_builder/package.md) · Test material classification and donor selection against the [national inventory](docs/work-packages/20261229_rock_soil_builder/rs0/README.md). | Quantify coverage, errors from borrowing soil properties and cases that need review. |
-| R5 review and R6 | Review the [Cedar design](docs/work-packages/20261229_rock_outcrop/r5/README.md) alongside the national study. | Decide on rock, rubble, mineral mixtures, empty receivers and the compact reader. Freeze shared survey API and soil fixtures. |
+| Now · Operator review | Review the [Cedar design](docs/work-packages/20261229_rock_outcrop/r5/README.md) and [national fallback study](docs/work-packages/20261229_rock_soil_builder/rs1/README.md). | Decide on the fallback order, permitted materials, handling of unknown shares, zero-soil receivers and the compact reader. |
+| After approval · R6 | [Joint contracts](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Freeze the survey API, donor scope, provenance, physical boundaries and climate fixtures. | Each producer and reader can reproduce the same decisions, including review cases. |
 | R7–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Develop the survey API and native builder in parallel with climate delivery. Complete RS4 national verification and RS5 project checks. | Account for every national key. A pinned local `disturbed-oss` project passes both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 

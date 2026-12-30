@@ -1,6 +1,6 @@
 # RS · National rock and mineral soil builder
 
-**29 December 2026 · RS0 complete · RS1 ready · No production changes**
+**29 December 2026 · RS1 complete · Operator review before R6 · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Rock outcrop campaign](../20261229_rock_outcrop/package.md) · [Cedar decision](../20261229_rock_outcrop/r5/README.md) · [National coverage explorer](rs0/coverage.html) · [RS0 evidence](rs0/README.md) · [Planning counts](scope.csv) · [SQL](scope.sql)
 
@@ -12,7 +12,9 @@ Use the same native builder for a project and for the national exercise. Keep on
 
 **RS0 finding** — All 331,762 map units reconcile to the source. Of 38,391 components whose names start with Rock outcrop, 24,934 have no horizon rows. Only 9,645 have both a surface R horizon and a surface lithic restriction. The [national inventory](rs0/README.md) includes cases where a map unit contains all three signals but they belong to different components. Keep COKEY through every join.
 
-**Next action** — RS1 tests the selection policy offline. Start with [the contrasting evidence groups](rs0/results/signals.csv) and [replay keys](rs0/results/checks.csv), including components with no horizon rows. Bring coverage, donor errors and the proposed API contract to the R6 review. The operator has approved revising the soil-data API. Production and deployment remain on hold.
+**RS1 finding** — [Interactive fallback study](rs1/study.html) · [Decisions and replay](rs1/README.md). Across 60,194 matched transfers, local same-series profiles recovered plant-available water with 22.1 mm mean absolute error, compared with 31.3 mm outside the survey and 67.9 mm for one national profile. Of 49,547 map units containing a positive identified soil share without horizons, 4,311 lack a complete in-unit candidate. Potential donor counts are an upper bound on coverage. A profile does not authorize converting the rest of a mixture to soil.
+
+**Next action** — Stop for operator review of RS1 together with R5. Decide whether to allow a traceable last-resort profile for identified mineral soil after same-series and survey choices, and when an unresolved mixture must stop a project. Preserve known fields and cap transfers at mapped contacts. The operator has approved revising the soil-data API. Freeze the scientific rules and fixtures in R6 before service and native implementation.
 
 ## Why a national build
 
@@ -48,13 +50,13 @@ The [query](scope.sql) starts from the map-unit table. It uses name prefixes onl
 | Stage | Work | Evidence required to advance |
 | --- | --- | --- |
 | RS0 · [Complete](rs0/README.md) | Scan all components, horizons, restrictions, fragments and textures, including minor components and unranked records. Match each to its survey area and map unit. | Reconcile the release totals, duplicate and orphan keys, incomplete percentages, source units, nulls and contradictions. Publish a coverage explorer, stable test keys and input hashes. |
-| RS1 · Material and donor study | Exercise the classification and missing-property rules below on raw records. Test donors against deliberately withheld known values. Compare the existing builder and R5 controls. | Show coverage gained and errors by method, material, region and missing field. Review uncertain mixtures, tie handling, zero soil, measured zero conductivity and unsupported cases. **Stop for scientific and R6 contract review.** |
+| RS1 · [Complete](rs1/README.md) | Exercise the classification and missing-property rules below on raw records. Test donors against deliberately withheld known values. Compare the existing builder and R5 controls. | Show coverage gained and errors by method, material, region and missing field. Review uncertain mixtures, tie handling, zero soil, measured zero conductivity and unsupported cases. **Stop for scientific and R6 contract review.** |
 | RS2 · API and fixtures | Revise the soil-data-access import, capability advertisement and bounded read API. Freeze shared source and consumer fixtures first. | Compare the new responses with direct GeoPackage rows for every required field and cardinality. Keep the existing profile and clients working. Record version, release and cache invalidation behavior. |
 | RS3 · Native builder | Implement the approved rules in wepppyo3 and connect WEPPpy through the new profile. Start with ordinary soils, Cedar and Blackwood, then each distinct failure class found in RS0. | Direct and API inputs produce the same canonical decisions, profiles and reasons. Run one-key, batch and reordered builds. Verify native Rosetta use and preserve existing unaffected soil behavior. |
 | RS4 · Comprehensive build | Run the release builder on every national key in bounded, resumable partitions. Resolve or explain every failure class. Rebuild the complete catalog after rule changes. | One terminal status per source key. Reconcile profile hashes, material shares, restrictions, provenance and unsupported reasons across all partitions. Publish national results and independently replay a stratified sample through the API. **Review exceptions before integration.** |
 | RS5 · Project verification | Exercise the approved profiles through R7–R10 with the Forest-RS reader, Disturbed specialization and NoDb. | Reproduce representative regional projects, mixed OFEs, manual edits, exports and restart. Hand off the catalog, compatibility matrix and open exceptions for R11–R15. Deployment remains under the parent campaign. |
 
-RS1 can run in scratch against the local source while R5 is under review. RS2 and RS3 share R6 fixtures and can proceed in parallel after approval. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.
+RS2 and RS3 share R6 fixtures and can proceed in parallel after approval. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.
 
 ## Material decisions to test in RS1
 
@@ -81,7 +83,7 @@ Freeze the endpoint names, schemas, fixtures and error semantics in soil-data-ac
 | Map units and components | Stable identifiers, unit symbol and name, component name and kind, major flag, percentage ranges, phases, hydrologic group, drainage and existing derivation fields |
 | Horizons | Original horizon identity and designation, depths, thickness, conductivity, texture, density, carbon or organic matter with basis, water retention, fragment evidence and units |
 | Children | All restrictions with identity, kind, hardness and depth ranges, separate fragment and texture rows with source identity and representative flags where available |
-| Donor lookup | When approved, return or reference a release-bound same-series candidate set independent of which other keys the caller happened to request. Preserve the actual donor IDs and evidence. |
+| Donor lookup | When approved, index the release by survey, series and eligible profile identity. Return or reference the same ordered candidates independent of which other keys the caller happened to request. Preserve the actual donor IDs and evidence. |
 
 Pin a consistent release for every batch. Reject drift, incomplete responses and unsupported profiles explicitly. Distinguish missing keys, empty child sets and null fields. Preserve exact identifiers, precision and row multiplicity. Support deterministic bounded retries or pagination without publishing partial profiles. Test oversized requests, interrupted batches, cold and warm caches and mixed client versions. Keep legacy STATSGO2 and SSURGO behavior covered. National builder coverage here applies to SSURGO only.
 
