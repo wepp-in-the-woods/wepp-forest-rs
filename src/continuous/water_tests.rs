@@ -201,3 +201,42 @@ fn d6_terminal_bottom_drains_before_lateral_handoff() {
         assert!((upstream - retained - outlet.deep - outlet.lateral()).abs() < 1e-15);
     }
 }
+
+#[test]
+fn survey_depth_conductivity_and_empty_receiver() {
+    use crate::continuous::d6;
+    use crate::soil_input::read;
+    let file =
+        std::path::Path::new("docs/work-packages/20261229_rock_outcrop/r6/boundary.soil.yaml");
+    let mut hill = read(file).unwrap();
+    let build = |h: &crate::soil_input::Hillslope, i: usize| {
+        Column::build(&h.profile, i, false, true, Some(&h.surfaces[i])).unwrap()
+    };
+    let mut rock = build(&hill, 1);
+    assert!(rock.layers.is_empty());
+    let mut empty = d6::Batch::default();
+    empty.diverted = 0.4;
+    let flux = rock.close_footprint(0., &empty, None, 0., 0.01, 100.);
+    assert_eq!((flux.0, flux.2), (0., 0.));
+    assert!((flux.1 * 100. - 1.4).abs() < 1e-15);
+    let mut soil = build(&hill, 0);
+    assert_eq!(soil.layers.len(), 3);
+    assert!((soil.layers[2].dz - 0.13).abs() < f32::EPSILON);
+    for l in &mut soil.layers {
+        l.st = 0.;
+    }
+    let share = hill.surfaces[0].mineral;
+    let mut b = soil.drainage_batch(0.01, 100. * share, 0., 100.);
+    d6::sweep(std::slice::from_mut(&mut b));
+    soil.settle_batch(&mut b);
+    let (lat, ret, tile) = soil.close_footprint(0.0075, &b, None, share, 0.0025, 100.);
+    assert_eq!((lat, tile), (0., 0.));
+    assert_eq!(ret * 100., 0.25);
+    assert!((soil.layers.iter().map(|l| l.st).sum::<f64>() * 75. - 0.75).abs() < 1e-15);
+    hill.profile.ofes[0].layers[0].ksat_mm_h = Some(0.);
+    hill.surfaces[0].bottom.as_mut().unwrap().kslast_mm_h = 0.;
+    let mut sealed = build(&hill, 0);
+    assert_eq!(sealed.layers[0].ks, 0.);
+    let b = sealed.drainage_batch(0., 75., 0., 100.);
+    assert_eq!(b.rates[2].vertical, 0.);
+}

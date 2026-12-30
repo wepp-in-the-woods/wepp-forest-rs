@@ -120,7 +120,10 @@ pub(super) fn states(days: &[Daily], groundwater: Option<f32>) -> Bytes {
                     .copied()
                     .unwrap_or_default();
                 let v = match id {
-                    1 => d.layers.len() as f32,
+                    // HBP 3.0 requires 1..=10 entries. A rock-only OFE
+                    // has one zero-thickness, zero-stock reporting slot.
+                    // The solver and Parquet have no mineral layers there.
+                    1 => d.layers.len().max(1) as f32,
                     200 => d.snow_depth,
                     201 if d.snow_depth > 0. => d.snow_density,
                     202 => frost.filter(|_| active).map_or(0., |f| f.depth),

@@ -94,6 +94,7 @@ pub(super) fn mix(
 }
 }
 
+#[derive(Default)]
 struct TilledLayer {
     consolidated: f32,
     tilled: f32,
@@ -139,7 +140,8 @@ pub(super) struct SoilState {
 
 impl SoilState {
     pub(super) fn new(layers: &mut [Layer], ini: &InitialCroplandData) -> Self {
-        let top = &layers[0];
+        let empty = Layer::default();
+        let top = layers.first().unwrap_or(&empty);
         let tilled = if ini.base_line[0] > 0. {
             ini.base_line[0] as f32 * 1000.
         } else {
@@ -152,7 +154,11 @@ impl SoilState {
             - 0.25 * (top.clay * 100.).powi(2))
         .max(30.);
         let state = Self {
-            layers: std::array::from_fn(|i| TilledLayer::new(&layers[i], tilled, age)),
+            layers: std::array::from_fn(|i| {
+                layers
+                    .get(i)
+                    .map_or_else(Default::default, |l| TilledLayer::new(l, tilled, age))
+            }),
             rainfall,
             decay: -(1. / decay).powf(0.6),
             disturbance_days: age,

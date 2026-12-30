@@ -41,6 +41,7 @@ struct Plane<'a, Prepare, Route> {
 
 // Per-OFE history survives reporting, including the last day of the year.
 struct PlaneState {
+    mineral: f64,
     event: precipitation::EventState,
     column: soil::Column,
     plant: plant::Plant,
@@ -92,14 +93,14 @@ struct PreparedDay<'a> {
 
 fn stock(s: &PlaneState, area: f64) -> f64 {
     let wave = s.event.surface.mean();
-    (soil::stock(&s.column)
+    (s.mineral * soil::stock(&s.column)
         + wave.mobile_m
         + wave.retained_m
         + f64::from(s.annual_state.carry)
         + f64::from(s.pack.swe())
         + s.pack.pending_m()
         + s.event.pending_m()
-        + s.frost.as_ref().map_or(0., |f| f64::from(f.thaw_storage())))
+        + s.mineral * s.frost.as_ref().map_or(0., |f| f64::from(f.thaw_storage())))
         * area
         + s.event.transit.volume()
 }
@@ -205,10 +206,13 @@ pub(in crate::continuous) fn simulate(
     )?;
     let profile = crate::soil_input::read(&dir.join(&i.soil))?;
     let mg = read_management(&dir.join(&i.management))?;
-    if mg.topology_count != slope.ofes.len() || profile.ofes.len() != slope.ofes.len() || years == 0
+    if mg.topology_count != slope.ofes.len()
+        || profile.profile.ofes.len() != slope.ofes.len()
+        || years == 0
     {
         return Err("management rotation does not cover this hillslope run".into());
     }
+    let crate::soil_input::Hillslope { profile, surfaces } = profile;
     let rap_run = rap::Run::read(
         dir,
         i.rap.as_ref(),
@@ -293,6 +297,14 @@ pub(in crate::continuous) fn simulate(
         (climate.monthly.obmaxt[0] + climate.monthly.obmint[0]) as f64 / 2.,
     )?;
     let with_quality = quality.is_some();
+    if !surfaces.is_empty() && !distributed {
+        return Err("soil v2 requires distributed hydrology for partial depths".into());
+    }
+    if surfaces.iter().any(|s| s.mineral != 1.) && (irrigated || with_quality) {
+        return Err(
+            "exposed rock requires rainfed distributed hydrology without water quality".into(),
+        );
+    }
     let calibrated = heat_units::calibrated(&mg, years, &climate.monthly)?;
     let mut planes = Vec::with_capacity(slope.ofes.len());
     let elevation = climate.metadata.elev as f32;
@@ -319,20 +331,33 @@ pub(in crate::continuous) fn simulate(
         let gradient = rise / distance;
         let gradient = if gradient <= 0. { 0.000001 } else { gradient };
         let geo = solar::geometry(climate.metadata.deglat as f32, gradient, plane.azm as f32);
-        let mut column = soil::Column::new(&profile, index, hourly_balance)?;
+        let footprint = surfaces.get(index);
+        let mineral = footprint.map_or(1., |f| f.mineral);
+        let share = mineral as Depth;
+        let mut column = if footprint.is_some() {
+            soil::Column::build(&profile, index, false, hourly_balance, footprint)?
+        } else {
+            soil::Column::new(&profile, index, hourly_balance)?
+        };
         let initial = &mg.registries.initials[mg.schedule.ofe_initial_refs[index] - 1].data;
         let InitialScenarioData::Cropland(ini) = initial else {
             return Err("expected cropland initial conditions".into());
         };
-        let daily_et = daily_et::DailyEt::new(&column.layers[0], profile.ofes[index].salb as f32);
+        let daily_et = daily_et::DailyEt::new(
+            column.layers.first().unwrap_or(&soil::Layer::default()),
+            profile.ofes[index].salb as f32,
+        );
         let pack = winter::Snow::initial(ini.thaw_line[0] as Depth, &snow_params);
         let albedo = profile.ofes[index].salb as f32;
-        let cec = profile.ofes[index].layers[0].cec_meq_100g as f32;
+        let cec = profile.ofes[index]
+            .layers
+            .first()
+            .map_or(0., |l| l.cec_meq_100g as f32);
         let kinetic_energy = ini.residue_line[0] as f32 * 15.;
         // SCON enables cropland Ks adjustments when it estimates surface conductivity.
         let estimated_surface_ks = profile.datver == input::SoilDatver::V2006_2
             && profile.ofes.iter().any(|ofe| ofe.avke <= 0.);
-        let mut frost = if profile.ksflag || estimated_surface_ks {
+        let mut frost = if mineral > 0. && (profile.ksflag || estimated_surface_ks) {
             Some(frost::Frost::new(
                 &column,
                 &climate.monthly,
@@ -547,10 +572,11 @@ pub(in crate::continuous) fn simulate(
         let routing_spacing = spacing;
         // Carry closing stocks across calendar years, including water held
         // outside the profile by interception and the winter routine.
-        let stored_m = f64::from(column.total()) + f64::from(pack.swe());
+        let stored_m = mineral * f64::from(column.total()) + f64::from(pack.swe());
         let mut event = precipitation::EventState::with_cells(index + 1, cells);
         event.surface.track_runon = with_quality && index > 0;
         let state = PlaneState {
+            mineral,
             event,
             column,
             plant,
@@ -671,7 +697,7 @@ pub(in crate::continuous) fn simulate(
                 );
             }
             let mut residue_events = Vec::new();
-            let (inter, rill) = if active_growth {
+            let (inter, rill) = if active_growth && mineral > 0. {
                 let previous = cover_state.mass(w) + cover_state.standing;
                 let frozen_depths = frost
                     .as_ref()
@@ -824,14 +850,21 @@ pub(in crate::continuous) fn simulate(
                     let (a, b, c, d) = f.entering_soil_frost();
                     (a as f32, b as f32, c as f32, d)
                 }),
-                &column.layers[0].report(),
+                &column
+                    .layers
+                    .first()
+                    .map(soil::Layer::report)
+                    .unwrap_or_default(),
                 ifrost,
             )?;
             let frozen_surface = frost
                 .as_ref()
                 .is_some_and(|f| f.top_layer_frozen_depths_m()[0] > 0.);
-            let (mut ks, suction, dtheta) =
-                column.daily_parameters(cover, rap.is_some(), frozen_surface);
+            let (mut ks, suction, dtheta) = if mineral == 0. {
+                (0., 0., 0.)
+            } else {
+                column.daily_parameters(cover, rap.is_some(), frozen_surface)
+            };
             if let Some(f) = frost
                 .as_ref()
                 .filter(|_| rap.is_none() && !column.cover_adjusted())
@@ -859,8 +892,11 @@ pub(in crate::continuous) fn simulate(
                     f.cropland_floor(crop.canopy_line[9] as f32, crop.residue_line[7] as f32),
                 );
             }
-            let min_perc =
-                column.storm_percolation(frost.as_ref().is_some_and(|f| f.has_frost_front()));
+            let min_perc = if mineral == 0. {
+                0.
+            } else {
+                column.storm_percolation(frost.as_ref().is_some_and(|f| f.has_frost_front()))
+            };
             let mut hourly = [0.; 24];
             let mut winter_input = false;
             let storm_duration = (d.stmdur / 3600.) as f32 * 3600.;
@@ -1198,7 +1234,7 @@ pub(in crate::continuous) fn simulate(
             let (mut plant_int, mut residue_int, runon_supply) =
                 interception::intercept(supply, irs_active, carry, capacities);
             if plant_int < 1e-8 && carry > 1e-8 {
-                if plant.root > 0. && plant.lai > 0. {
+                if (mineral == 0. || plant.root > 0.) && plant.lai > 0. {
                     plant_int = carry;
                 } else {
                     residue_int += carry;
@@ -1272,7 +1308,11 @@ pub(in crate::continuous) fn simulate(
                 d.stmget_peak_m_s
             };
             let opening = state.event.surface.mean();
-            let initial_soil = if distributed { soil::stock(column) } else { 0. };
+            let initial_soil = if distributed {
+                mineral * soil::stock(column)
+            } else {
+                0.
+            };
             let transit_in = state.event.transit.volume();
             let area = area_m2;
             let start = application.furrow.map_or(0., |a| a.start);
@@ -1284,6 +1324,8 @@ pub(in crate::continuous) fn simulate(
             let mut drainage = Drainage::default();
             let mut deep = 0.;
             let mut entered = 0.;
+            let mut rock_total = 0.;
+            let mut final_rock = 0.;
             let (rows, mut storm, mut q) = if let Some(line) = line {
                 *routing_spacing = spacing;
                 let forcing = if melt_event {
@@ -1291,44 +1333,55 @@ pub(in crate::continuous) fn simulate(
                 } else {
                     hourly::Forcing::Rain(timed.map_or(0., |rain| rain.start_s), &shape)
                 };
-                let post = async |h: usize, supply: f64| -> Result<Option<f64>, String> {
+                let post = async |h: usize,
+                                  supply: f64,
+                                  local: f64|
+                       -> Result<Option<f64>, String> {
                     entered += supply as Depth;
-                    line.submit(
-                        index,
-                        column.drainage_batch(supply, f64::from(area), gradient, length),
-                    )
-                    .await;
+                    rock_total += local;
+                    let a = f64::from(area);
+                    let batch = if mineral == 0. {
+                        d6::Batch::default()
+                    } else {
+                        column.drainage_batch(supply / mineral, a * mineral, gradient, length)
+                    };
+                    line.submit(index, batch).await;
                     let mut batches = line.batches.borrow_mut();
                     let b = &mut batches[index];
                     column.settle_batch(b);
-                    deep += b.deep as Depth;
+                    deep += (b.deep * mineral) as Depth;
                     // The last hour keeps evaporation before redistribution.
                     if h == 23 {
+                        final_rock = local;
                         return Ok(Some(0.));
                     }
-                    let flux = column.close_distributed(entered, b, phase.pipe.as_ref());
+                    let flux =
+                        column.close_footprint(entered, b, phase.pipe.as_ref(), mineral, local, a);
                     line.send_return(index, h, f64::from(flux.1 * area as Depth));
                     drainage.post(h, flux, area as Depth, true);
                     Ok(Some(
-                        column
-                            .layers
-                            .iter()
-                            .take(2)
-                            .map(|l| (f64::from(l.ul) - f64::from(l.ice) - f64::from(l.st)).max(0.))
-                            .sum(),
+                        mineral
+                            * column
+                                .layers
+                                .iter()
+                                .take(2)
+                                .map(|l| {
+                                    (f64::from(l.ul) - f64::from(l.ice) - f64::from(l.st)).max(0.)
+                                })
+                                .sum::<f64>(),
                     ))
                 };
                 let (day, rows, storm, q) = hourly::Timed::advance(
                     state.event.surface.clone(),
                     event::ponding::Plane {
-                        ks: f64::from(ks),
+                        ks: mineral * f64::from(ks),
                         percolation: 0.,
-                        suction: f64::from(suction.max(0.)),
-                        depression: f64::from(depression),
+                        suction: mineral * f64::from(suction.max(0.)),
+                        depression: mineral * f64::from(depression),
                         length,
                         alpha,
                     },
-                    capacity.into(),
+                    mineral * f64::from(capacity),
                     forcing,
                     net.into(),
                     f64::from(area),
@@ -1338,6 +1391,7 @@ pub(in crate::continuous) fn simulate(
                     Some(line.link(index)),
                     true,
                     multiple_ofes && !with_quality,
+                    mineral,
                     post,
                 )
                 .await?;
@@ -1655,6 +1709,9 @@ pub(in crate::continuous) fn simulate(
                             &mut column.layers,
                         );
                     } else {
+                        if share > 0. {
+                            daily_fin /= share;
+                        }
                         let (potential, soil_evap, residue_evap) = daily_et.evaporate(
                             plant,
                             d,
@@ -1665,16 +1722,20 @@ pub(in crate::continuous) fn simulate(
                             &mut column.layers,
                             climate.mode.iwind == 0,
                         );
+                        daily_fin *= share;
                         ep = potential;
                         es = soil_evap;
                         er = residue_evap;
                     }
                 }
                 let flux = if let Some(line) = line {
-                    let flux = column.close_distributed(
+                    let flux = column.close_footprint(
                         daily_fin,
                         &line.batches.borrow()[index],
                         phase.pipe.as_ref(),
+                        mineral,
+                        final_rock,
+                        f64::from(area),
                     );
                     line.send_return(index, hour, f64::from(flux.1 * area as Depth));
                     flux
@@ -1993,14 +2054,19 @@ pub(in crate::continuous) fn simulate(
             annual_state.carry = water.carry.into();
             annual_state.water_stress = water.stress;
             ep = water.et;
+            if share != 1. {
+                // Canopy and residue interception cover the entire footprint.
+                ep = share * ep + (1. - share) * (plant_int - water.carry);
+                es = share * es + (1. - share) * (residue_int - er);
+            }
             let surface_stock = state.event.surface.mean();
-            let closing = f64::from(column.total())
+            let closing = mineral * f64::from(column.total())
                 + surface_stock.retained_m
                 + surface_stock.mobile_m
                 + state.event.furrow.depth()
                 + f64::from(pack.swe())
                 + f64::from(annual_state.carry)
-                + f64::from(frost.as_ref().map_or(0., frost::Frost::thaw_storage));
+                + mineral * f64::from(frost.as_ref().map_or(0., frost::Frost::thaw_storage));
             let storage_change = closing - *stored_m;
             *stored_m = closing;
             if distributed {
@@ -2015,7 +2081,7 @@ pub(in crate::continuous) fn simulate(
                     (d.year, julian, index + 1),
                     a,
                     f64::from(net),
-                    f64::from(entered),
+                    f64::from(entered) + rock_total,
                     h.intake.iter().map(|x| x.volume()).sum(),
                     opening.mobile_m + opening.retained_m,
                     surface_stock.mobile_m + surface_stock.retained_m,
@@ -2027,14 +2093,15 @@ pub(in crate::continuous) fn simulate(
                     to_m3(lateral),
                     deep.into(),
                     tile.into(),
-                    et,
+                    if mineral == 0. { 0. } else { et },
                     initial_soil,
-                    soil::stock(column),
+                    mineral * soil::stock(column),
                     h.water_steps,
                     state.event.surface.len(),
                 )?;
             }
             Ok(Daily {
+                mineral,
                 history,
                 flow,
                 ks,
@@ -2064,12 +2131,34 @@ pub(in crate::continuous) fn simulate(
                 erosion_frost,
                 // PARAM reads the front depths after today's WINTER step.
                 surface_frozen: frost.as_ref().is_some_and(frost::Frost::surface_frozen),
-                frost: frost
-                    .as_ref()
-                    .filter(|_| pass_records)
-                    .map(|f| f.pass_state(hourly_balance || fin + subsurface_runon > 0.)),
+                frost: frost.as_ref().filter(|_| pass_records).map(|f| {
+                    let mut report = f.pass_state(hourly_balance || fin + subsurface_runon > 0.);
+                    report.ponded *= mineral as f32;
+                    report.bottom_water *= mineral as f32;
+                    for (_, water) in &mut report.layers {
+                        *water *= mineral as f32;
+                    }
+                    report
+                }),
                 layers: if pass_records || with_quality {
-                    column.layers.iter().map(soil::Layer::report).collect()
+                    column
+                        .layers
+                        .iter()
+                        .map(|l| {
+                            // Equivalent storage and retention over the footprint.
+                            // Keep geometric layer and frost depths unchanged.
+                            let mut r = l.report();
+                            let f = mineral as f32;
+                            r.st *= f;
+                            r.ice *= f;
+                            r.wp *= f;
+                            r.por *= f;
+                            r.theta_fc *= f;
+                            r.ul *= f;
+                            r.fc *= f;
+                            r
+                        })
+                        .collect()
                 } else {
                     vec![]
                 },
@@ -2085,7 +2174,11 @@ pub(in crate::continuous) fn simulate(
                 post_growth_canopy_height_m: plant.height,
                 surface,
                 rows,
-                top: column.layers[0].report(),
+                top: column
+                    .layers
+                    .first()
+                    .map(soil::Layer::report)
+                    .unwrap_or_default(),
                 root: if active_growth {
                     prior_roots.into()
                 } else {
@@ -2109,7 +2202,7 @@ pub(in crate::continuous) fn simulate(
                     q * 1000.,
                     (pack.swe() * 1000.) as f32,
                     (lateral * 1000.) as f32,
-                    (column.total() * 1000.) as f32,
+                    (share * column.total() * 1000.) as f32,
                     (liquid * 1000.) as f32,
                     storm * 1000.,
                     (ep * 1000.) as f32,
@@ -2397,6 +2490,15 @@ pub(in crate::continuous) fn simulate(
         let mut chain = erosion::HourlyChain::default();
         let mut timed_chain = erosion::timed::Chain::default();
         if DISTRIBUTED {
+            // Transport over an empty surface uses the nearest upslope
+            // particle descriptor. No hydraulic layer or fresh source is added.
+            for i in 1..days.len() {
+                if profile.ofes[i].nsl == 0 {
+                    days[i].top.sand = days[i - 1].top.sand;
+                    days[i].top.clay = days[i - 1].top.clay;
+                    days[i].top.organic = days[i - 1].top.organic;
+                }
+            }
             timed_chain.prepare(&days);
         }
         let mut profile_length = 0.;

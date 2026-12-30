@@ -2126,7 +2126,11 @@ fn validate_wave1_geometry_scalars(
 fn validate_wave1_sediment_scalars(
     inputs: &DirectWave1ContinuityInputs,
 ) -> Result<(), DirectRuntimeError> {
-    wave1_validate_min("erosion.wave1.kr_s_m", inputs.kr_s_m, WB11_ZERO_THRESHOLD)?;
+    // PARAM suppresses rill production on an intact, non-eroding
+    // surface. An explicit zero there still permits incoming transport.
+    if !(inputs.surface_frozen && inputs.kr_s_m == 0.) {
+        wave1_validate_min("erosion.wave1.kr_s_m", inputs.kr_s_m, WB11_ZERO_THRESHOLD)?;
+    }
     wave1_validate_min("erosion.wave1.kradjf", inputs.kradjf, WB11_ZERO_THRESHOLD)?;
     wave1_validate_min("erosion.wave1.shcrit_pa", inputs.shcrit_pa, 0.0)?;
     wave1_validate_min("erosion.wave1.tcadjf", inputs.tcadjf, WAVE1_MIN_TCADJF)?;

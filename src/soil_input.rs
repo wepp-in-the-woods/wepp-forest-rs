@@ -5,21 +5,25 @@ use openwepp_input_contract::parsers::soil::{self, SoilProfile};
 use serde::Deserialize;
 use std::{error::Error, fmt::Write, fs, path::Path};
 
+mod fractional;
+pub use fractional::Hillslope;
+pub(crate) use fractional::Surface;
+
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const SURFACE_MM: f64 = 200.;
 const UPPER_MM: f64 = 500.;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Document {
+struct Document<T = Ofe> {
     schema: String,
     frost_and_conductivity_adjustment: bool,
-    ofes: Vec<Ofe>,
+    ofes: Vec<T>,
     #[serde(default)]
     preparation: Preparation,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Preparation {
     initial_saturation_fraction: Option<f64>,
@@ -339,7 +343,18 @@ impl Ofe {
 }
 
 fn render(yaml: &str) -> Result<String> {
-    let mut doc: Document = serde_yaml_ng::from_str(yaml)?;
+    if v2(yaml)? {
+        return fractional::export(yaml);
+    }
+    render_document(serde_yaml_ng::from_str(yaml)?)
+}
+
+fn v2(yaml: &str) -> Result<bool> {
+    let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml)?;
+    Ok(value.get("schema").and_then(|x| x.as_str()) == Some("wepp-forest-soil-v2"))
+}
+
+fn render_document(mut doc: Document) -> Result<String> {
     if doc.schema != "wepp-forest-soil-v1" || doc.ofes.is_empty() {
         return Err("expected wepp-forest-soil-v1 with at least one OFE".into());
     }
@@ -383,12 +398,15 @@ fn parse(text: &str) -> Result<SoilProfile> {
     )?)
 }
 
-pub fn read(path: &Path) -> Result<SoilProfile> {
+pub fn read(path: &Path) -> Result<Hillslope> {
     let text = fs::read_to_string(path)?;
     if path.extension().is_some_and(|ext| ext == "yaml") {
-        parse(&render(&text)?)
+        if v2(&text)? {
+            return fractional::load(&text);
+        }
+        parse(&render_document(serde_yaml_ng::from_str(&text)?)?).map(Hillslope::legacy)
     } else {
-        parse(&text)
+        parse(&text).map(Hillslope::legacy)
     }
 }
 

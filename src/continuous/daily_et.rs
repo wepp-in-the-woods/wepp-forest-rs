@@ -118,6 +118,9 @@ impl DailyEt {
         if eo < es + ep {
             es = eo - ep;
         }
+        if layers.is_empty() {
+            return (ep, 0., intercepted);
+        }
         let mut remaining = es - intercepted;
         if remaining < 0. {
             layers[0].st -= remaining;

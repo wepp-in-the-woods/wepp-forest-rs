@@ -224,6 +224,7 @@ impl Transfer {
 }
 
 struct Daily {
+    mineral: f64, // soil-bearing fraction of this OFE
     history: Option<hourly::History>,
     flow: Option<Box<hourly::Flow>>,
     ks: f32,

@@ -7,7 +7,7 @@ fn percolation_exponent(fc: f32, ul: f32) -> f32 {
     -2.655 / log10(fc / ul)
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Layer {
     pub dz: f32,
     pub wp: f32,
@@ -182,20 +182,35 @@ impl Column {
     }
 
     pub fn new(profile: &SoilProfile, index: usize, hourly: bool) -> Result<Self, Box<dyn Error>> {
-        Self::build(profile, index, false, hourly)
+        Self::build(profile, index, false, hourly, None)
     }
     control_only! {
     pub(super) fn channel(profile: &SoilProfile, index: usize) -> Result<Self, Box<dyn Error>> {
-        Self::build(profile, index, true, true)
+        Self::build(profile, index, true, true,None)
     }
     }
-    fn build(
+    pub(super) fn build(
         profile: &SoilProfile,
         index: usize,
         channel: bool,
         hourly: bool,
+        surface: Option<&crate::soil_input::Surface>,
     ) -> Result<Self, Box<dyn Error>> {
         let soil = profile.ofes.get(index).ok_or("missing OFE soil")?;
+        if surface.is_some_and(|f| f.mineral == 0.) {
+            return Ok(Self {
+                flows: None,
+                layers: Vec::new(),
+                bottom: BottomBoundary::WithThickness {
+                    depth: 0.,
+                    bed_k: Some(0.),
+                },
+                footer_anisotropy: None,
+                count_disconnected_wet_layers: false,
+                floor: None,
+                cover_ks: None,
+            });
+        }
         let derived = profile.datver == SoilDatver::V2006_2;
         let legacy_footer = matches!(profile.datver, SoilDatver::V2006_2 | SoilDatver::V7777);
         if legacy_footer && channel {
@@ -259,9 +274,13 @@ impl Column {
                 if derived {
                     return Ok(0.);
                 }
-                h.ksat_mm_h
-                    .ok_or("missing conductivity")
-                    .map(|v| (v as f32).max(0.000000108) / 3.6e6)
+                h.ksat_mm_h.ok_or("missing conductivity").map(|v| {
+                    if surface.is_some() && v == 0. {
+                        0.
+                    } else {
+                        (v as f32).max(0.000000108) / 3.6e6
+                    }
+                })
             })
             .collect::<Result<Vec<_>, _>>()?;
         let mut layers = Vec::new();
@@ -504,7 +523,10 @@ impl Column {
         if layers.len() < 2 {
             return Err("shallow soil profile".into());
         }
-        let bed = profile.restrictive_layer.as_ref().filter(|b| b.slflag);
+        let bed = surface
+            .map_or(&profile.restrictive_layer, |s| &s.bottom)
+            .as_ref()
+            .filter(|b| b.slflag);
         let bed_k = bed.map(|b| b.kslast_mm_h as f32 / 3.6e6);
         let bottom = if legacy_footer {
             BottomBoundary::Legacy { bed_k }
@@ -980,6 +1002,27 @@ impl Column {
         self.flows = b.flows.take();
     }
 
+    /// Convert per-mineral-area depths to whole-OFE depths once.
+    pub(super) fn close_footprint(
+        &mut self,
+        fin: Depth,
+        b: &d6::Batch,
+        pipe: Option<&super::tile::Pipe>,
+        mineral: f64,
+        local: f64,
+        area: f64,
+    ) -> (Depth, Depth, Depth) {
+        if mineral == 0. {
+            return (0., (local + b.diverted / area) as Depth, 0.);
+        }
+        let share = mineral as Depth;
+        let (lat, ret, tile) = self.close_distributed(fin / share, b, pipe);
+        (
+            lat * share,
+            (f64::from(ret) * mineral + local) as Depth,
+            tile * share,
+        )
+    }
     pub(super) fn close_distributed(
         &mut self,
         daily_fin: Depth,

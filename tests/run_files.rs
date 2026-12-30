@@ -699,6 +699,10 @@ fn batch_flags_are_bounded_and_advertised() {
     );
     assert_eq!(caps["climate_parquet_version"], 2);
     assert_eq!(caps["soil_yaml_schema"], "wepp-forest-soil-v1");
+    assert_eq!(
+        caps["soil_yaml_schemas"],
+        serde_json::json!(["wepp-forest-soil-v1", "wepp-forest-soil-v2"])
+    );
     assert_eq!(caps["soil_export_format"], "7778");
     assert_eq!(caps["climate_parquet_versions"], serde_json::json!([2, 3]));
     assert_eq!(
@@ -937,4 +941,54 @@ fn versioned_recharge_defaults_do_not_reinterpret_old_controls() {
         fs::write(&path, &invalid).unwrap();
         assert!(Watershed::read(&path).is_err(), "{invalid}");
     }
+}
+
+#[test]
+fn rock_only_has_water_and_snow_but_no_mineral_source() {
+    use openwepp_input_contract::parsers::hbp::recharge;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path();
+    for name in ["p4.man", "p4.slp", "p4.cli", "pmetpara.txt"] {
+        fs::copy(
+            Path::new("diagnostics/hillslopes/disturbed/p4-one-year").join(name),
+            path.join(name),
+        )
+        .unwrap();
+    }
+    let run = HILL
+        .replace("runfile-v1", "runfile-v2")
+        .replace("../delicate-game/", "")
+        .replace("p1.", "p4.")
+        .replace("p4.sol", "rock.yaml");
+    fs::write(path.join("rock.yaml"),"schema: wepp-forest-soil-v2\nfrost_and_conductivity_adjustment: true\nofes:\n- source_key: test-rock\n  rock_area_fraction: 1\n  mineral: null\n").unwrap();
+    fs::write(path.join("hill.toml"), &run).unwrap();
+    let result = invoke(path, &["write-pass", "hill.toml"]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let days = recharge::read(&result.stdout, 1).unwrap();
+    assert_eq!(days.len(), 366);
+    let mut total = 0.;
+    for d in days {
+        assert_eq!(
+            (d.bottom_drainage_m3, d.lateral_m3, d.tile_m3),
+            (0., 0., 0.)
+        );
+        if let Some(e) = d.event {
+            total += e.surface_m3;
+            assert_eq!((e.detachment_kg, e.deposition_kg), (0., 0.));
+            assert!(e.sediment_kg.iter().all(|&x| x == 0.));
+        }
+    }
+    assert!(total > 0.);
+    let bad = invoke(path, &["export-soil", "rock.yaml"]);
+    assert!(!bad.status.success() && bad.stdout.is_empty());
+    fs::write(
+        path.join("hill.toml"),
+        format!("distributed_hydrology = false\n{run}"),
+    )
+    .unwrap();
+    assert!(!invoke(path, &["write-pass", "hill.toml"]).status.success());
 }

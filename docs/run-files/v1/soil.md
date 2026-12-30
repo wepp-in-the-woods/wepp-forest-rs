@@ -1,13 +1,51 @@
 # Editable Forest-RS soils
 
 Use the [Cedar hill 1 file](cedar.soil.yaml) as a working example.
-The supported schema is `wepp-forest-soil-v1`. Set the one soil path in
+It uses `wepp-forest-soil-v1`. For exposed rock and independent lower
+boundaries use [soil v2](#soil-v2). Set the one soil path in
 the existing [hillslope run file](hillslope.md).
 
 ```toml
 [inputs]
 soil = "p1.soil.yaml"
 ```
+
+## Soil v2
+
+Use the [two-OFE example](../../work-packages/20261229_rock_outcrop/r6/boundary.soil.yaml)
+with distributed hourly hydrology. Supply `schema: wepp-forest-soil-v2`,
+the same frost flag and optional preparation as v1. List OFEs from divide to toe.
+
+- Provide a nonempty `source_key`, a finite `rock_area_fraction` from 0 to 1
+  and an explicit `mineral` field on each OFE. Keep the survey and component
+  selection receipt alongside the input.
+- At less than full exposure, nest the v1 base fields from `name` through
+  `bottom_boundary` under `mineral`. Put optional `specialization` beside
+  `mineral`. Each OFE retains its resolved lower boundary. Measured zero
+  conductivity is valid. Preparation may shorten a profile. A minimum depth
+  that would extend a profile or exceed the maximum fails.
+- At full exposure write `mineral: null`. Omit specialization. This surface
+  has no mineral storage, soil frost, root withdrawal or fresh mineral supply.
+  A whole hill without soil takes no soil preparation.
+- Use exposed fractions on rainfed hills without a pollutant panel. Use
+  [hillslope v2 and HBP 3.0](../recharge.md) for the recharge workflow.
+  Leave the existing vegetation assignment in place.
+
+Rock area measures exposed ground. Coarse fragments in a mineral horizon
+still use `rock_dry_mass_pct`. Canopy and snow span the whole OFE.
+Post-interception water on rock returns at hour close. Incoming lateral
+water enters the remaining mineral area at donor depth or the bottom cell.
+With no soil it returns to the surface once. Downstream soil can absorb it.
+Intact rock contributes no fresh sediment. Incoming material can cross or
+deposit. Transport over a soil-free OFE uses the nearest upstream soil
+texture when present. See [R8 verification](../../work-packages/20261229_rock_outcrop/r8/README.md).
+
+Water and storage depths refer to the OFE footprint. Geometric mineral
+and frost depths still describe the soil-bearing part. HBP 3.0 requires
+at least one layer entry. A soil-free OFE writes one reporting slot with
+zero thickness and zero stocks. It has no computational soil cell. Keep
+the input file with the pass to recover the original fraction. Regenerate
+passes and checkpoints after changing soils.
 
 ## Changing a treatment
 
@@ -62,7 +100,7 @@ including any treatment suffix, and its texture class.
    `lower_lateral_to_vertical_ratio` below that zone when provided. These
    overrides must be finite and at least one. Restore the surface break
    if a minimum-depth extension crossed it. Check the final profile with
-   the same V7778 parser used for existing decks. Forest requires the same
+   the same V7778 parser used for existing decks. V1 and 7778 export require the same
    resolved bottom condition on all OFEs. Conflicts stop the run.
 
 ## Computational depth
@@ -85,7 +123,11 @@ lateral solutes at daily close using the same depth overlaps as water.
 Existing .sol inputs continue through their original parser. A .yaml
 extension selects the YAML reader. Unknown and repeated fields fail. Keep
 only one soil reference per deck. Check `capabilities --json` for
-`soil_yaml_schema` and `soil_export_format` before choosing a consumer.
+`soil_yaml_schemas` before sending v2. The older scalar `soil_yaml_schema`
+still describes v1. For a v2 input, `export-soil` rejects any exposure,
+unequal resolved boundaries or zero mineral conductivity that the legacy
+solver would floor. A successful export reproduces the prepared mineral
+profile. Keep the YAML and producer receipt as the authoritative inputs.
 
 ```sh
 cargo build --release --locked

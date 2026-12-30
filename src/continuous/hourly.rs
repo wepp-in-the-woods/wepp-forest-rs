@@ -168,7 +168,8 @@ impl Timed {
             None,
             update.is_some(),
             false,
-            async |h, supply| update.as_mut().map(|f| f(h, supply)).transpose(),
+            1.,
+            async |h, supply, _| update.as_mut().map(|f| f(h, supply)).transpose(),
         ))
     }
 
@@ -189,7 +190,8 @@ impl Timed {
         link: Option<SurfaceLink<'_>>,
         hourly_room: bool,
         outlet_only: bool,
-        mut post: impl AsyncFnMut(usize, f64) -> Result<Option<f64>, String>,
+        mineral: f64,
+        mut post: impl AsyncFnMut(usize, f64, f64) -> Result<Option<f64>, String>,
     ) -> Result<(Self, Vec<Row>, f32, f32), String> {
         // Same source grid before and after a report. Face crossings can
         // further subdivide a minute, but never change its IDAT allocation.
@@ -235,6 +237,7 @@ impl Timed {
             .map_or_else(|| VecDeque::from(arrivals.to_vec()), |l| l.inbox.take());
         let mut sent = 0;
         let mut departures = Vec::new();
+        let mut local = 0.;
         let mut history = History {
             minute: if matches!(recording, Recording::Sparse) {
                 vec![Minute::default(); N * 60]
@@ -282,6 +285,10 @@ impl Timed {
                     (raw - take).min(net)
                 };
                 net -= water;
+                // Split only post-interception local supply. Incoming water
+                // already belongs to the routed surface.
+                local += water;
+                let water = water * mineral;
                 let ponded = surface.mean().ponded;
                 let active =
                     surface.active() || rate > 0. || incoming.front().is_some_and(|x| x.at_s < end);
@@ -402,7 +409,9 @@ impl Timed {
                         outlet.borrow_mut().extend(&departures[sent..]);
                         sent = departures.len();
                     }
-                    if let Some(room) = post(h, soil[h] + bypass).await? {
+                    let rock = (local + bypass) * (1. - mineral);
+                    local = 0.;
+                    if let Some(room) = post(h, soil[h] + bypass * mineral, rock).await? {
                         work.room.fill(room);
                     }
                     if let Some(l) = &link {
@@ -430,7 +439,7 @@ impl Timed {
                 }
             }
             partition.rain[h] += net / N as f64;
-            partition.soil[h] = (*supply + net / N as f64) as f32;
+            partition.soil[h] = (*supply + net / N as f64 * mineral) as f32;
         }
         Ok((
             Self {

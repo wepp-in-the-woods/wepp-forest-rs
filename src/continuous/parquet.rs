@@ -270,7 +270,7 @@ impl Hill<'_> {
         self.rows.push(wat)?;
         let top = &d.top;
         let adj = erosion::factors(d, soil)?;
-        let keff = f64::from(d.ks) * 3.6e6;
+        let keff = f64::from(d.ks) * d.mineral * 3.6e6;
         self.rows.push(Soil {
             wepp_id,
             ofe_id: ofe,
@@ -283,7 +283,7 @@ impl Hill<'_> {
             ofe,
             poros: f64::from(top.por) * 100.,
             keff,
-            suct: mm(d.suction),
+            suct: mm(d.suction) * d.mineral,
             fc: top.theta_fc.into(),
             wp: top.wp.into(),
             rough: mm(d.surface.roughness_m),
@@ -331,8 +331,8 @@ impl Hill<'_> {
             livbio: d.live_biomass.into(),
             deadbio: d.dead_biomass.into(),
             // SEDOUT unit scaling is part of the native ELEMENT contract.
-            ki: soil.ki * adj.kiadjf / 1e6,
-            kr: soil.kr * adj.kradjf * 1000.,
+            ki: soil.ki * d.mineral * adj.kiadjf / 1e6,
+            kr: soil.kr * d.mineral * adj.kradjf * 1000.,
             tcrit: soil.shcrit * adj.tcadjf,
             rilwid: width.into(),
             sedleave: sediment,
@@ -597,6 +597,7 @@ impl EventProfile {
     }
 }
 
+#[derive(Default)]
 pub(super) struct Profile {
     pub liquid: f64,
     pub frozen: f64,
@@ -612,7 +613,9 @@ pub(super) struct Profile {
 
 impl Profile {
     pub(super) fn new(layers: &[super::soil::Layer], frost: Option<&super::PassFrost>) -> Self {
-        let top = &layers[0];
+        let Some(top) = layers.first() else {
+            return Self::default();
+        };
         let mut liquid = 0.;
         let mut frozen = 0.;
         let mut depth = 0.;

@@ -199,6 +199,7 @@ pub(super) struct Batch {
     pub deep: f64,
     source: Layers,
     carry: Layers,
+    pub diverted: f64, // m³ returned from a receiver without soil
     total: Layers,
     smooth: [bool; MAX_LAYERS],
     pub map: Overlap,
@@ -236,7 +237,7 @@ pub(super) fn sweep(line: &mut [Batch]) {
     for x in 0..count {
         let (left, rest) = line.split_at_mut(x);
         let (c, right) = rest.split_first_mut().unwrap();
-        if x > 0 {
+        if x > 0 && c.n > 0 {
             c.map = overlap(left[x - 1].dz, c.dz);
         }
         for i in 0..c.n {
@@ -265,7 +266,9 @@ pub(super) fn sweep(line: &mut [Batch]) {
             let (c, right) = line[x..].split_first_mut().unwrap();
             let opening = c.state;
             let mut supply = c.source;
-            if x > 0 {
+            if x > 0 && c.n == 0 {
+                c.diverted += volume.iter().sum::<f64>();
+            } else if x > 0 {
                 let add = credit(volume, &c.map, c.area);
                 for i in 0..c.n {
                     supply[i] += add[i] / dt;
@@ -477,6 +480,28 @@ mod tests {
         assert!((a.state[3] * 20. + b.state[2] * 10. - 0.4).abs() < 1e-15);
         let split = overlap(b.dz, [0.05, 0.05, 0.2, 0., 0., 0., 0., 0., 0., 0.]);
         assert_eq!(split[0][..2], [0.5, 0.5]);
+    }
+
+    #[test]
+    fn empty_receiver_returns_once_without_passing_lateral_water_on() {
+        let mut donor = Batch::new(2, 20., None);
+        donor.dz[..2].fill(0.1);
+        donor.state[1] = 0.02;
+        donor.rates[1] = Rates {
+            limit: 0.1,
+            kh: 1.,
+            horizontal: 0.1,
+            ..Rates::default()
+        };
+        let mut soil = Batch::new(2, 75., None);
+        soil.dz[..2].fill(0.1);
+        let mut line = [donor, Batch::default(), soil];
+        sweep(&mut line);
+        let [a, b, c] = line;
+        assert!((b.diverted - 0.4 * (1. - (-1_f64).exp())).abs() < 1e-15);
+        assert!((a.state[1] * 20. + b.diverted - 0.4).abs() < 1e-15);
+        assert_eq!(b.lateral(), 0.);
+        assert_eq!(c.state, [0.; MAX_LAYERS]);
     }
 
     #[test]

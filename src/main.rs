@@ -114,6 +114,7 @@ fn run() -> Result<(), Box<dyn Error>> {
   "parquet_field_definitions": 1,
   "mofe_supported": true,
   "soil_yaml_schema": "wepp-forest-soil-v1",
+  "soil_yaml_schemas": ["wepp-forest-soil-v1", "wepp-forest-soil-v2"],
   "soil_export_format": "7778",
   "climate_parquet_version": 2,
   "climate_parquet_versions": [2, 3],
@@ -252,7 +253,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 "slope_ofes={} climate_days={} soil_profiles={} management_ofes={}",
                 slope.ofe_count,
                 climate.daily_records.len(),
-                soil.ofes.len(),
+                soil.profile.ofes.len(),
                 management.topology_count
             );
         }

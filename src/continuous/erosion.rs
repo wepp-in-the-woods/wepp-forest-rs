@@ -127,6 +127,14 @@ pub(super) fn factors(
     day: &super::Daily,
     soil: &SoilOfe,
 ) -> Result<ErosionAdjustmentFactors, DirectRuntimeError> {
+    if soil.nsl == 0 {
+        // No substrate to consolidate. Detachment coefficients are zero.
+        return Ok(ErosionAdjustmentFactors {
+            kiadjf: 1.,
+            kradjf: 1.,
+            tcadjf: 1.,
+        });
+    }
     let top = &day.top;
     let surface = &day.surface;
     let sand = f64::from(top.sand);
@@ -312,8 +320,9 @@ fn solve<const DISTRIBUTED: bool>(
     let duration = f64::from(step.duration);
     let width = hydraulics.width_m;
     let delivery = erosion_interrill_delivery(true, rough, &classes)?;
+    let mineral = day.mineral;
     let detachment = erosion_detinr(
-        soil.ki,
+        soil.ki * mineral,
         adj.kiadjf,
         intensity.effint_m_s * f64::from(day.nozzle_energy),
         runoff,
@@ -387,7 +396,7 @@ fn solve<const DISTRIBUTED: bool>(
         } else {
             duration
         },
-        kr_s_m: soil.kr,
+        kr_s_m: soil.kr * mineral,
         kradjf: adj.kradjf,
         shcrit_pa: soil.shcrit,
         tcadjf: adj.tcadjf,
@@ -398,7 +407,7 @@ fn solve<const DISTRIBUTED: bool>(
         veleff_m_s: erosion_falvel(gravity, diameter),
         beta: if melt { 1. } else { 0.5 },
         strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
-        surface_frozen: day.surface_frozen,
+        surface_frozen: day.surface_frozen || mineral == 0.,
         theta_suppressed: melt,
         ..DirectWave1ContinuityInputs::zero()
     };
