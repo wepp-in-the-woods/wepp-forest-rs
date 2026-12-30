@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · R7 | Use the [R6 reference set](docs/work-packages/20261229_rock_outcrop/r6/README.md) for [RS2 service parity and RS3 native derivation](docs/work-packages/20261229_rock_soil_builder/package.md#sequence-and-review-gates). Begin climate preparation independently. | Match the pinned evidence, expose review cases and preserve legacy callers. |
-| R8–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Qualify receiving boundaries and the compact reader. Complete RS4 national verification and RS5 project checks. | Account for every national key. A pinned local `disturbed-oss` project passes both climate paths. |
+| Now · RS4 review | [Review national exceptions](docs/work-packages/20261229_rock_soil_builder/rs4/README.md) and [R7 staging limits](docs/work-packages/20261229_rock_outcrop/r7/README.md). | Decide how to handle weathered contacts, rubble, uncertain rock and incomplete shares before integration. |
+| R8–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Qualify receiving boundaries and the compact reader. Integrate approved soils and both weather inputs. Complete RS5 project checks. | A pinned local `disturbed-oss` project passes both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
 **Review gate** — Review RS4 exceptions before project integration. Require both soil and climate evidence before R10. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.

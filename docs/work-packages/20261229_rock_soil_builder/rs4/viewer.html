@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="29 December 2026 · National SSURGO 2026-10-01 · RS4 · wepppyo3 5cc9973 · No model simulation">
+<title>Which SSURGO profiles can Forest use?</title>
+<style>
+/*THEME*/
+main,.wrap {max-width:1170px;margin:auto;padding:0 20px}
+.mast {padding:26px 0 20px}
+.mast p,.mast h1 {margin:6px 0}
+.mast p {color:#d2e7e3}
+.eyebrow,h3 {font-weight:700;letter-spacing:.065em;font-size:12px;text-transform:uppercase}
+h3 {color:var(--pine);margin:0 0 8px}
+h2 {margin:0 0 8px;font-size:19px}
+p {margin:6px 0 12px}
+section {background:white;border:1px solid var(--rule);border-radius:9px;margin:16px 0;padding:19px;scroll-margin:12px}
+.lead {font-size:16px;max-width:88ch;margin:20px 0}
+.row,.pair,.metrics {display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.row {margin:10px 0}
+.pair {align-items:start;gap:20px}
+.pair>div {flex:1 1 385px;min-width:0}
+.metrics {margin:18px 0;gap:8px}
+.metrics div {background:#eff6f5;flex:1 1 160px;padding:10px 14px;border-radius:6px}
+.metrics b {display:block;font-size:23px}
+label {display:grid;gap:5px;max-width:100%;font-weight:600}
+input,select {font-weight:400;min-width:0}
+#search {width:280px}
+small,.note,footer {font-size:13px;color:var(--muted)}
+footer {padding:5px 0 35px}
+.scroller {overflow:auto;max-height:410px}
+table {width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;font-size:13px}
+th,td {padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right}
+th {position:sticky;top:0;z-index:1;background:#edf4f4}
+td:first-child,th:first-child,.left {text-align:left}
+tr:hover td {background:#f3f9f8}
+.track {border-radius:3px;background:#edf2f3;display:flex;overflow:hidden;height:13px;margin:3px 0 10px}
+.track i {display:block;background:var(--rust)}
+.track .a {background:var(--amber)}
+.track .b {background:var(--native)}
+.track .c {background:#788e95}
+.bar {display:flex;justify-content:space-between;gap:10px}
+.bar b {white-space:nowrap}
+.hilite {background:#eef6f4;border-left:3px solid var(--rust);padding:10px 14px;margin:12px 0}
+.link {color:var(--pine);text-decoration:underline;border:0;padding:2px 4px}
+details {padding:10px 0}
+summary {font-weight:600;cursor:pointer}
+#case {width:min(100%,620px)}
+#caseText {max-width:92ch}
+@media(max-width:620px){main,.wrap{padding:0 12px}section{padding:13px}.metrics div{flex-basis:120px;padding:8px}.bar{font-size:13px}.row{gap:8px}}
+.scroller{max-width:100%} td.wraptext{white-space:normal;min-width:200px;text-align:left} pre{white-space:pre-wrap;overflow-wrap:anywhere} button{cursor:pointer}.track i.review{background:#ab6524}.track i{background:#167973}.bar button{text-align:left}#case{min-width:0} </style></head><body>
+<header class="mast"><div class="wrap"><div class="eyebrow">Forest-RS &nbsp; / &nbsp; R7 · National soil build</div>
+<h1>Which SSURGO profiles can Forest use?</h1>
+<p>29 December 2026 · SSURGO 1 October 2026 · Experimental wepppyo3 5cc9973 · No model simulation</p>
+<nav><a href="#review">Review queue</a><a href="#cases">Basin profiles</a><a href="#explore">Component explorer</a><a href="../package.md">Work package</a></nav></div></header>
+<main>
+<p class="lead">A soil survey can identify exposed rock and still leave the rest of a map unit unresolved. The builder checks each component before it estimates missing soil properties. Only 34.1% of map units pass the current rules. These are counts of survey records. They do not measure US land area or model accuracy.</p>
+<section><h2>One decision for every map unit</h2>
+<div class="metrics" id="stats"></div>
+<div class="track" style="height:24px"><i style="width:34.06%"></i><i style="width:65.94%" class="review"></i></div>
+<div class="bar"><b>34.1% candidate</b><b>65.9% review</b></div>
+<p>A candidate has complete shares, a resolved surface and a usable mineral representative wherever soil remains. Of 2,552 candidates with confirmed outcrop, 67 have no soil. Review cases can retain valid mineral properties while waiting for a decision about other materials.</p>
+<p><strong>How was the representative soil selected?</strong> The largest eligible mineral component supplies the profile. In 2,418 candidates at least one excluded component has an equal or larger share. Its size does not change eligibility. In Alaska 49524 the selected 5% component remains eligible because the 70%, 20% and other 5% components failed checks. Each build receipt preserves their shares and reasons.</p>
+<div class="row"><button id="inspect">Inspect 49524</button><button id="alternatives">Save selection audit CSV</button></div>
+<div class="hilite"><strong>Missing horizons are only part of the problem.</strong> The builder used a survey center for 16,207 components and a national substitute for three. All those map units remain under review. Assigning a universal soil would obscure uncertainty about the other components.</div>
+</section>
+<section id="review"><h2>What keeps a profile out of a project?</h2>
+<p>Each bar counts units with the stated reason. Dark teal marks the cases where it is the only reason. Amber marks overlapping problems. The maximum bar spans 65,306 units. Select a survey key to inspect the first example.</p>
+<div class="scroller" tabindex="0" aria-label="Review reasons"><table><thead><tr><th>Reason</th><th style="min-width:140px">Relative count</th><th>Only reason</th><th>All affected</th><th>Example MUKEY</th></tr></thead><tbody id="reasons"></tbody></table></div>
+<p class="note">A weathered contact needs its own hydraulic interpretation. A disagreement means the R horizon and mapped lithic depth do not line up. Unknown components and unreported shares retain their area. A leading tie means two equally prevalent eligible soils would produce different profiles.</p>
+</section>
+<section id="cases"><h2>What survives in Cedar and Blackwood?</h2>
+<div class="pair"><div><h3>Cedar · 4 of 14 candidates</h3><p>Unit 61829 has 55% confirmed rock, 30% rubble and 15% soils. The builder fills only missing fields in Aschoff and keeps its measured properties. Assigning that soil to the rubble would change the basin’s sediment supply assumptions.</p></div>
+<div><h3>Blackwood · 0 of 34 candidates</h3><p>In unit 1652136, confirmed rock accounts for 90%. Four soils have a 2% share each. The eligible leaders differ. Choosing one by record number would hide the tie. Many other units contain weathered contacts.</p></div></div>
+<div class="row"><label>Inspect a map unit<select id="case"></select></label><button id="saveCase">Save decision JSON</button><button id="inventory">Save inventory CSV</button></div>
+<p id="caseText" class="hilite" aria-live="polite"></p>
+<div class="scroller" tabindex="0" aria-label="Components in selected unit"><table><thead><tr><th>Component ID</th><th>Share %</th><th>Material</th><th>Contact cm</th><th>Donor ID</th><th>Method</th><th>Exclusion or issue</th></tr></thead><tbody id="component"></tbody></table></div>
+<h3 style="margin-top:16px">Selected mineral profile</h3>
+<div class="scroller" tabindex="0" aria-label="Mineral layers"><table><thead><tr><th>Bottom mm</th><th>Vertical K mm/h</th><th>Field capacity m³/m³</th><th>Wilting point m³/m³</th><th>Rock dry mass %</th></tr></thead><tbody id="layers"></tbody></table></div>
+<p id="boundary" class="note"></p>
+<details><summary>Source horizon keys, restrictions, field transfers and full decision</summary><pre id="raw"></pre></details>
+</section>
+<section id="explore"><h2>Explore 1,204,944 components</h2>
+<p>Filter by survey area symbol, parent map-unit decision, material or donor source. Each row aggregates matching components and shows one example. The share, depth and IDs apply to that example alone. A blank field means unavailable or inapplicable.</p>
+<div class="row"><label>Survey prefix<input id="area" placeholder="e.g. OR051" maxlength="5"></label><label>Unit decision<select id="status"></select></label><label>Material<select id="material"></select></label><label>Donor<select id="donor"></select></label><button id="reset">Reset</button></div>
+<p id="hits" aria-live="polite"></p>
+<div class="scroller" tabindex="0" aria-label="Grouped survey evidence"><table><thead><tr><th>Survey</th><th>Decision</th><th>Material</th><th>Donor</th><th>Components</th><th>MUKEY</th><th>COKEY</th><th>Share %</th><th>Contact cm</th><th>Donor ID</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="row"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button><button id="save">Save filtered CSV</button></div>
+<p class="note">“None” means no donor was recorded. It includes unresolved, zero-share and non-soil components. Local and external series can fill individual properties or supply a missing profile. The full decisions identify which fields were borrowed.</p></section>
+<footer>RS4 · soil-data-access 4d8f279 · WEPPpy de5221cff · <a href="README.md">Methods and replay</a> · <a href="../rs1/study.html">Donor uncertainty</a> · <a href="../../20261229_rock_outcrop/r6/soil.md">Decision rules</a></footer>
+</main>
+<script>
+"use strict";
+const data=/*DATA*/, N=data.national, el=id=>document.getElementById(id), fmt=v=>Number(v).toLocaleString("en-US"), label=v=>v.replaceAll("_"," ");
+function put(parent,tag,text){const item=document.createElement(tag);item.textContent=text;parent.appendChild(item);return item}
+function row(id,values){const tr=put(el(id),"tr","");for(const value of values)put(tr,"td",value??"");return tr}
+function download(name,content){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type:name.endsWith("csv")?"text/csv":"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const csv=arr=>arr.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n")+"\n";
+for(const [name,value] of Object.entries({"Map units":N.units.review+N.units.candidate,"Candidates":N.units.candidate,"Need review":N.units.review,"All rock candidates":N.all_rock})){
+ const box=put(el("stats"),"div",name);put(box,"b",fmt(value))}
+const groups=data.groups.slice(1),inventory=new Map(data.inventory.slice(1).map(r=>[r[2],r[0]]));
+for(const [key,u] of Object.entries(data.cases).sort(([a],[b])=>(inventory.get(a)||"witness").localeCompare(inventory.get(b)||"witness")||a-b)){
+ el("case").add(new Option([inventory.get(key)||"Diagnostic example",u.areasymbol,key,u.status].join(" · "),key))}
+function showCase(){
+ const u=data.cases[el("case").value],m=u.mineral;
+ el("caseText").textContent=u.mukey+" · "+u.status+" · "+u.rock_pct+"% confirmed rock · "+u.total_pct+"% reported · "+(u.reasons.map(label).join(", ")||(u.leader?"selected component "+u.leader+" at "+u.components.find(c=>c.cokey===u.leader).pct+"%":"no mineral soil"));
+ el("component").replaceChildren();el("layers").replaceChildren();
+ for(const c of u.components){const d=c.completion||c.substitute;
+ row("component",[c.cokey,c.pct,label(c.material),c.contact_cm,d?.cokey,label(d?.scope||"none"),(c.issues?.length?c.issues:[c.excluded]).filter(Boolean).map(label).join(", ")])}
+ for(const l of m?.layers||[])row("layers",[l.bottom_mm,+l.vertical_ksat_mm_h.toPrecision(6),l.prepared_fc_m3_m3.toFixed(4),l.prepared_wp_m3_m3.toFixed(4),+l.rock_dry_mass_pct.toPrecision(5)]);
+ el("boundary").textContent=m?"Component "+u.leader+" · Bottom conductivity "+(+m.bottom_boundary.conductivity_mm_h.toPrecision(6))+" mm/h. Prepared water contents use the Forest mineral basis.":"No mineral profile selected.";
+ el("raw").textContent=JSON.stringify(u,null,2)}
+el("case").onchange=showCase;el("case").value="61829";showCase();
+el("saveCase").onclick=()=>download(el("case").value+".json",el("raw").textContent);
+el("inspect").onclick=()=>{el("case").value="49524";showCase();el("case").focus()};
+el("alternatives").onclick=()=>download("selection.csv",csv(data.alternatives));
+el("inventory").onclick=()=>download("inventory.csv",csv(data.inventory));
+for(const [reason,count] of Object.entries(N.issues).sort((a,b)=>b[1]-a[1])){
+ const only=N.sole_issue[reason]||0,tr=row("reasons",[label(reason),"",fmt(only),fmt(count),""]),bar=put(tr.cells[1],"div","");bar.className="track";
+ for(const [n,style] of [[only,""],[count-only,"review"]]){const part=put(bar,"i","");part.className=style;part.style.width=n*100/Math.max(...Object.values(N.issues))+"%"}
+ const btn=put(tr.cells[4],"button",N.first[reason]);btn.className="link";btn.onclick=()=>{el("case").value=btn.textContent;showCase();el("case").focus()}}
+let start=0,filtered=[];const ids=["status","material","donor"];
+function display(){
+ el("rows").replaceChildren();for(const r of filtered.slice(start,start+12))row("rows",r.map((s,i)=>i===4?fmt(s):label(s)));
+ el("page").textContent=filtered.length?(start+1)+"–"+Math.min(start+12,filtered.length)+" of "+fmt(filtered.length):"No matches";
+ el("prev").disabled=!start;el("next").disabled=start+12>=filtered.length;el("save").disabled=!filtered.length}
+function filter(){
+ start=0;const prefix=el("area").value.trim().toUpperCase(),choices=ids.map(id=>el(id).value);
+ filtered=groups.filter(r=>r[0].startsWith(prefix)&&choices.every((v,i)=>!v||v===r[i+1]));
+ el("hits").textContent=fmt(filtered.reduce((s,r)=>s+Number(r[4]),0))+" components in "+fmt(filtered.length)+" groups";display()}
+ids.forEach((id,i)=>{const select=el(id);select.add(new Option("All",""));for(const v of [...new Set(groups.map(r=>r[i+1]))].sort())select.add(new Option(label(v),v));select.onchange=filter});
+el("area").oninput=filter;el("reset").onclick=()=>{for(const id of ["area",...ids])el(id).value="";filter()};
+el("prev").onclick=()=>{start-=12;display()};el("next").onclick=()=>{start+=12;display()};
+el("save").onclick=()=>download("groups.csv",csv([data.groups[0],...filtered]));filter();
+</script></body></html>

@@ -1,0 +1,18 @@
+{
+  "components": 1204944,
+  "confirmed_components": 9633,
+  "discovery_only_rock outcrop, basalt": 4,
+  "discovery_only_rock outcrop, diabase": 5,
+  "discovery_only_rock outcrop, sandstone": 1,
+  "discovery_only_rock outcrop, sandstone and shale": 2,
+  "filled_missing_fields": 54293,
+  "geological_zero_boundary": 543,
+  "horizons": 3855789,
+  "hydraulic_zero_boundary": 106,
+  "restrictions": 366754,
+  "rs0_discovery": 9645,
+  "selected_measured_k": 836811,
+  "selected_zero_k": 11,
+  "source_zero_k": 10143,
+  "units": 331762
+}

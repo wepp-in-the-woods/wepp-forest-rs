@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R6 complete · R7 next · No production changes**
+**29 December 2026 · R7 local build · RS4 exception review · No deployment**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -54,7 +54,11 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **R6 · [Joint contracts and replay](r6/README.md)** — [Survey and soil](r6/soil.md) · [Climate and selection](r6/climate.md) · [Reference manifest](r6/manifest.json). The [national fallback study](../20261229_rock_soil_builder/rs1/study.html) supports local completion before wider borrowing. Restrict last-resort substitutes to identified mineral area and keep them in review. Hold unresolved mixtures. The Cedar Aschoff sensitivity alone reduces hill supply by 11.90 t/year, with hills 143 and 790 accounting for 63.1% of the net proxy effect.
 
-**Next action** — R7 starts with RS2 service parity and RS3 native derivation. The survey snapshot contains 1,195 rows and a missing key. Six synthetic climate products passed the actual Forest reader. Begin climate preparation in parallel. Keep the preset unavailable until both paths qualify.
+**R7 · [Producer verification](r7/README.md)** — [National soil decisions](../20261229_rock_soil_builder/rs4/national.html) · [Methods and exceptions](../20261229_rock_soil_builder/rs4/README.md). Every national key received a decision. The service and independent projection agreed on 19,948 rows. The offline adapter reproduced both R6 weather inputs for each of three providers.
+
+**Representative soil decision, 29 December 2026.** Keep the largest eligible mineral component. Preserve selected and excluded identifiers, reported shares and exclusion reasons in the [soil build artifacts](r7/README.md#audit-a-staged-soil). An excluded component's relative size does not require review.
+
+**Next action** — Review the RS4 exceptions, especially weathered contacts at Blackwood and unresolved rubble at Cedar. Only four of Cedar’s 14 keys and none of Blackwood’s 34 can proceed automatically. Keep current projects and presets unchanged. R8 receiving-boundary tests and RS5 project integration remain open.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -144,7 +148,7 @@ Use the [R6 integration manifest](r6/manifest.json) and [owner gates](r6/README.
 | Stage | Ownership and deliverable | Acceptance |
 | --- | --- | --- |
 | [R6 complete](r6/README.md) | Joint contracts and reference fixtures. Use RS0–RS1 to define the versioned survey API, geological precedence, measured values, units, optionality, donor rules and fallback errors. Define mapping provenance, climate profiles and migration. | The same fixtures have unambiguous expected service, producer and reader results, including unsupported combinations. |
-| R7 | **soil-data-access** delivers the revised survey profile. **wepppyo3** classifies materials before defaults and Rosetta. **WEPPpy** acquires evidence, versions the cache, maps it to OFEs and writes profiles. | RS2–RS4 verify API parity and national coverage including 61829, 61859, soil over R, weathered contacts, multiple restrictions, zero conductivity and incomplete surveys. Unaffected units preserve their results. |
+| [R7 local evidence](r7/README.md) | **soil-data-access** delivers the revised survey profile. **wepppyo3** classifies materials before defaults and Rosetta. **WEPPpy** acquires evidence, versions the cache, maps it to OFEs and writes profiles. | RS2–RS4 verify API parity and national coverage including 61829, 61859, soil over R, weathered contacts, multiple restrictions, zero conductivity and incomplete surveys. Unaffected units preserve their results. |
 | R8 | **Forest-RS** implements accepted receiving boundaries, specialization, retention, root, frost, energy, transport and erosion accounting. | Match accepted R2–R3 controls, including zero soil and fractional endpoints. Verify mineral-area identity, restart, budgets and R4d reader parity. |
 | R9 | **WEPPpy** integrates the revised Disturbed land-use mapping, the native producer and preparation with **Climate NoDb** and the paired executable inventories below. | Independent soil and climate fixtures reach actual hill and watershed inputs. Check stale caches, rebuilds, forks and output identity. |
 | R10 | **WEPPpy** adds the **disturbed-oss** preset (Open Source Science), backed by a qualified Forest-RS pair, revised Disturbed mapping, accepted geology, CLIGEN-RS and a choice of weather reconstruction. | Create fresh projects through Builder and supported APIs. Inspect effective inputs, reproduce pinned local results, verify legacy projects and package the Forest deployment and rollback. |

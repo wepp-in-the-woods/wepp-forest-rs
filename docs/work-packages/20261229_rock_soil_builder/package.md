@@ -1,6 +1,6 @@
 # RS · National rock and mineral soil builder
 
-**29 December 2026 · R6 reference ready · RS2 and RS3 next · No production changes**
+**29 December 2026 · RS2–RS4 local builds complete · Review exceptions before RS5**
 
 [Campaign board](../../../ROADMAP.md) · [Rock outcrop campaign](../20261229_rock_outcrop/package.md) · [Cedar decision](../20261229_rock_outcrop/r5/README.md) · [National coverage explorer](rs0/coverage.html) · [RS0 evidence](rs0/README.md) · [Planning counts](scope.csv) · [SQL](scope.sql)
 
@@ -14,7 +14,11 @@ Use the same native builder for a project and for the national exercise. Keep on
 
 **RS1 finding** — [Interactive fallback study](rs1/study.html) · [Decisions and replay](rs1/README.md). Across 60,194 matched transfers, local same-series profiles recovered plant-available water with 22.1 mm mean absolute error, compared with 31.3 mm outside the survey and 67.9 mm for one national profile. Of 49,547 map units containing a positive identified soil share without horizons, 4,311 lack a complete in-unit candidate. Potential donor counts are an upper bound on coverage. A profile does not authorize converting the rest of a mixture to soil.
 
-**Next action** — Start RS2 and RS3 from the [joint reference set](../20261229_rock_outcrop/r6/README.md) and [survey and soil rules](../20261229_rock_outcrop/r6/soil.md). The last-resort profile applies only to identified mineral soil and remains subject to review. Report rubble and incomplete shares separately. Reconcile all exceptions at RS4 before project integration.
+**RS2–RS4 results** — [National explorer](rs4/national.html) · [Results and methods](rs4/README.md) · [R7 verification](../20261229_rock_outcrop/r7/README.md). Of 331,762 units, 112,992 are candidates and 218,770 require review. Only three components used the last-resort national substitute. All three remain under review.
+
+**Representative soil decision, 29 December 2026.** Keep the largest eligible mineral component. Preserve selected and excluded identifiers, reported shares and exclusion reasons in the [soil build artifacts](../20261229_rock_outcrop/r7/README.md#audit-a-staged-soil). An excluded component's relative size does not require review.
+
+**Next action** — Review restrictions, weathered contacts, rubble and incomplete shares. Preserve separate outcomes for known non-soil surfaces and unclassified material. Keep the survey and national centers diagnostic. Hold RS5 project integration pending review.
 
 ## Why a national build
 
@@ -51,9 +55,9 @@ The [query](scope.sql) starts from the map-unit table. It uses name prefixes onl
 | --- | --- | --- |
 | RS0 · [Complete](rs0/README.md) | Scan all components, horizons, restrictions, fragments and textures, including minor components and unranked records. Match each to its survey area and map unit. | Reconcile the release totals, duplicate and orphan keys, incomplete percentages, source units, nulls and contradictions. Publish a coverage explorer, stable test keys and input hashes. |
 | RS1 · [Complete](rs1/README.md) | Exercise the classification and missing-property rules below on raw records. Test donors against deliberately withheld known values. Compare the existing builder and R5 controls. | Show coverage gained and errors by method, material, region and missing field. Review uncertain mixtures, tie handling, zero soil, measured zero conductivity and unsupported cases. **Stop for scientific and R6 contract review.** |
-| RS2 · API and fixtures | Revise the soil-data-access import, capability advertisement and bounded read API. Freeze shared source and consumer fixtures first. | Compare the new responses with direct GeoPackage rows for every required field and cardinality. Keep the existing profile and clients working. Record version, release and cache invalidation behavior. |
-| RS3 · Native builder | Implement the approved rules in wepppyo3 and connect WEPPpy through the new profile. Start with ordinary soils, Cedar and Blackwood, then each distinct failure class found in RS0. | Direct and API inputs produce the same canonical decisions, profiles and reasons. Run one-key, batch and reordered builds. Verify native Rosetta use and preserve existing unaffected soil behavior. |
-| RS4 · Comprehensive build | Run the release builder on every national key in bounded, resumable partitions. Resolve or explain every failure class. Rebuild the complete catalog after rule changes. | One terminal status per source key. Reconcile profile hashes, material shares, restrictions, provenance and unsupported reasons across all partitions. Publish national results and independently replay a stratified sample through the API. **Review exceptions before integration.** |
+| RS2 · [Service verified](../20261229_rock_outcrop/r7/README.md) | Revise the soil-data-access import, capability advertisement and bounded read API. Freeze shared source and consumer fixtures first. | Compare the new responses with direct GeoPackage rows for every required field and cardinality. Keep the existing profile and clients working. Record version, release and cache invalidation behavior. |
+| RS3 · [Native builder verified](../20261229_rock_outcrop/r7/README.md) | Implement the approved rules in wepppyo3 and connect WEPPpy through the new profile. Start with ordinary soils, Cedar and Blackwood, then each distinct failure class found in RS0. | Direct and API inputs produce the same canonical decisions, profiles and reasons. Run one-key, batch and reordered builds. Verify native Rosetta use and preserve existing unaffected soil behavior. |
+| RS4 · [Exception review](rs4/README.md) | Run the release builder on every national key in bounded, resumable partitions. Resolve or explain every failure class. Rebuild the complete catalog after rule changes. | One terminal status per source key. Reconcile profile hashes, material shares, restrictions, provenance and unsupported reasons across all partitions. Publish national results and independently replay a stratified sample through the API. **Review exceptions before integration.** |
 | RS5 · Project verification | Exercise the approved profiles through R7–R10 with the Forest-RS reader, Disturbed specialization and NoDb. | Reproduce representative regional projects, mixed OFEs, manual edits, exports and restart. Hand off the catalog, compatibility matrix and open exceptions for R11–R15. Deployment remains under the parent campaign. |
 
 RS2 and RS3 share R6 fixtures and can proceed in parallel. RS4 needs the native builder. The direct-file build can proceed while API parity is being established. Require both paths for the RS4 handoff. Keep the climate work independent. Do not reopen the R4d timing study.
