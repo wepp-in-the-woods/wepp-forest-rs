@@ -2,9 +2,9 @@
 
 29 December 2026 · [R campaign](package.md) · [Cedar comparison](r4/cedar.html) · [R4 methods](r4/README.md)
 
-**R4a complete · [Interactive profile](r4a/performance.html) · [Evidence and replay](r4a/README.md)**
+**R4c complete · [Reader comparison](r4c/reader.html) · [Evidence and replay](r4c/README.md) · [R4a profile](r4a/performance.html)**
 
-Recommend skipping R4b. The existing sweep already avoids the erosion solve on pure returns. Prioritize R4c storage in scratch, then measure RSS and elapsed time separately. The operator chose to retain HBP 3.0 after the [file-size analysis](r4a/README.md#keep-the-hbp-30-format). Focus on decoding and in-memory processing. No writer change, schema revision or new event tag is scheduled.
+R4b is deferred. The existing sweep already avoids the erosion solve on pure returns. The R4c scratch reader cuts peak decoded D0 storage by 75.9%. Carry it to R4d for isolated measurement after review. The operator chose to retain HBP 3.0 after the [file-size analysis](r4a/README.md#keep-the-hbp-30-format). Focus on decoding and in-memory processing. No writer change, schema revision or new event tag is scheduled.
 
 The hillslope can sometimes tell **before transfer** that a parcel carries only clean return water. It can establish **zero export for a surface event** only after solving the sediment balance. A clean parcel can cause erosion downstream. A day with zero export can include both erosion and deposition. These decisions belong at different points in the calculation.
 
@@ -52,7 +52,7 @@ Measure time in transfer, sediment, pass packing, compression, reads, validation
 
 ## R4b · Streamline known clean return
 
-**Recommend deferral.** Reopen if another workload shows consequential transfer overhead. The design below remains a contingency.
+**Deferred.** Reopen if another workload shows consequential transfer overhead. The design below remains a contingency.
 
 Start at the [distributed transfer](../../../src/continuous/erosion/timed/distributed.rs). Reuse accepted return volume and its closing time. Avoid constructing or processing empty sediment records when the return is the only work due. Use the ordinary path for direct flow, coincident runon, live hydraulic state requiring advancement, suspended or queued sediment, erosion, deposition or uncertain eligibility. Derive eligibility from the state the transfer already owns.
 
@@ -60,7 +60,7 @@ Preserve packet order, contact location, hour and day boundaries, next-day carry
 
 ## R4c · Compact confirmed zero export
 
-The in-memory test can proceed independently of R4b after review. Finish all physical updates and validate the event at the owning boundary. Require exactly zero exported mass in every daily class, all 24 hourly values and all five classes in each of 144 ten-minute intervals. Retain any positive amount, however small. Reject invalid or inconsistent data under the contract. A rounded daily total or missing array cannot establish zero.
+[R4c results](r4c/README.md) cover the following checks on both Cedar histories. The implementation stays in a [scratch patch](r4c/candidate.patch). Finish all physical updates and validate the event at the owning boundary. Require exactly zero exported mass in every daily class, all 24 hourly values and all five classes in each of 144 ten-minute intervals. Retain any positive amount, however small. Reject invalid or inconsistent data under the contract. A rounded daily total or missing array cannot establish zero.
 
 1. In the [watershed pass store](../../../src/pass_store.rs), compact validated 3.0 events in memory. Keep every water sample and supply logical zero class values without repeatedly expanding dense arrays. Account for transient decoding, retained data and [compressed read-ahead](../../requirements/hbp-read-ahead.md). Measure the peak with and without read-ahead at the same memory limit.
 2. Measure the initial validation scan and subsequent annual decoding separately. Test whether redundant class reductions or copies can be avoided while preserving every validation, digest check and error path. Keep the original writer and compressed files.
@@ -68,7 +68,7 @@ The in-memory test can proceed independently of R4b after review. Finish all phy
 
 ## R4d · Decide what to retain
 
-Compare unmodified D0, each retained optimization alone and their combination on identical D0 histories. Hold compression fixed. Repeat the winning combination on A to check ordinary use. Compare optimized D0 against the frozen A baseline for the campaign budget. Keep implementation savings and the cost of changing geology separate.
+The compact reader is the sole candidate. Resolve the extra eight bytes per dense event in the shared layout or demonstrate the effect at a historical 2.x admission boundary. Compare unmodified and compact D0 on identical histories. Hold compression fixed. Repeat the winning combination on A to check ordinary use. Compare optimized D0 against the frozen A baseline for the campaign budget. Keep implementation savings and the cost of changing geology separate.
 
 - Match release options, host, CPU allocation, storage, cache state, forcing, workers and outputs. Time fresh full hill batches at 22 workers and complete watershed commands at 10 threads and 4,096 MiB separately. Follow the [paired benchmark](../../requirements/groundwater.md#watershed-runtime-budget) with warm-up, five alternating pairs, no competing jobs and median within-pair ratios. Publish wall and CPU time, peak RSS per worker and process, pass size and read counts. Separate local and NFS results.
 - Target ≤1.02× for routing. Apply the proposed ≤1.05× ceiling independently to hill and watershed elapsed time. Show memory and throughput tradeoffs. Retain the simpler path where gains fall within run variability. If a stage misses budget, identify the remaining cost in that stage before expanding scope.
