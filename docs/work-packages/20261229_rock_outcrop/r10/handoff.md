@@ -2,7 +2,7 @@
 
 30 December 2026 · [Qualification](README.md) · [Machine-readable inventory](results.json) · [Campaign](../package.md#phase-3--deploy-to-forest-and-verify)
 
-**Hold deployment to shared services.** The operator approved the isolated development installation on 30 December. This is an inventory and recovery plan for review. The recorded Forest build is a candidate and the CLIGEN debug build is a fixture. The qualified set has no production release authority.
+**Historical R10 handoff.** [R11](../r11/README.md) supersedes this inventory on the private Forest instance and verified withdrawal to this set. Hold deployment to shared services. The operator approved the isolated development installation on 30 December. This is an inventory and recovery plan for review. The recorded Forest build is a candidate and the CLIGEN debug build is a fixture. The qualified set has no production release authority.
 
 ## What travels together
 

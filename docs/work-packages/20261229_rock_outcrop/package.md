@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**30 December 2026 · RS5 verified in isolation · R11 pending release review · No deployment**
+**30 December 2026 · R11 deployed on private Forest services · R12 awaits operator review**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -68,7 +68,9 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **[RS5 regional verification](../20261229_rock_soil_builder/rs5/README.md)** · [Interactive soil and sediment comparisons](../20261229_rock_soil_builder/rs5/regional.html). All 4,239 OFEs loaded. The coverage harness reproduced the nine R10 controls. Increased surface delivery can offset the reduction in fresh sediment supply.
 
-**Next action** — Integrate the verified policy and inventory in the paired job. Rerun controls without test substitutions and preserve R10 rollback. Review fully exposed receiver transport, Blackwood protection criteria, signed-in workflows and ownership before R11.
+**[R11 · Private Forest deployment](r11/README.md)** · [Pins](r11/inventory.json) · [Recovery and acceptance checks](r11/methods.md). The paired worker now uses the continental policy directly. All nine R10 controls and the two queued gridMET comparisons matched. R10 withdrawal preserved authorized reports. R11 restoration produced fresh generations. Shared services and public defaults stayed unchanged.
+
+**Next action** — Review the deployment and remaining browser sign-in limitation, then authorize R12 Cedar checks with archived forcing. Keep fully exposed transport separate. Establish Blackwood margins before R13. Independent basins remain follow-on work.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -215,11 +217,11 @@ Show availability and reasons in Builder. Persist one validated choice in the ex
 
 ## Phase 3 — Deploy to Forest and verify
 
-Use **Forest** as the validation deployment. Confirm the serving host, environment, approved release set, maintenance window and rollback owner before activation. The working assumption is the Forest service on forest1. Retain current projects, prior images, presets, binary pairs and cache generations. Use the host's supported deployment procedure and isolated test projects. Keep public production rollout separate.
+Use **Forest** as the validation deployment. Confirm the serving host, environment, approved release set, maintenance window and rollback owner before activation. R11 confirmed the Forest development host `forest`. Forest1 is the separate rehearsal host. Retain current projects, prior images, presets, binary pairs and cache generations. Use the host's supported deployment procedure and isolated test projects. Keep public production rollout separate.
 
 | Stage | Operation | Required evidence |
 | --- | --- | --- |
-| R11 | Deploy the pinned WEPPpy, wepppyo3, Forest-RS and CLIGEN-RS set to Forest. Check web and workers, mounted vs packaged artifacts, data access, native libraries and sidecars. | Verify hashes on each service. Smoke-test legacy, daily and hourly creation, a real queued climate build, a hill, network and reports. Exercise rollback and restore the candidate for qualification. |
+| [R11 · Private deployment](r11/README.md) | Deploy the pinned WEPPpy, wepppyo3, Forest-RS and CLIGEN-RS set to Forest. Check web and workers, mounted vs packaged artifacts, data access, native libraries and sidecars. | Verify hashes on each service. Smoke-test legacy, daily and hourly creation, a real queued climate build, a hill, network and reports. Exercise rollback and restore the candidate for qualification. |
 | R12 | Reproduce the complete R1 cohort, Cedar controls and accepted candidates from fresh projects using identical archived forcing first. | Trace from raw components to actual model inputs and outputs. Reconcile differences due to the revised mapping separately. Verify balances, export, restarts and equivalent segmentation. |
 | R13 | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
 | R14 · Follow-on | Test independent rocky terrain and a low-exposure control after this campaign. This does not block R15. | Prefer a basin with independent outcrop mapping, observed floods and sediment data. Distinguish input uncertainty, treatment response and transferability. |
@@ -244,6 +246,6 @@ On 30 December the operator accepted the measured costs and deferred R14. The op
 | Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |
 | ERA5 product and variables | Begin with ERA5-Land temperature only. Confirm coverage, sampling and data hosting. Preserve each daily supplier's precipitation and humidity. | R6 |
 | Revised map and preset | Use a versioned derivative of disturbed-rs for disturbed-oss. Review armor eligibility on natural Bare after R3. Keep forest selections intact. | R6 |
-| Deployment and acceptance | Confirm Forest target and owner and Blackwood protection margins. Performance accepted. Independent basins are follow-on work. | Before R11 |
+| Deployment and acceptance | Forest development, operator-owned private deployment. Performance accepted. Review Blackwood margins before scoring. Independent basins are follow-on work. | Before R13 |
 
-The [R6 contracts](r6/README.md) record the implementation choices for the earlier decision points above. Deployment, real donor sampling and unresolved material treatments remain open. Production defaults are unchanged.
+The [R6 contracts](r6/README.md) record the implementation choices for the earlier decision points above. Shared rollout, broader donor evaluation and fully exposed receiver interpretation remain open. Production defaults are unchanged.

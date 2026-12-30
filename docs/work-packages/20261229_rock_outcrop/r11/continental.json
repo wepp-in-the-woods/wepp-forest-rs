@@ -1,0 +1,21 @@
+{
+  "days": 731,
+  "generation": "117340cee7f5d8825f2cd1da4ed90b40d17e53963f84621252d3d1d232ad8f59",
+  "job": "dd35514c-8b03-44a1-87af-fbae403abae0",
+  "ofe": {
+    "authority": "landcover",
+    "base_sha256": "c0dcd633bded20e7bbbc841ab7fc16ed8b01c63d7755f750a90dfb6eea7bb900",
+    "evidence_sha256": "d720e17c05683fc233829c11acc7881be2ae1d091b2576388aa52d76d98d8b8e",
+    "hillslope_id": 1,
+    "landuse": "42",
+    "lookup_sha256": "4acfead46c935f5b2a817f6072e0641ee43bc4f755b37f7ff14fc36c72780271",
+    "mapping_sha256": "f7c1cd4f2f4a60c22cea07cab9761f4f18382a8394a2943202b7691c92656e99",
+    "mukey": "61829",
+    "ofe": 1,
+    "rock_area_fraction": 0.7,
+    "selected": "42",
+    "soil_sha256": "516f18e191f4ff6081915f0464d5fe8fdd6a328a4a67b3ec1290c88ad779903a"
+  },
+  "policy": "rock-mineral-v2",
+  "status": "finished"
+}

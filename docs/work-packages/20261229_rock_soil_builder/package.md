@@ -1,6 +1,6 @@
 # RS · National rock and mineral soil builder
 
-**30 December 2026 · RS5 regional checks complete in isolation · Release review pending**
+**30 December 2026 · RS5 verified · Continental producer deployed in private R11 qualification**
 
 [Campaign board](../../../ROADMAP.md) · [Rock outcrop campaign](../20261229_rock_outcrop/package.md) · [Cedar decision](../20261229_rock_outcrop/r5/README.md) · [National coverage explorer](rs0/coverage.html) · [RS0 evidence](rs0/README.md) · [Planning counts](scope.csv) · [SQL](scope.sql)
 
@@ -22,7 +22,9 @@ Use the same native builder for a project and for the national exercise. Keep on
 
 **[RS5 regional results](rs5/regional.html)** · [Evidence and limitations](rs5/README.md) · [Replay](rs5/methods.md). All 1,465 regional soil files loaded, and all nine R10 reference jobs reproduced. At fixed runoff, rock protection reduced delivery on six shallow California hills selected for higher archived delivery. Four still delivered less and two more after including the runoff response. Hillslope measurements are unavailable.
 
-**Next action** — Connect the verified catalog to the paired WEPPpy job without the isolated test adapter and rerun the release controls. Preserve the R10 fallback. Return to the [parent release review](../20261229_rock_outcrop/r10/handoff.md) before R11.
+**[R11 deployment](../20261229_rock_outcrop/r11/README.md)** connected the verified continental policy to the isolated paired job. The worker accepts mixed API batches, keeps source evidence, distinguishes unmapped area from missing survey responses and retains the R10 inventory for recovery.
+
+**Next action** — Review the restored qualification stack before the [Cedar comparison](../20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify).
 
 ## Why a national build
 

@@ -8,9 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Before R11 | [Carry the RS5 continental catalog into the paired application](docs/work-packages/20261229_rock_soil_builder/rs5/README.md#compatibility-and-handoff). | Promote the verified survey-to-coverage adapter, coordinate the extension, policy, catalog and recipe identities, then rerun the controls without the test adapter. Preserve R10 rollback. |
-| Release review | [Verify operational readiness](docs/work-packages/20261229_rock_outcrop/r10/handoff.md). | Review fully exposed sediment, protection margins, signed-in operations, release identities, recovery and Forest owner. |
-| After approval | [R11–R13 and R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify Cedar and Blackwood and report. | Operator reviews evidence for adoption. R14 independent basins are follow-on work. |
+| After [R11 deployment](docs/work-packages/20261229_rock_outcrop/r11/README.md) | Review private Forest recovery and the browser sign-in limitation. | Operator authorizes R12. Keep the restored candidate and R10 inventory separate. |
+| R12 | Replay Cedar on the private stack with frozen weather and the original cohort. | Reconcile profile, exposure and canopy differences. Review fully exposed transport separately. |
+| R13 and R15 | [Protect Blackwood, then publish the synthesis](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Agree on physical margins before scoring. Operator reviews adoption. R14 independent basins remain follow-on work. |
 
 **Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.
 
