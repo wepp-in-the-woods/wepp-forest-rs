@@ -8,9 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| After [R11 deployment](docs/work-packages/20261229_rock_outcrop/r11/README.md) | Review private Forest recovery and the browser sign-in limitation. | Operator authorizes R12. Keep the restored candidate and R10 inventory separate. |
-| R12 | Replay Cedar on the private stack with frozen weather and the original cohort. | Reconcile profile, exposure and canopy differences. Review fully exposed transport separately. |
-| R13 and R15 | [Protect Blackwood, then publish the synthesis](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Agree on physical margins before scoring. Operator reviews adoption. R14 independent basins remain follow-on work. |
+| Before R13 | [Review Cedar](docs/work-packages/20261229_rock_outcrop/r12/README.md), the separate numerical correction and the R11 sign-in limitation. | Decide the private binary pair, erosion control and Blackwood protection margins before scoring. |
+| R13 and R15 | [Protect Blackwood, then publish the synthesis](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Check historical forcing first, then climate options. Operator reviews adoption. R14 independent basins remain follow-on work. |
 
 **Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.
 
