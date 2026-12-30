@@ -2,9 +2,11 @@
 
 29 December 2026 · [R campaign](package.md) · [Cedar comparison](r4/cedar.html) · [R4 methods](r4/README.md)
 
-**R4d complete · [Performance report](r4d/performance.html) · [Decision](r4d/README.md) · [Reader comparison](r4c/reader.html) · [Evidence and replay](r4c/README.md) · [R4a profile](r4a/performance.html)**
+**R4d closed · [Performance report](r4d/performance.html) · [Decision](r4d/README.md) · [Reader comparison](r4c/reader.html) · [Evidence and replay](r4c/README.md) · [R4a profile](r4a/performance.html)**
 
-R4b is deferred. The existing sweep already avoids the erosion solve on pure returns. The R4c scratch reader cuts peak decoded D0 storage by 75.9%. R4d preserved 2.x admission and measured a 51.5% drop in peak process memory on D0. The operator chose to retain HBP 3.0 after the [file-size analysis](r4a/README.md#keep-the-hbp-30-format). Focus on decoding and in-memory processing. No writer change, schema revision or new event tag is scheduled.
+**Operator decision, 29 December 2026.** End performance work for the R campaign. Use the existing single hill pair (+13.62% elapsed) and five routing pairs (+4.51% median elapsed) in R5. The hill measurement exceeded the proposed 5% screen. No further timing or optimization is required for the scientific decision.
+
+R4b is deferred. The existing sweep already avoids the erosion solve on pure returns. The R4c scratch reader cuts peak decoded D0 storage by 75.9%. R4d preserved 2.x admission and measured a 51.5% drop in peak process memory on D0. The operator chose to retain HBP 3.0 after the [file-size analysis](r4a/README.md#keep-the-hbp-30-format). No writer change, schema revision or new event tag is scheduled.
 
 The hillslope can sometimes tell **before transfer** that a parcel carries only clean return water. It can establish **zero export for a surface event** only after solving the sediment balance. A clean parcel can cause erosion downstream. A day with zero export can include both erosion and deposition. These decisions belong at different points in the calculation.
 

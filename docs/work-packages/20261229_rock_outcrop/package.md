@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R4d complete · Review before R5 · No production changes**
+**29 December 2026 · R4d closed · Ready for R5 · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -42,9 +42,11 @@ Compact storage preserved the checked inputs and routed outputs across Cedar A a
 
 **R4d decision** — [Interactive performance report](r4d/performance.html) · [Results](r4d/README.md) · [Reproduction](r4d/methods.md)
 
-The compact reader reduced peak process memory by 51.5% on the same D0 passes. Routing compact D0 against frozen A took 4.51% longer at the median of five pairs. That meets the 5% ceiling with little margin. The single measured hill pair took 13.62% longer for D0, above the 5% screening limit. Hold adoption. The 155 five-OFE hills account for 74.6% of the net increase in CPU time. All three archived cases matched, including D1. The 2.x admission boundary is preserved. Keep the reader in scratch and retain HBP 3.0.
+The compact reader reduced peak process memory by 51.5% on the same D0 passes. Routing compact D0 against frozen A took 4.51% longer at the median of five pairs. That meets the 5% ceiling with little margin. The single measured hill pair took 13.62% longer for D0, above the 5% screening limit. The 155 five-OFE hills account for 74.6% of the net increase in CPU time. All three archived cases matched, including D1. The 2.x admission boundary is preserved. Keep the reader in scratch and retain HBP 3.0.
 
-**Next action** — Review the hill and watershed costs before R5. R4b stays deferred. In the synthesis, separate geological classification, OFE assignment, the mineral remainder, fractional hydraulics, connectivity and armor. Keep the runon partition question deferred. Address execution cost before considering adoption. Keep Forest, WEPPpy, wepppyo3 and CLIGEN-RS implementation on hold.
+**Operator decision, 29 December 2026.** Close the performance investigation for this campaign. Carry the measured overhead and the uncertainty of a single hill pair into R5. The hill result remains above the original screen. No further profiling, optimization or timing pairs are planned. Production adoption remains a separate decision.
+
+**Next action** — In R5, separate geological classification, OFE assignment, the mineral remainder, fractional hydraulics, connectivity and armor. Keep the runon partition question deferred. Keep Forest, WEPPpy, wepppyo3 and CLIGEN-RS implementation on hold.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -119,9 +121,9 @@ Run the full sequence of retained cases from the same forcing and initial condit
 
 Reproduce the 100 observed flood windows including the 23 October–November events before comparing. Fix the seven-day dates around observed peaks, valid-day policy, ties, overlapping windows and the original miss definition. Report observed-peak-day flow, nearby maximum and lag, daily MAE, volume error, three-day recession, days above half the observed peak, normalized shape and misses. Avoid double counting overlapping windows in cumulative budgets. Include rank, frequency, duration and magnitude for sediment, reporting modeled sensitivity separately when sediment observations are absent. Compare autumn wet-up, summer lows, snow, ET, soil water, groundwater, annual delivery, source partition and uncertainty. Use NSE and KGE as diagnostics.
 
-Keep nonnegative physical stocks, deterministic replay, equivalent management regrouping and closed water and sediment balances as hard checks. Compare matched release wall time, CPU and peak RSS on the full watershed and a demanding wet hill. Proposed target is at most 5% added execution time, with no new routing domains per rock fraction. Report producer, network and model costs separately. Refer to the [watershed benchmark protocol](../../requirements/groundwater.md#watershed-runtime-budget).
+Keep nonnegative physical stocks, deterministic replay, equivalent management regrouping and closed water and sediment balances as hard checks. Preserve the existing routing domains when representing rock fractions.
 
-In R5, report which costs remain after the retained optimizations. Keep HBP 3.0 unchanged. Measure decoding and processing costs separately from storage.
+Use the [R4d measurements](r4d/README.md) in R5. Report hill and watershed costs separately and distinguish memory savings from elapsed time. Keep HBP 3.0 unchanged. The [watershed benchmark protocol](../../requirements/groundwater.md#watershed-runtime-budget) remains in effect for releases.
 
 **Stop after R5.** Decide independently whether to retain geological classification, OFE reassignment, fractional hydraulics, lateral resurfacing and revised armor. Document uncertainty and rejected cases. A verified input error can merit correction even if it explains little of Cedar's flood deficit. No new fitted rock parameter or user-selectable runoff mechanisms.
 
