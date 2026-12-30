@@ -8,8 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · R10a–R10b | [Build soils across CONUS](docs/work-packages/20261229_rock_soil_builder/conus.md) in a separate change. Preserve the [R10 baseline](docs/work-packages/20261229_rock_outcrop/r10/README.md). | Top-horizon rock and exposed rubble affect inputs. Missing survey information never prevents a valid build. Record all assumptions. |
-| RS5 and release review | [Verify actual projects](docs/work-packages/20261229_rock_soil_builder/package.md#sequence-and-review-gates) and [operational readiness](docs/work-packages/20261229_rock_outcrop/r10/handoff.md). | Review fully exposed sediment, protection margins, signed-in operations, release identities, recovery and Forest owner. |
+| Now · RS5 | [Verify regional projects](docs/work-packages/20261229_rock_soil_builder/package.md#sequence-and-review-gates) with the [qualified offline producer](docs/work-packages/20261229_rock_soil_builder/r10ab/README.md) and pinned R10 controls. | Verify actual mixed footprints, saved inputs, edits, restarts and exports. Evaluate shallow California sites and matched controls. |
+| Release review | [Verify operational readiness](docs/work-packages/20261229_rock_outcrop/r10/handoff.md). | Review fully exposed sediment, protection margins, signed-in operations, release identities, recovery and Forest owner. |
 | After approval | [R11–R13 and R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify Cedar and Blackwood and report. | Operator reviews evidence for adoption. R14 independent basins are follow-on work. |
 
 **Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.

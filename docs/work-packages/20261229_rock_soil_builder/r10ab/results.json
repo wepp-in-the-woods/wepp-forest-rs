@@ -1,0 +1,167 @@
+{
+  "equivalent_acres": {
+    "conus_bedrock_pct": 52809806.874899425,
+    "conus_rock_pct": 55005219.603043,
+    "conus_rubble_pct": 4390825.456287119,
+    "conus_unidentified_pct": 31226106.66000009,
+    "national_bedrock_pct": 93721146.28489947,
+    "national_rock_pct": 96471051.00304283,
+    "national_rubble_pct": 5499809.436287126,
+    "national_unidentified_pct": 31237711.420000087
+  },
+  "examples": {
+    "1652136": {
+      "areasymbol": "CA693",
+      "bedrock_pct": 90.0,
+      "depth_mm": 130,
+      "k_mm_h": 0.018000000000000002,
+      "leader": "28362189",
+      "mukey": "1652136",
+      "reasons": [
+        "competing_component",
+        "contact_disagreement",
+        "leading_tie",
+        "restriction_review",
+        "rubble_proxy"
+      ],
+      "rock_pct": 91.0,
+      "rubble_pct": 2.0,
+      "substitute": null,
+      "unidentified_pct": 0.0
+    },
+    "1689919": {
+      "areasymbol": "OR635",
+      "bedrock_pct": 50.0,
+      "depth_mm": 280,
+      "k_mm_h": 0.1,
+      "leader": "28373016",
+      "mukey": "1689919",
+      "reasons": [
+        "contact_disagreement",
+        "missing_contact_k"
+      ],
+      "rock_pct": 50.0,
+      "rubble_pct": 0.0,
+      "substitute": null,
+      "unidentified_pct": 0.0
+    },
+    "464804": {
+      "areasymbol": "CA719",
+      "bedrock_pct": 30.0,
+      "depth_mm": 1650,
+      "k_mm_h": 0.1,
+      "leader": null,
+      "mukey": "464804",
+      "reasons": [
+        "incomplete_shares",
+        "profile_proxy",
+        "rubble_proxy"
+      ],
+      "rock_pct": 60.0,
+      "rubble_pct": 60.0,
+      "substitute": {
+        "cokey": "28256763",
+        "mukey": "464643",
+        "recipient": null,
+        "scope": "survey_center"
+      },
+      "unidentified_pct": 10.0
+    },
+    "49315": {
+      "areasymbol": "AK615",
+      "bedrock_pct": 0.0,
+      "depth_mm": 1520,
+      "k_mm_h": 0.1,
+      "leader": "28165493",
+      "mukey": "49315",
+      "reasons": [
+        "inferred_master",
+        "restriction_review",
+        "texture"
+      ],
+      "rock_pct": 0.0,
+      "rubble_pct": 0.0,
+      "substitute": null,
+      "unidentified_pct": 0.0
+    },
+    "52232": {
+      "areasymbol": "AZ623",
+      "bedrock_pct": 30.0,
+      "depth_mm": 150,
+      "k_mm_h": 0.756,
+      "leader": "28056185",
+      "mukey": "52232",
+      "reasons": [
+        "contact_disagreement",
+        "unknown",
+        "weathered_contact"
+      ],
+      "rock_pct": 30.0,
+      "rubble_pct": 0.0,
+      "substitute": null,
+      "unidentified_pct": 0.0
+    },
+    "61718": {
+      "areasymbol": "OR610",
+      "bedrock_pct": 0.0,
+      "depth_mm": 1520,
+      "k_mm_h": 0.1,
+      "leader": null,
+      "mukey": "61718",
+      "reasons": [
+        "profile_proxy",
+        "rubble_proxy"
+      ],
+      "rock_pct": 50.0,
+      "rubble_pct": 100.0,
+      "substitute": {
+        "cokey": "28155848",
+        "mukey": "61743",
+        "recipient": null,
+        "scope": "survey_center"
+      },
+      "unidentified_pct": 0.0
+    },
+    "61829": {
+      "areasymbol": "OR051",
+      "bedrock_pct": 55.0,
+      "depth_mm": 1520,
+      "k_mm_h": 0.1,
+      "leader": "28066775",
+      "mukey": "61829",
+      "reasons": [
+        "competing_component",
+        "field_donor",
+        "rubble_proxy",
+        "texture"
+      ],
+      "rock_pct": 70.0,
+      "rubble_pct": 30.0,
+      "substitute": null,
+      "unidentified_pct": 0.0
+    },
+    "61859": {
+      "areasymbol": "OR051",
+      "bedrock_pct": 25.0,
+      "depth_mm": 1600,
+      "k_mm_h": 0.1,
+      "leader": "28066940",
+      "mukey": "61859",
+      "reasons": [
+        "contact_disagreement",
+        "rubble_proxy",
+        "surface_conflict",
+        "texture"
+      ],
+      "rock_pct": 28.0,
+      "rubble_pct": 6.0,
+      "substitute": null,
+      "unidentified_pct": 0.0
+    }
+  },
+  "hashes": {
+    "checks.json": "7ec82c5232af015d4a916484abe3627f4882baf805ed93b5efb9b8c86101dd5d",
+    "footprints.json": "1229f8c0f63e613bd1e86129387d3761c9986301fced92b39212a60d16252fcf",
+    "support.csv": "60ae1f6282c5caec9d22082746c549a6ab55907e1f41cd32df05fdd6f571ec9e"
+  }
+}
