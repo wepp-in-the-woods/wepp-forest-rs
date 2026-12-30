@@ -8,11 +8,11 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · RS4 review | [Review national exceptions](docs/work-packages/20261229_rock_soil_builder/rs4/README.md) and [R7 staging limits](docs/work-packages/20261229_rock_outcrop/r7/README.md). | Decide how to handle weathered contacts, rubble, uncertain rock and incomplete shares before integration. |
-| R8–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Qualify receiving boundaries and the compact reader. Integrate approved soils and both weather inputs. Complete RS5 project checks. | A pinned local `disturbed-oss` project passes both climate paths. |
+| Now · R8 and RS4 review | [Review full-rock sediment](docs/work-packages/20261229_rock_outcrop/r8/README.md#why-the-fully-exposed-cases-differ). [Review national exceptions](docs/work-packages/20261229_rock_soil_builder/rs4/README.md) and [R7 staging limits](docs/work-packages/20261229_rock_outcrop/r7/README.md). | Decide on canopy demand, transport texture, weathered contacts, rubble, uncertain rock and incomplete shares before integration. |
+| R9–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Integrate approved soils and both weather inputs. Complete RS5 project checks. | A pinned local `disturbed-oss` project passes both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
-**Review gate** — Review RS4 exceptions before project integration. Require both soil and climate evidence before R10. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
+**Review gate** — Review the R8 full-rock comparison and RS4 exceptions before project integration. Require both soil and climate evidence before R10. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
 
 ## Board rules
 
