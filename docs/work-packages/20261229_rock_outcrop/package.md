@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**29 December 2026 · R4c complete · Review before R4d · No production changes**
+**29 December 2026 · R4d complete · Review before R5 · No production changes**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -40,7 +40,11 @@ Return-only sediment sweeps used 0.61 s across 15 D0 hill histories. Mixed sweep
 
 Compact storage preserved the checked inputs and routed outputs across Cedar A and D0. The largest decoded D0 year fell from 1,023.8 to 246.6 MiB. Peak process memory with annual reads fell 52.6% for D0 and 33.7% for A. At the same 4,096 MiB target, read-ahead could hold the entire compressed remainder of D0 during the validation pass. The initial scan and later decoding still dominate reader time. Keep HBP 3.0, compression and the writer unchanged.
 
-**Next action** — Review [R4d](performance.md#r4d--decide-what-to-retain) before isolated timing. Carry the compact reader forward for memory. Check the eight additional bytes per dense event at historical admission boundaries. R4b stays deferred. In the synthesis, separate geological classification, OFE assignment, the mineral remainder, fractional hydraulics, connectivity and armor. Keep the runon partition question deferred. Address execution cost before considering adoption. Keep Forest, WEPPpy, wepppyo3 and CLIGEN-RS implementation on hold.
+**R4d decision** — [Interactive performance report](r4d/performance.html) · [Results](r4d/README.md) · [Reproduction](r4d/methods.md)
+
+The compact reader reduced peak process memory by 51.5% on the same D0 passes. Routing compact D0 against frozen A took 4.51% longer at the median of five pairs. That meets the 5% ceiling with little margin. The single measured hill pair took 13.62% longer for D0, above the 5% screening limit. Hold adoption. The 155 five-OFE hills account for 74.6% of the net increase in CPU time. All three archived cases matched, including D1. The 2.x admission boundary is preserved. Keep the reader in scratch and retain HBP 3.0.
+
+**Next action** — Review the hill and watershed costs before R5. R4b stays deferred. In the synthesis, separate geological classification, OFE assignment, the mineral remainder, fractional hydraulics, connectivity and armor. Keep the runon partition question deferred. Address execution cost before considering adoption. Keep Forest, WEPPpy, wepppyo3 and CLIGEN-RS implementation on hold.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -56,7 +60,7 @@ Use archived outputs first, then scratch inputs and experimental Forest-RS build
 | R4a | Identify the cost of clean transfers and zero export. | [Cedar performance](r4a/performance.html) · [Methods](r4a/README.md) · Full inventory and paired hill profiles |
 | R4b | Defer streamlining pure return. | Reopen only if the measured transfer cost warrants it. |
 | R4c | Compact confirmed zero export in memory. | [Reader comparison](r4c/reader.html) · [Methods](r4c/README.md) · Cedar annual and read-ahead runs |
-| R4d | [Qualify the retained optimization](performance.md) without changing water, sediment or timing. | Compare hill and route costs separately. Preserve R4a and R4c evidence. |
+| R4d | [Qualify the retained optimization](performance.md) without changing water, sediment or timing. | [Hill and watershed costs](r4d/performance.html) · [Decision and evidence](r4d/README.md) |
 | R5 | Synthesize evidence, sensitivity bounds, failed alternatives and costs. Identify the smallest defensible implementation. | `r5/decision.html` · Comparison matrix with linked cases, tradeoffs and unresolved questions |
 
 Follow the [viewer guide](../20261223_pages_viewer/package.md). Use shared report styling, dates, tested revisions, units, common scales, observation quality flags, keyboard controls, downloadable values and an offline copy. Provide links back to this package and between stages. Verify desktop, mobile and offline use. Reuse plotting code and reduced data. Keep detailed diagnostics in scratch.

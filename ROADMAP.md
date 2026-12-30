@@ -8,13 +8,12 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review [R4c reader results](docs/work-packages/20261229_rock_outcrop/r4c/reader.html) and [replay evidence](docs/work-packages/20261229_rock_outcrop/r4c/README.md). | Decide whether to qualify compact in-memory storage. Keep HBP 3.0, existing compression and annual reads by default. |
-| Next | [R4d](docs/work-packages/20261229_rock_outcrop/performance.md#r4d--decide-what-to-retain) · Measure hill generation and routing separately in isolated pairs. | Verify D1, resolve the legacy allocation boundary and assess D0 against historical A. Keep R4b deferred. |
+| Now | Review the [R4d performance report](docs/work-packages/20261229_rock_outcrop/r4d/performance.html) and [paired evidence](docs/work-packages/20261229_rock_outcrop/r4d/README.md). | Carry the compact reader as a memory candidate. Keep hill and watershed cost decisions separate. |
 | R5 | Synthesize hill, watershed and performance evidence. Keep runon partition deferred. | Operator selects mechanisms, execution budget before implementation. |
 | After R5 | [R6–R10](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Implement the accepted soil design. In parallel, complete the CLIGEN-RS and ERA5-Land workflow. | A pinned release set and a reproducible local `disturbed-oss` project pass both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
-**Stop here** — Review the R4c experiment before R4d. Keep production and cross-repository changes behind R5 approval. Carry open work in the package when clearing this board for merge.
+**Stop here** — Review the single hill pair and five routing pairs before R5. Keep production and cross-repository changes behind R5 approval. Carry open work in the package when clearing this board for merge.
 
 ## Board rules
 

@@ -2,9 +2,9 @@
 
 29 December 2026 · [R campaign](package.md) · [Cedar comparison](r4/cedar.html) · [R4 methods](r4/README.md)
 
-**R4c complete · [Reader comparison](r4c/reader.html) · [Evidence and replay](r4c/README.md) · [R4a profile](r4a/performance.html)**
+**R4d complete · [Performance report](r4d/performance.html) · [Decision](r4d/README.md) · [Reader comparison](r4c/reader.html) · [Evidence and replay](r4c/README.md) · [R4a profile](r4a/performance.html)**
 
-R4b is deferred. The existing sweep already avoids the erosion solve on pure returns. The R4c scratch reader cuts peak decoded D0 storage by 75.9%. Carry it to R4d for isolated measurement after review. The operator chose to retain HBP 3.0 after the [file-size analysis](r4a/README.md#keep-the-hbp-30-format). Focus on decoding and in-memory processing. No writer change, schema revision or new event tag is scheduled.
+R4b is deferred. The existing sweep already avoids the erosion solve on pure returns. The R4c scratch reader cuts peak decoded D0 storage by 75.9%. R4d preserved 2.x admission and measured a 51.5% drop in peak process memory on D0. The operator chose to retain HBP 3.0 after the [file-size analysis](r4a/README.md#keep-the-hbp-30-format). Focus on decoding and in-memory processing. No writer change, schema revision or new event tag is scheduled.
 
 The hillslope can sometimes tell **before transfer** that a parcel carries only clean return water. It can establish **zero export for a surface event** only after solving the sediment balance. A clean parcel can cause erosion downstream. A day with zero export can include both erosion and deposition. These decisions belong at different points in the calculation.
 
@@ -67,6 +67,8 @@ Preserve packet order, contact location, hour and day boundaries, next-day carry
 3. Verify gross detachment, deposition, pending mass, source and class ledgers, peak and timing, lateral delivery and bottom recharge. Route the full water history through MC4 and R3. Channels can mobilize stored sediment even when every hill exports clean water.
 
 ## R4d · Decide what to retain
+
+[R4d results](r4d/README.md) cover five routing pairs and, at operator request, a single measured hill pair after warm-up. The shortened hill screen cannot establish timing variability. The original plan follows.
 
 The compact reader is the sole candidate. Resolve the extra eight bytes per dense event in the shared layout or demonstrate the effect at a historical 2.x admission boundary. Compare unmodified and compact D0 on identical histories. Hold compression fixed. Repeat the winning combination on A to check ordinary use. Compare optimized D0 against the frozen A baseline for the campaign budget. Keep implementation savings and the cost of changing geology separate.
 

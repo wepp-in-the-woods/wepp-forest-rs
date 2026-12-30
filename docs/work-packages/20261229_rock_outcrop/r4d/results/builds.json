@@ -1,0 +1,27 @@
+{
+  "hashes": {
+    "frozen": "e9b8887ee134091758bef93e820b3978f49e2913491e18277f8ecb23d016f565",
+    "base": "3b37e9c22ac72489a64ed7b076f115149d2a3211b13248c8fd43fcff2cf76ebe",
+    "compact": "5c17d2ae213a75faf048af6faced0284c84114af837e7bafa9ab6c6388e149c7"
+  },
+  "inputs": {
+    "A": {
+      "pass_bytes": 3264501489,
+      "receipt": "fdb589f63d3f922049a56247e4057285668dd8376c2c2014e2852aa95daa507e",
+      "archive_sha": "28b6f8dbc5407c772d5e134f20ab3beff41943f849b21a1ed47636b85085dbae",
+      "stderr_sha": "6378a56b5f02def3353e7669487e939bb2f2f698a428c5bad7d9eb7e0b42df26"
+    },
+    "D0": {
+      "pass_bytes": 3888808065,
+      "receipt": "9112e696d6eb32ab69173098bcaf3f6687c2dfc9875b839e0ece075446824b61",
+      "archive_sha": "301d76f10eb93769ac0593951093c5d9874ecde1ac4e2c1cde302fc4bb31df1e",
+      "stderr_sha": "6b3e87467253d1d42d0cb3404eee57f845fbde77f3beca95445c08874c6874b6"
+    },
+    "D1": {
+      "pass_bytes": 3963807739,
+      "receipt": "aadccc9b14af86874f7bb9884d1671d13a1a6b96399d89602870459dbe7c1584",
+      "archive_sha": "aba766cb20eb440bbf6bd91c0426d1281a30ff68a05d25c71698f6f92226a6f7",
+      "stderr_sha": "98eb36b4e75c9630c9bd5c4bfabc25c327b88b4c8f71e638311e73370f3fd34f"
+    }
+  }
+}

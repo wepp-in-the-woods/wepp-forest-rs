@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R4d · 29 Dec 2026 · Forest-RS GW8 831319f3, e6593dd4 and experimental reader · hills babcf255 + R2 · Cedar Map · 1980–2003">
+<title>Cedar Creek · The cost of representing rock outcrop</title>
+<style>
+@@STYLE@@
+header{background:var(--mast);color:white;padding:22px 0 32px}
+main,.wrap{width:min(1110px,94%);margin:auto}
+header h1{text-wrap:balance;font-size:clamp(29px,4vw,42px);line-height:1.12;max-width:850px;margin:26px 0 10px}
+header p{color:#d6e7ed}header a,header a:hover{color:#b8f1e1}
+main{padding:18px 0 50px}p{max-width:96ch}h2{font-size:22px;margin:4px 0 13px}
+section,.card{padding:clamp(14px,2.3vw,25px);background:white;border:1px solid var(--rule);border-radius:9px}
+section{margin-top:16px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card strong{display:block;font-size:29px;color:var(--pine)}.small,.card span{color:var(--muted);font-size:13px}
+.controls,.legend,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.controls{margin:14px 0}label{font-weight:600}label select{margin-left:5px}input{accent-color:var(--pine)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-weight:600}th:first-child{text-align:left}thead{background:#f1f6f6}
+.legend span:first-child{color:var(--amber)}.legend span+span{color:var(--rust)}
+svg{display:block;width:100%;margin-top:10px;cursor:crosshair}
+#year{width:100%;margin:8px 0}#caption{font-weight:650}
+.pair{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}
+.note{border-left:3px solid var(--pine);padding:6px 14px;background:#f3f9f7}
+select,button{font:inherit;color:var(--ink);background:white;padding:6px 10px;border:1px solid #73949a;border-radius:5px;max-width:100%}
+button{cursor:pointer;font-weight:600}button:hover{background:#ecf6f3}
+.bar{height:17px;background:#f1f4f4}.bar span{display:block;height:100%;background:var(--amber)}
+.bar .compact{background:repeating-linear-gradient(120deg,#006755,#006755 6px,#178977 6px,#178977 9px)}
+.cost{display:grid;align-items:center;grid-template-columns:115px 1fr 90px;gap:8px;font-size:14px}.cost b{text-align:right}
+#chart{min-width:0}.select{color:var(--pine);font-weight:650}details{margin-top:14px}summary{cursor:pointer;font-weight:600}
+#chart svg{cursor:default}.axis{fill:#49636b;font-size:13px}.ratio{font-size:14px;font-weight:600;fill:#172f39}
+.card p{margin:4px 0}.flag{color:#99410e}.pair>*{min-width:0}
+#hill{font:inherit;width:82px;padding:7px;border:1px solid #73949a;border-radius:4px}#hillRange{min-width:80px;flex:1}
+#annualBars{margin:12px 0}#annualBars .cost{margin-bottom:6px}code{overflow-wrap:anywhere}
+#hashes{font-size:13px}.callout{margin-bottom:0}summary{color:var(--pine)}
+@media(max-width:800px){.pair,.cards{grid-template-columns:100%}.card{padding:10px 14px}.card strong{font-size:22px}h2{font-size:19px}th,td{padding:7px}.cost{grid-template-columns:74px 1fr 71px;font-size:12px}label select{margin:4px 0;display:block}label{max-width:100%}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav aria-label="Study"><a href="../package.md">Rock outcrop campaign</a><a href="../r4/cedar.html">Cedar floods</a><a href="../r4a/performance.html">Transfer costs</a><a href="../r4c/reader.html">Reader design</a><a href="methods.md">Methods</a></nav>
+<h1>What does it cost to represent rock outcrop at Cedar Creek?</h1>
+<p>R4d · 29 December 2026 · Experimental Forest-RS · 1980–2003 · 864 hillslopes and 371 reaches</p>
+</div></header>
+<main>
+<div class="cards" id="cards"></div>
+<section>
+<h2>01 &nbsp; Two separate time budgets</h2>
+<p>Historical soils (A) and mapped rock (D0) produce very different amounts of surface flow. D0 also changes soil assignment and uses a mineral proxy where needed. Both keep the existing vegetation. In the <a href="../r4/cedar.html">Cedar flood study</a>, D0 recovered 11.1% of the missing autumn discharge. Here we ask how much additional work that scenario requires.</p>
+<p id="decision" class="note"></p>
+<p>The reader can store a clean event without allocating all its zero sediment values. This changes watershed memory only. It leaves the hillslope solver, HBP 3.0 files and channel sediment calculations intact.</p>
+<div class="controls"><label>Paired comparison <select id="comparison">
+<option value="hills">Hill batches · D0 vs A</option>
+<option value="routing">Routing · compact D0 vs frozen A</option>
+<option value="reader-D0">D0 · compact vs original reader</option>
+<option value="reader-A">A · compact vs original reader</option>
+<option value="soil-base">Original reader · D0 vs A</option>
+<option value="soil-compact">Compact reader · D0 vs A</option>
+</select></label>
+<label>Measure <select id="metric"><option value="wall">Elapsed time (s)</option><option value="cpu">CPU time (s)</option><option value="rss">Peak RSS (MiB)</option></select></label></div>
+<div class="pair"><div><div id="chart"></div><p class="small" id="axisNote"></p></div><div><p id="ratio" class="select" aria-live="polite"></p><div id="timings" class="scroll"></div><p id="scope" class="small"></p></div></div>
+<p class="small">One hill pair and five alternating routing pairs after warm-up on local storage. The hill screen gives one observation. Routing uses the median of the five ratios. Each stage has a 5% elapsed-time ceiling. Routing targets 2%. CPU sums worker or thread time. Peak memory covers the largest worker in a hill batch or the full routing process. These runs used warm caches and annual reads.</p>
+</section>
+<section>
+<h2>02 &nbsp; Where the hills spend their time</h2>
+<p id="composition"></p>
+<p>The 155 five-OFE hills account for 74.6% of the added CPU time. Compare wet hill 790 with hill 720, which had the largest CPU increase. On 720, D0 produced fewer surface events and required more CPU time. Event counts alone cannot explain the difference.</p>
+<div class="controls"><label for="hill">WEPP hill</label><input type="number" min="1" max="864" value="790" id="hill">
+<input type="range" min="1" max="864" value="790" id="hillRange" aria-label="Select hillslope">
+<button data-h="790">Wet hill 790</button><button data-h="198">Unexposed 198</button><button id="largest">Largest CPU increase</button></div>
+<div class="pair"><div class="scroll" id="worker"></div><div><p id="workerText" class="note" aria-live="polite"></p>
+<p class="small">Each worker processes 24 years. Times and peak worker memory come from one measured command per case. CPU change is D0 minus A. The batch clock also depends on scheduling.</p></div></div>
+<details><summary>Compare hills by number of OFEs</summary>
+<div class="scroll" id="groups"></div><p class="small">CPU columns sum measured commands. More overland flow elements (OFEs) can mean more downstream transfers. Length, exposure, wetness and soil also differ between groups.</p></details>
+</section>
+<section>
+<h2>03 &nbsp; The memory cost of a surface event</h2>
+<p>When every exported sediment value is exactly zero, the reader keeps the water history and returns zero classes on demand. A dense event needs 7,280 bytes in the experiment. A compact one needs 1,424. Dry days and all other days still carry the same 72-byte calendar record.</p>
+<div class="controls"><label>Physical case <select id="arm"><option value="D0">D0 · Intact fraction</option><option value="A">A · Historical soils</option><option value="D1">D1 · Lateral resurfacing</option></select></label><button id="highest">Largest original year</button></div>
+<div class="pair"><div>
+<label for="year">Calendar year <output id="selected" for="year"></output></label><input id="year" type="range" min="1980" max="2003" value="1984">
+<div id="annualBars"></div><div class="scroll" id="yearTable"></div>
+</div><div><p id="footprint" class="note" aria-live="polite"></p><div id="storage" class="scroll"></div></div></div>
+<p class="small">Annual bars show decoded records at a common scale across all cases. Process RSS also includes temporary parser buffers, hydraulic and sediment state and reports. Each watershed command opened 864 passes 24 times each. Read-ahead was off. <a href="../r4c/reader.html">R4c</a> tested read-ahead separately. D1 adds lateral resurfacing at selected contacts and checks parity only.</p>
+</section>
+<section>
+<h2>04 &nbsp; Checks on the science</h2>
+<p>Both readers agreed on all 22,721,472 hill-days. The archived R4 outputs match within each physical case, including 20 ordinary files and 24 annual checkpoint states. Outlet totals below include initialization. Differences across rows come from the physical histories.</p>
+<div class="scroll" id="audit"></div>
+<p>Zero export can coexist with erosion and deposition. D0 had 44,512 such events with fresh detachment. On 8 December 1985, no hill supplied sediment, yet the network delivered 34.11 kg at the gauge. Keep the full channel solve on these days.</p>
+<details><summary>Boundary checks and version identities</summary>
+<p>Carryover on hills 10 and 95, midnight, year rollover and the smallest positive export retained their behavior. The 2.x planner still uses its original admission charge. A 512 MiB test fit exactly and failed one byte over. The connected 2.2 route matched its archived output. Supported fork and pending-spill fixtures restarted across read policies. Experimental rock passes remain limited to flux replay.</p>
+<div id="hashes"></div></details>
+</section>
+<section>
+<h2>05 &nbsp; Reproduce the comparison</h2>
+<p>Forest-RS hills used babcf255 with the R2 experiment. The frozen watershed reference used GW8 831319f3. The reader comparison used e6593dd4 with and without the R4d experimental patch. No calibration changed.</p>
+<div class="controls"><label>Download data <select id="dataset"></select></label><button id="download">Save CSV</button></div>
+<nav aria-label="Evidence"><a href="README.md">Findings</a><a href="methods.md">Scripts and replay</a><a href="../performance.md">Qualification plan</a><a href="../package.md">Work package</a></nav>
+</section></main>
+<script>
+const data=@@DATA@@;
+const $=id=>document.getElementById(id);
+const fmt=(x,n=0)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const pct=x=>(x>=1?'+':'−')+fmt(100*Math.abs(x-1),1)+'%';
+const mul=x=>fmt(x,3)+'×';
+const sum=(rows,key)=>rows.reduce((s,r)=>s+Number(r[key]),0);
+const summary=key=>data.summary.find(r=>r.comparison===key);
+const best=(a,k)=>a.reduce((x,y)=>Number(x[k])>Number(y[k])?x:y);
+function table(id,head,rows){
+  $(id).innerHTML='<table><thead><tr>'+head.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr><th scope="row">'+row[0]+'</th>'+row.slice(1).map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function overview(){
+ const h=summary('hills'),r=summary('routing'),c=summary('reader-D0');
+ $('cards').innerHTML=[['Hill batch · D0 vs A',h.ratio_wall,'elapsed time · 22 workers'],['Watershed · compact D0 vs frozen A',r.ratio_wall,'elapsed time · 10 threads'],['D0 · compact vs original reader',c.ratio_rss,'peak process memory']].map(([k,x,s])=>'<div class="card"><span>'+k+'</span><strong'+(x>1.05?' style="color:#99410e"':'')+'>'+pct(x)+'</strong><p>'+s+'</p></div>').join('');
+ const outcome=x=>x>1.05?'exceeds the 5% ceiling':'meets the 5% ceiling';
+ $('decision').textContent='The single hill pair '+outcome(h.ratio_wall)+'. It cannot measure repeatability. Routing '+outcome(r.ratio_wall)+' and '+(r.ratio_wall>1.02?'misses':'meets')+' the 2% target. On the same D0 pass files, switching readers changes elapsed time by '+pct(c.ratio_wall)+' and peak process memory by '+pct(c.ratio_rss)+'.';
+}
+function timing(){
+ const k=$('comparison').value,m=$('metric').value,rows=data.pairs.filter(r=>r.comparison===k),s=summary(k);
+ const stat='ratio_'+m,x=+s[stat],vals=rows.map(r=>+r[stat]);
+ const gates=m==='wall'?(k==='routing'?[1.02,1.05]:k==='hills'?[1.05]:[]):[];
+ const width=Math.max(302,$('chart').clientWidth),end=width-75;
+ const lo=Math.min(1,...vals)-.01,hi=Math.max(1,...vals,...gates)+.01;
+ const pos=y=>56+(end-56)*(y-lo)/(hi-lo);
+ const line=(v,y1,y2,color,pattern)=>'<line x1="'+pos(v)+'" x2="'+pos(v)+'" y1="'+y1+'" y2="'+y2+'" stroke="'+color+'" stroke-width="1.5" stroke-dasharray="'+pattern+'"/>';
+ const text=(a,b,val,cls='axis',anchor='start')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" class="'+cls+'">'+val+'</text>';
+ const bottom=rows.length===1?92:213;
+ let plot=line(1,30,bottom,'#49636b','none')+text(pos(1),17,'1×','axis','middle');
+ gates.forEach((g,i)=>{plot+=line(g,30,bottom,g===1.05?'#ab4606':'#3e54a9','4 4')+text(pos(g),bottom+19+16*i,fmt(g,2)+'×','axis','middle')});
+ vals.forEach((v,i)=>{
+   const y=rows.length===1?60:50+36*i;
+   plot+=text(0,y+4,'Pair '+(i+1))+text(width-2,y+4,mul(v),'ratio','end');
+   plot+='<line x1="'+pos(1)+'" x2="'+pos(v)+'" y1="'+y+'" y2="'+y+'" stroke="#00745d" stroke-width="5"/><circle cx="'+pos(v)+'" cy="'+y+'" r="5" fill="#006755"/>';
+ });
+ $('chart').innerHTML='<svg role="img" aria-label="Candidate to control ratios, '+vals.map(mul).join(', ')+'" viewBox="0 0 '+width+' '+(bottom+(gates.length?45:7))+'">'+plot+'</svg>';
+ $('axisNote').textContent='Each dot shows the comparison divided by its control. Left of 1× means a lower cost.'+(gates.length?' Dashed lines mark the elapsed-time '+(gates.length===2?'target and ceiling.':'ceiling.'):'');
+ $('ratio').textContent=rows.length===1?'One measured pair · '+mul(x):'Median '+mul(x)+' · worst '+mul(s['max_'+stat]);
+ const names={'hill-A':'A','hill-D0':'D0','A-frozen':'A frozen','A-base':'A original','A-compact':'A compact','D0-base':'D0 original','D0-compact':'D0 compact'};
+ table('timings',['Pair',names[rows[0].control],names[rows[0].candidate],'Change'],rows.map(r=>[r.block,fmt(r['control_'+m],2),fmt(r['candidate_'+m],2),pct(r[stat])]));
+ $('scope').textContent=k.startsWith('soil')?'Additional comparison with intervening runs in each block.':k.startsWith('reader')?'Same files and physics in adjacent commands.':k==='routing'?'Includes the change in soil representation and reader relative to the archived R4 build.':'Fresh hills on one fixed executable. The watershed reader never runs here. Warm-up results are excluded.';
+}
+function hills(){
+ const rows=data.per_hill;
+ const same=rows.filter(r=>+r.same_pass),changed=rows.filter(r=>!+r.same_pass);
+ $('composition').textContent=fmt(same.length)+' hills wrote identical pass files across the two soil cases. Their summed CPU time changed by '+pct(sum(same,'d_cpu')/sum(same,'a_cpu'))+'. On the other '+fmt(changed.length)+' hills it changed by '+pct(sum(changed,'d_cpu')/sum(changed,'a_cpu'))+'.';
+ table('groups',['OFEs','Hills','A events','D0 events','A CPU s','D0 CPU s','Change'],[1,2,3,4,5].map(n=>{
+  const g=rows.filter(r=>+r.ofes===n),a=sum(g,'a_cpu'),d=sum(g,'d_cpu');
+  return [n,g.length,fmt(sum(g,'a_events')),fmt(sum(g,'d_events')),fmt(a),fmt(d),pct(d/a)];
+ }));
+}
+function worker(hill){
+ const h=Math.min(864,Math.max(1,Math.round(Number(hill)||1)));
+ $('hill').value=$('hillRange').value=h;
+ const r=data.per_hill[h-1];
+ table('worker',['Hill '+h,'A','D0'],[['Surface events',fmt(r.a_events),fmt(r.d_events)],['CPU s',fmt(r.a_cpu,2),fmt(r.d_cpu,2)],['Elapsed s',fmt(r.a_wall,2),fmt(r.d_wall,2)],['Peak MiB',fmt(r.a_mib,1),fmt(r.d_mib,1)],['Pass MiB',fmt(r.a_bytes/2**20,2),fmt(r.d_bytes/2**20,2)]]);
+ $('workerText').textContent='Hill '+h+' has '+r.ofes+(+r.ofes===1?' OFE':' OFEs')+' and '+fmt(r.rock_m2)+' m² of estimated rock. '+(+r.same_pass?'The two HBP files match exactly.':'D0 has '+fmt(r.new_days)+' event days absent in A.')+' Paired CPU change was '+(+r.delta_cpu>0?'+':'')+fmt(r.delta_cpu,2)+' s.';
+}
+function storage(){
+ const arm=$('arm').value,y=$('year').value;
+ const r=data.annual.find(r=>r.arm===arm&&r.year===y);
+ const c=data.cases.find(r=>r.arm===arm);
+ $('selected').textContent=y;
+ const max=+best(data.annual,'dense').dense;
+ $('annualBars').innerHTML=['dense','compact'].map((k,i)=>'<div class="cost"><span>'+(i?'Compact':'Original')+'</span><div class="bar"><span class="'+k+'" style="width:'+100*r[k]/max+'%"></span></div><b>'+fmt(r[k]/2**20,1)+'</b></div>').join('')+'<span class="small">Decoded memory in MiB</span>';
+ table('yearTable',[arm+' · '+y,'Hill-days'],[['All records',fmt(r.days)],['Surface events',fmt(r.events)],['Zero export',fmt(r.zero)],['Positive export',fmt(r.events-r.zero)],['Zero export with gross mass in HBP',fmt(r.completed)]]);
+ $('footprint').textContent='Over 24 years '+arm+' has '+fmt(c.events)+' surface events. '+fmt(100*c.zero/c.events,1)+'% have zero export. Peak decoded memory falls from '+fmt(c.dense_mib,1)+' MiB in '+c.dense_year+' to '+fmt(c.compact_mib,1)+' MiB in '+c.compact_year+'.';
+ table('storage',['Full history',arm],[['Hill passes',fmt(c.pass_bytes/1e9,3)+' GB'],['HBP opens per run','20,736'],['Largest decoded year',pct(c.compact_mib/c.dense_mib)],['Zero export with gross mass',fmt(c.completed)+' days']]);
+}
+function evidence(){
+ table('audit',['Case','Outlet water (million m³)','Load (t)','Final bed (t)','Max water residual (m³)','Max network residual (kg)'],data.cases.map(r=>[r.arm,fmt(r.gauge_m3/1e6,3),fmt(r.kg/1000,3),fmt(r.final_bed_t,3),fmt(r.max_basin_m3,4),Number(r.max_network_error_kg).toExponential(2)]));
+ $('hashes').innerHTML=Object.entries(data.builds.hashes).map(([k,v])=>'<p>'+k+' executable SHA-256<br><code>'+v+'</code></p>').join('');
+ const labels={summary:'Measured hill ratio and routing medians',pairs:'All paired ratios',per_hill:'All 864 hillslopes',cases:'Parity and balances',annual:'Annual allocation',hills:'Hill batches',routes:'Watershed commands',legacy:'HBP 2.2 control'};
+ for(const [k,v] of Object.entries(labels))$('dataset').add(new Option(v,k));
+ $('download').onclick=()=>{
+   const key=$('dataset').value;
+   const url=URL.createObjectURL(new Blob([data.csv[key]],{type:'text/csv;charset=utf-8'}));
+   const a=document.createElement('a');a.href=url;a.download='cedar-r4d-'+key+'.csv';a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),3000);
+ };
+}
+$('comparison').onchange=$('metric').onchange=timing;
+window.addEventListener('resize',timing);
+$('hillRange').oninput=e=>worker(e.target.value);
+$('hill').onchange=e=>worker(e.target.value);
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>worker(b.dataset.h));
+$('largest').onclick=()=>worker(best(data.per_hill,'delta_cpu').hill);
+$('year').oninput=$('arm').onchange=storage;
+$('highest').onclick=()=>{$('year').value=best(data.annual.filter(r=>r.arm===$('arm').value),'dense').year;storage()};
+overview();timing();hills();worker(790);storage();evidence();
+</script>
+</body></html>

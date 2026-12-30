@@ -158,7 +158,7 @@ def main(x, w):
             )
     assert sequence["A"] == sequence["D0"]
     results = []
-    for i in range(6):
+    for i in range(2):  # Warm-up and the one requested pair.
         for a in ["A", "D0"] if i % 2 else ["D0", "A"]:
             row = batch(x, w, a, i, sequence[a], refs)
             assert row["workers_sha"] == sha(w / f"hill-{i}-{a}/workers.csv")
