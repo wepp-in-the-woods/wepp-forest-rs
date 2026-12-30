@@ -8,11 +8,12 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now · Operator review | Review the [R5 synthesis](docs/work-packages/20261229_rock_outcrop/r5/decision.html) and [recommended design](docs/work-packages/20261229_rock_outcrop/r5/README.md). | Decide on fractional intact rock, the mineral remainder, zero-soil receivers and the compact reader. Keep runon partition deferred. |
-| After R5 | [R6–R10](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Implement the accepted soil design. In parallel, complete the CLIGEN-RS and ERA5-Land workflow. | A pinned release set and a reproducible local `disturbed-oss` project pass both climate paths. |
+| Now · RS0–RS1 | [National soil builder](docs/work-packages/20261229_rock_soil_builder/package.md) · Inventory the full local SSURGO release and test material classification and donor selection offline. | Reconcile all map units. Quantify missing evidence and errors from borrowing soil properties. |
+| R5 review and R6 | Review the [Cedar design](docs/work-packages/20261229_rock_outcrop/r5/README.md) alongside the national study. | Decide on rock, rubble, mineral mixtures, empty receivers and the compact reader. Freeze shared survey API and soil fixtures. |
+| R7–R10 | [Implementation](docs/work-packages/20261229_rock_outcrop/package.md#phase-2--implementation) · Develop the survey API and native builder in parallel with climate delivery. Complete RS4 national verification and RS5 project checks. | Account for every national key. A pinned local `disturbed-oss` project passes both climate paths. |
 | After R10 | [R11–R15](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) · Stage on Forest, verify hillslopes, watersheds and rollback. | Operator reviews evidence for adoption. |
 
-**Stop after R5.** The performance investigation is closed for this campaign. Keep production and cross-repository changes behind R5 approval. Carry open work in the package when clearing this board for merge.
+**Review gate** — Keep implementation behind R5 approval and R6 contracts. Runon partition stays deferred. Performance work stays closed. Carry open work in the packages when clearing this board for merge.
 
 ## Board rules
 

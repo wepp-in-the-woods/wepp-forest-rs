@@ -1,0 +1,4 @@
+status,units,components,rock_named,rubble_named,sql_sum_100,positive_rock_sum_100,with_aschoff,mixed_rock_50_to_under_100,mixed_keys_with_aschoff
+below_100,45876,84872,2638,284,0,0,0,0,
+missing_share,2623,12306,82,10,2077,26,0,0,
+sum_100,283263,1107766,35559,3780,283263,35152,8,1111,61829
