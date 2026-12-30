@@ -798,6 +798,81 @@ mod hourly_tests {
     }
 
     #[test]
+    fn cedar_822_stiff_inlet_conserves_fresh_detachment() {
+        // OFE 2, 1995 day 365, minutes 0–5. No incoming sediment.
+        let sand = f64::from(0.455_f32);
+        let clay = f64::from(0.085_f32);
+        let silt = 1. - sand - clay;
+        let orgmat = f64::from(0.095_f32);
+        let classes = erosion_particle_composition(&ErosionTextureInputs {
+            sand,
+            clay,
+            silt,
+            orgmat,
+        })
+        .unwrap();
+        let profile = [
+            (0.0000, 0.0807),
+            (0.0770, 0.5102),
+            (0.1154, 0.5311),
+            (0.2308, 0.2170),
+            (0.2692, 0.2086),
+            (0.3076, 0.2231),
+            (0.3846, 0.1835),
+            (0.4616, 0.1824),
+            (0.5384, 0.1502),
+            (0.5770, 0.2015),
+            (0.6924, 0.1723),
+            (0.7692, 0.2448),
+            (0.8076, 0.1497),
+            (1.0000, 0.0652),
+        ];
+        let input = DirectWave1ContinuityInputs {
+            enabled: true,
+            inter_ofe: None,
+            enrichment: Some(Box::new(Wave1EnrichmentInputs {
+                classes,
+                tcf1: [0.; 5],
+                fidel: [0.; 5],
+                ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat).unwrap(),
+                inflow_fractions: None,
+            })),
+            segments: derive_wave1_slope_segments(&profile, 58.15, 0.0807 / 0.3710315574509226)
+                .unwrap(),
+            peakro_m_s: 3.517488522675194e-9,
+            runoff_depth_m: 1.055246571013413e-6,
+            qin_m2_s: 0.0003965091498133274,
+            efflen_m: 58.150001525878906,
+            slplen_m: 58.15,
+            cntlen_m: 58.15,
+            rspace_m: 1.0,
+            width_m: 0.15000000596046448,
+            field_width_m: 317.3,
+            effdrn_s: 300.0,
+            effdrr_s: 300.0,
+            kr_s_m: 2.94e-5,
+            kradjf: 0.2438497877054813,
+            shcrit_pa: 1.0,
+            tcadjf: 2.0,
+            detinr_kg_s_m2: 0.0,
+            shrsol_pa: 0.020804309756176344,
+            tcend_kg_s_m: 4.2986114287907315e-8,
+            ktrato: 6.980745066172588e-5,
+            veleff_m_s: 0.0002050022795550679,
+            beta: 0.5,
+            strldn: 0.0,
+            surface_frozen: false,
+            theta_suppressed: false,
+        };
+        let r = distributed_quantum(&input).unwrap();
+        let exported = r.exported_sediment_kg_m * input.field_width_m;
+        assert_eq!(r.inflow_sediment_kg_m, 0.);
+        assert!(exported > 0. && exported < r.total_detachment_kg);
+        let roundoff = r.load.len() as f64 * f64::EPSILON * r.total_detachment_kg;
+        assert!((r.total_detachment_kg - r.total_deposition_kg - exported).abs() <= roundoff);
+    }
+
+    #[test]
     fn cedar_741_retry_keeps_deposition_within_inflow() {
         // 1983 day 32, OFE 4, minutes 20–25. Same Zygore texture as H298.
         // After the first deposition reach, Tc is increasing and there is

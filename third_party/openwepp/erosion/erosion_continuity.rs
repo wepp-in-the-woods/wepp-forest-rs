@@ -2502,21 +2502,22 @@ pub fn compute_direct_wave1_continuity_quantum(
 /// and ask ENRICH to export more material than exists (Cedar 741).
 /// Discard the trial. Never adjust class supply or its tolerance. Keep
 /// S2's four halvings and the coarsest solution confirmed by every finer
-/// trial. If the last trial still fails, allow one more such sweep for
-/// steep inlet gradients (H202). Each trial starts with fresh loads and
-/// enrichment. The second sweep caps work at 25,600 sediment intervals.
+/// trial in the sweep. Only a failed final trial can open another sweep.
+/// The second covers steep inlet gradients (H202). Cedar 822 still fails
+/// at 25,600 intervals. One last sweep checks the converged load through
+/// 409,600 intervals. Each trial starts with fresh loads and enrichment.
 pub(super) fn distributed_quantum(
     inputs: &DirectWave1ContinuityInputs,
 ) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
     const SWEEP_HALVINGS: u32 = 4;
-    const MAX_HALVINGS: u32 = 2 * SWEEP_HALVINGS;
+    const MAX_HALVINGS: u32 = 3 * SWEEP_HALVINGS;
     let mut accepted = None;
     for level in 0..=MAX_HALVINGS {
         match station_trial(inputs, true, true, 1 << level) {
             Ok(result) if level == 0 => return Ok(result),
             Ok(result) => {
                 accepted.get_or_insert(result);
-                if level == SWEEP_HALVINGS {
+                if level % SWEEP_HALVINGS == 0 {
                     break;
                 }
             }
