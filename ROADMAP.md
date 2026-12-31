@@ -8,10 +8,10 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review the [4b Cedar comparison](docs/work-packages/20261231_wbt_variable_width_mofe/stage4b/cedar.html) and sediment exceptions. | Operator authorizes Blackwood. |
-| Waiting | 4c Blackwood → 4d synthesis | Each report receives its own operator review before the next study. |
+| Now | [4c computational work](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/speed/README.md) · Trace hill 549 sediment supply and repeated surface work after the bounded infiltration trial. | Check physical balances and practical speed on both geometries. |
+| Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
-**Stop here** — Hold before 4c. G2 remains experimental.
+**Stop here** — No watershed restart. G2 remains experimental.
 
 ## Board rules
 
