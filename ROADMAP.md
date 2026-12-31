@@ -8,10 +8,10 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review the [4a individual hills](docs/work-packages/20261231_wbt_variable_width_mofe/stage4a/hillslopes.html). | Operator authorizes Cedar. |
-| Waiting | 4b Cedar → 4c Blackwood → 4d synthesis | Each report receives its own operator review before the next study. |
+| Now | Review the [4b Cedar comparison](docs/work-packages/20261231_wbt_variable_width_mofe/stage4b/cedar.html) and sediment exceptions. | Operator authorizes Blackwood. |
+| Waiting | 4c Blackwood → 4d synthesis | Each report receives its own operator review before the next study. |
 
-**Stop here** — Hold before 4b. G2 remains experimental.
+**Stop here** — Hold before 4c. G2 remains experimental.
 
 ## Board rules
 

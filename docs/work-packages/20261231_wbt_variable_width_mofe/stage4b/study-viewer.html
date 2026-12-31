@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where the water reappears · Cedar Creek · WEPP Forest 4b</title>
+<meta name="wepp-study" content="2026-12-31 · Peridot 5879f46 · Forest-RS 393823976 · Cedar Creek WBT, full soil depth, 1980–2003 · Stage 4b">
+<style>
+@styles
+header{background:var(--mast);color:white}
+nav,main{max-width:1180px;margin:auto;padding:16px 3%}
+nav,.row,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+nav a{color:white}
+nav a:last-child,.row button{margin-left:auto}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.15}
+h2{font-size:20px}h3,figcaption{font-weight:650;font-size:15px}
+article,section,details{padding:18px;border:1px solid var(--rule);border-radius:8px;background:white;min-width:0}
+h3,p,section,.row,.legend,details,figure,.scroll,.pair,.callout,.metrics{margin-top:12px}
+p{max-width:99ch}figure{min-width:0}
+.eyebrow,.num{font-size:12px;letter-spacing:.1em;font-weight:750;color:var(--pine)}
+.eyebrow{margin-bottom:5px}
+.num{margin-right:10px}
+.meta,small{color:var(--muted);font-size:13px}
+.callout{border-left:4px solid var(--pine);background:#eaf6f0;padding:12px 16px}
+.row label{font-weight:600;display:grid;gap:4px;min-width:0}
+.row select{max-width:100%;min-width:0}
+input[type=range]{min-width:125px;accent-color:var(--pine);width:100%}
+.flex{flex:1;min-width:170px}
+.pair,.metrics,.trio{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.metrics,.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+.metrics b{display:block;font-size:24px;margin:3px 0;color:var(--pine)}
+.trio article{padding:10px;background:#f8fafa}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--rule)}
+th{font-weight:600}
+th:first-child,td:first-child{position:sticky;left:0;text-align:left;background:white}
+thead th,thead th:first-child{background:#eef4f4}
+tbody tr:hover td,tbody tr:hover th{background:#f2f7f6}
+svg{width:100%;display:block;touch-action:pan-y}
+svg text{font:13px system-ui,sans-serif;fill:var(--muted)}
+.legend{font-weight:650;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.swatch{width:25px;height:0;border-top:3px solid}
+details summary{font-weight:650;cursor:pointer}
+#detail table{font-size:12px}
+.controls{background:#f3f8f7;border-radius:5px;padding:10px}
+.read{min-height:3em;font-size:13px}
+a{overflow-wrap:anywhere}
+@media(max-width:780px){.pair,.metrics,.trio{grid-template-columns:1fr}.pair,.trio{gap:6px}.metrics{gap:5px}.metrics article{padding:10px}.metrics b{display:inline;font-size:19px;margin:0 8px 0 0}section{padding:12px}nav,.row{gap:10px}.row button{margin-left:0}h2{font-size:18px}svg text{font-size:15px}}
+</style>
+</head>
+<body>
+<header><nav aria-label="Study navigation"><strong>WEPP FOREST &nbsp; / &nbsp; 04B</strong><a href="../package.md">Study roadmap</a><a href="../stage4a/hillslopes.html">Blackwood hills</a><a href="README.md">Methods and replay</a></nav></header>
+<main>
+<div class="eyebrow">CEDAR CREEK, OREGON &nbsp; / &nbsp; WATERSHED EXPERIMENT</div>
+<h1>Where does the water reappear?</h1>
+<p class="meta">31 December 2026 · Study revision 1 · Peridot 5879f46 · Forest-RS 393823976 · Simulated 1980–2003</p>
+<p>If the same volume of subsurface water reaches a smaller area, it has less pore space available in cubic metres. Does that bring water back to the surface sooner? And how much of that signal survives the trip to the gauge?</p>
+<div class="metrics" id="overview"></div>
+<div class="callout" id="lead"></div>
+<p>Every new run uses full soil depth. Rectangular hills use a constant width along the slope. G2 divides the land into bands of distance to the channel. Each band is one overland flow element (OFE). Its width equals its mapped area divided by its length. The ratios 10/1 and 25/1 describe the upper and lower soil horizons’ lateral conductivity relative to vertical conductivity.</p>
+<div class="row"><a href="#process">Width experiment</a><a href="#basin">All hills</a><a href="#gauge">Flood explorer</a><a href="#budgets">Water and sediment</a><a href="#audit">Checks and cost</a><button id="all">Download study JSON</button></div>
+<section id="process">
+<h2><span class="num">01</span>Follow the water downslope</h2>
+<p>Six forested hills span narrowing, widening and nearly uniform shapes. Read the profiles from left to right. Compare <b>equal width</b> with <b>G2</b> to keep band lengths, gradients, material assignments and weather fixed. Equalizing width redistributes area among bands while preserving total hill area. The rectangle also changes path length and segmentation.</p>
+<details><summary>Why can a narrower band increase soil return yet reduce lateral export?</summary>
+<p>The solver transfers a volume from the upslope OFE into the receiving soil layers. If that volume is V, the receiving band is L metres long and W metres wide, and its mineral fraction is f, the mean added mineral water depth is V / (f L W). A smaller receiving area increases that depth.</p>
+<p>For one layer, the gravity-driven lateral capacity in m³/h is K<sub>h</sub> Δz sin(arctan S) f W. Here K<sub>h</sub> is the effective horizontal conductivity in m/h, Δz the layer thickness in metres and S the slope ratio. Narrowing directly reduces the volume that can pass through a saturated layer. Available water, ice, vertical drainage and upstream supply determine how much actually moves. Surface return occurs when excess reaches the top layer after redistribution.</p>
+<p>A narrow band can fill from above, release water, and pass less subsurface volume to the band below it. That makes the first narrowing worth inspecting. Width also changes how much rain and exposed rock each band represents. The solver does not infer positive pressure head from upslope saturation.</p>
+</details>
+<div class="row controls">
+<label>Hillslope<select id="hill"></select></label>
+<label>Observed flood<select id="storm"></select></label>
+<label>Anisotropy<select id="k"><option value="10">10/1</option><option value="25">25/1</option></select></label>
+<label class="flex">Day <output id="when"></output><input id="day" type="range" min="0" max="21" value="14" step="1"></label>
+</div>
+<div class="trio" id="maps"></div>
+<p class="meta">All three maps show the same 10 m WBT footprint with the channelward band in dark green. Equal width uses the G2 land assignments. The middle diagrams show simulated widths at a common scale. Below, each column shows a band’s soil profile at day close. Darker blue means fuller pores. White below a profile marks the end of soil. Layer thickness is proportional to depth.</p>
+<div class="legend" id="localLegend"></div>
+<div class="pair">
+<figure><figcaption>Subsurface inflow to the last OFE · mm/day</figcaption><div id="lateral"></div></figure>
+<figure><figcaption>Mineral soil return in that OFE · mm/day</figcaption><div id="return"></div></figure>
+</div>
+<div id="detail"></div>
+<p class="meta">Toe depths divide volume by the entire last OFE area. Its lateral inflow is an internal transfer. Soil return is excess from the mineral profile, separated from the exposed-rock contribution. Both may enter surface routing. The surface and lateral outlet columns give water leaving the hill. Pore space is measured at day close.</p>
+<h3>Where does the water surface during this flood?</h3>
+<p>Read across the bands to find the first constriction. The dark bar is soil return from each band, expressed as depth over the <b>whole hill</b>. The bars share one scale. Compare these contributions with the volume arriving laterally and the pore space available at the start of the week.</p>
+<div id="constriction"></div>
+<div id="weekHill"></div>
+<details><summary>Seven-day transfers by OFE</summary><div id="fluxes"></div>
+<p>Each row uses cubic metres. The next OFE receives the preceding lateral export. Surface runon can include delayed transfers. Adding throughflow across rows counts water more than once. The soil release columns include gross releases before any reinfiltration.</p></details>
+<h3>Same hill across all 23 autumn weeks</h3>
+<div id="controls"></div><p id="comparison" class="callout"></p>
+<p class="meta">Opening pore space is the previous day’s capacity minus liquid and ice. Active days count days with mineral return. Both the toe and the whole-hill depths use their own receiving areas. Narrowing can increase local depths even while total returned volume falls.</p>
+</section>
+<section id="basin">
+<h2><span class="num">02</span>How far does that mechanism extend?</h2>
+<div id="geometry"></div>
+<p>Both delineations use the same 192,672 hillslope pixels, 840 hills and 364 channels. The WBT bands change the distribution of soil and rock as well as the route to the channel. A single-band hill has no internal lateral inflow. More bands create more internal boundaries.</p>
+<div class="row"><label>Upper / lower ratio<select id="cohort"><option value="10">10/1</option><option value="25">25/1</option></select></label></div>
+<div id="groups"></div>
+<p class="meta">Groups use the width of the G2 toe relative to the mean width of its whole profile. The same hills enter each rectangular row. The first three depths are per toe area, weighted by toe area. Whole-hill return and surface export are per hill area, weighted by hill area. Values average the 23 autumn weeks.</p>
+<p class="callout" id="pattern"></p>
+<h3>Why does surface export change?</h3>
+<p>Across a hill, internal surface transfers cancel. Water reaching the ground plus mineral return, less gross mineral intake and increases in surface and in-transit storage, equals surface export. Exposed-rock supply is part of the water reaching the ground. A positive intake includes runon that infiltrates downslope.</p>
+<div class="row"><label>Flood windows<select id="balanceEvent"><option value="all">Mean across 23 autumn floods</option></select></label>
+<label>Period<select id="part"><option value="week">Seven-day flood</option><option value="before">11 preceding days</option><option value="after">Four following days</option></select></label></div>
+<div id="balance"></div>
+<p class="meta">Net liquid is local throughfall and release after interception. Intake includes the model’s unclocked supply to mineral soil. Δ surface includes travel between OFEs and is inferred by difference. Opening pore space is measured over the entire basin. Active area is the daily mean share of hillslope area represented by OFEs with mineral return.</p>
+<div id="reason" class="callout"></div>
+</section>
+<section id="gauge">
+<h2><span class="num">03</span>Does the signal reach the gauge?</h2>
+<p>Compare daily means with USGS 14139700. The shaded seven days center on an observed flood. The extra days reveal prior wetting and the recession. The historical TOPAZ run uses 75% depth, 30/1 anisotropy and a different network. It gives context for the earlier calibration.</p>
+<div class="row controls">
+<label>Event set<select id="scope"><option value="autumn">23 autumn floods</option><option value="all">All 100 floods</option></select></label>
+<label>Observed center<select id="event"></select></label>
+<label>Series<select id="show"><option value="both">Both ratios</option><option value="10">10/1</option><option value="25">25/1</option></select></label>
+<label><span>Historical</span><span><input id="prior" type="checkbox" checked> TOPAZ</span></label>
+<button id="csv">Daily CSV</button></div>
+<div class="legend" id="legend"></div>
+<figure><figcaption>Daily mean outlet discharge · m³/s</figcaption><div id="q"></div></figure>
+<div class="row"><label class="flex">Inspect day <input id="cursor" type="range" min="0" max="21" step="1" value="14"></label><div id="readout" class="flex read"></div></div>
+<div class="pair" id="component"></div>
+<p class="meta">Hillslope exports are depths at channel entry. Baseflow and overflow also enter the channel network. Channel losses and storage change intervene before the gauge. These lines describe supply and cannot identify where a particular parcel of outlet water originated.</p>
+<div id="eventTable"></div>
+<p class="meta" id="eventNote"></p>
+<div class="callout"><b>Two contrasting floods at 10/1.</b> On 27 October 1994 the gauge recorded 22.12 m³/s. G2 reached 2.88 and the rectangle 2.71. The G2 basin still had 494 mm of empty pore space entering the week. Four days after the October peak, outside the shaded week, G2 reached 11.46 m³/s versus 11.10 observed during a second, larger modeled liquid input. On 25 November 1999, with just 148 mm of empty space at the start, G2 reached 25.27 versus 16.61 in the rectangle and 42.76 observed. Select either date above to inspect the days around it.</div>
+<h3>How often does G2 change the autumn response?</h3>
+<div id="paired"></div><p id="interaction"></p>
+<h3>Performance across events</h3>
+<div class="row"><label>Comparison set<select id="mask"><option value="autumn">October–November</option><option value="autumn_no_flags">Autumn with no estimated days</option><option value="other">Other months</option><option value="all">All 100 weeks</option></select></label></div>
+<div id="scores"></div>
+<p class="meta">A missed flood has a maximum simulated daily mean within ±1 day below half the observed center. Peak bias uses the observed center day. Recession covers days +1 through +3. Duration counts days at or above half the observed center discharge. Shape error is half the sum of absolute differences after normalizing each daily series to unit weekly volume. Flood windows are at least seven days apart.</p>
+</section>
+<section id="budgets">
+<h2><span class="num">04</span>Check the rest of the year</h2>
+<div class="legend" id="yearLegend"></div>
+<div class="pair">
+<figure><figcaption>Mean daily discharge by month · m³/s</figcaption><div id="monthly"></div></figure>
+<figure><figcaption>Remaining soil pore space by month · mm</figcaption><div id="space"></div></figure>
+</div>
+<div id="fit"></div>
+<p class="meta">7,942 days from January 1982 through 29 September 2003, including 304 estimated days. Summer is July–September. The low-week error compares each summer’s lowest observed seven-day mean with simulations on those dates.</p>
+<div class="row"><label>Complete calendar years<select id="year"><option value="all">Annual mean, 1982–2003</option></select></label></div>
+<div id="annual"></div>
+<p class="meta">Depths use each simulation’s own basin area. ET sums plant, soil and interception evaporation. Recharge crosses the soil bottom. Deep seepage leaves shallow storage permanently. Gauge output includes channel exchange and changes in routing storage.</p>
+<div id="sediment"></div><p class="meta">The last column averages the largest daily load in each selected year. The source ledger below includes both initialization years.</p><div id="sources"></div>
+<p class="callout" id="sedNote"></p>
+</section>
+<section id="audit">
+<h2><span class="num">05</span>Conservation and computing cost</h2>
+<p>All four networks closed their water and sediment checks. G2 used about 2.6–2.7 times the hillslope CPU time. Modeled path lengths, the number of boundaries and the volume of surface water all changed together.</p>
+<div id="audits"></div><div id="perf"></div>
+<p class="meta">Each routed case uses 840 serial hills, scheduled concurrently, and one ten-thread watershed run. Hill wall time sums individual elapsed seconds. RSS is the largest worker’s resident memory. Shared machine load affects elapsed times. The hill diagnostics are included. On six hills, matched repeats confirmed identical routed water. Rectangular hill 442 showed a difference of up to 0.00092 m³/s in the separate five-minute peak estimate, which uses critical shear in its reporting calculation.</p>
+<details><summary>Input settings and interpretation limits</summary>
+<p>Two years of initialization precede evaluation. Both profiles use gridMET, precipitation ×1, hourly Harder–Pomeroy with the single-layer pack, frost, Kcb 0.80, mapped rock and full mineral depth. The lower boundary is 0.059168 mm/h. The common shallow store has 100 mm basin capacity, 30-day turnover and 20% deep loss on ordinary withdrawal. MC4 routing uses ten-minute intervals.</p>
+<p>Each hillslope retains its dominant land cover and uses the archived climate with greatest pixel overlap. One single-pixel hill lacks overlap and uses the nearest archived centroid. The terrain controls the partition of pixels into bands. Survey composition provides fractions, without identifying the exact location of exposed rock inside a band.</p>
+<p>The model can concentrate flow into a small receiving area. It has no new pressure-gradient calculation. Local storage and return are model diagnostics. Outlet observations alone cannot validate internal flow paths or establish the true width of the active saturated area.</p>
+<p><a href="README.md">Reproduce this study</a> · <a href="../package.md">Review and next decision</a></p>
+</details>
+</section>
+</main>
+<script id="data" type="application/json">@values</script>
+<script>@script</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -2091,6 +2091,22 @@
+                 let et = f64::from(ep) + f64::from(es) + f64::from(er) + f64::from(water.carry)
+                     - f64::from(plant_int)
+                     - f64::from(residue_int);
++                // Scratch observation only. Record autumn return and opening to closing transfers.
++                if (240..=350).contains(&julian) {
++                    let ret: f64 = h.returns_m3.iter().sum();
++                    let first = h.returns_m3.iter().position(|v| *v>0.).unwrap_or(24);
++                    let layers = if matches!(d.year, 1994 | 1999) && (279..=345).contains(&julian) {
++                        column.layers.iter().map(|l| format!("{:.1}/{:.1}/{:.1}",
++                            f64::from(l.dz)*1000., (f64::from(l.ul)-f64::from(l.st)-f64::from(l.ice))*1000.,
++                            (f64::from(l.ul)+f64::from(l.dz)*f64::from(l.wp))*1000.))
++                            .collect::<Vec<_>>().join(",")
++                    } else { String::new() };
++                    eprintln!("G {} {} {} {} {} {} {} {} {} {} {} {} {} {}", d.year, julian, index+1,
++                       a,ret,first,h.intake.iter().map(|x| x.volume()).sum::<f64>(),
++                       lateral_in.iter().copied().map(f64::from).sum::<f64>(),to_m3(lateral),
++                       f64::from(net)*a,(f64::from(entered)+rock_total)*a,
++                       flow.water.iter().sum::<f64>()*a,initial_soil*a,layers);
++                }
+                 transfer.audit.plane(
+                     (d.year, julian, index + 1),
+                     a,
