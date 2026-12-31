@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**31 December 2026 · R15 synthesis complete · Operator decision pending**
+**31 December 2026 · R15 synthesis complete · Private evaluation**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -10,7 +10,9 @@
 
 **Recommendation** — Retain private Disturbed OSS for investigation. Keep existing public defaults and historical projects unchanged. The Cedar outcrop control helped autumn runoff, but replacing the mineral profiles reversed that gain. Changing erosion inputs at fixed water raised Cedar outlet sediment 11.3-fold. Blackwood annual discharge error grew 24 mm/year and four half-hour peaks worsened. The [verified corrections](r13/corrections/README.md) preserve these findings.
 
-**Next action** — The Forest development operator decides whether to retain private use, change defaults or authorize wider rollout. Separate the hydraulic and erosion effects before transferring calibrations. R14, calibration and new mechanisms remain follow-on work.
+**Integration scope** — Merge the reviewed code while retaining private Disturbed OSS evaluation on Forest. Existing public WEPPpy defaults and historical projects stay unchanged. The measured R4d performance is accepted for this campaign. Integration does not authorize a wider rollout.
+
+**Follow-up** — Separate hydraulic and erosion effects before transferring calibrations. Independent basins (R14), rill and interrill runon partitioning, additional calibration and new mechanisms remain open. Review the linked regression matrix and Blackwood exceptions before any decision on public adoption or defaults.
 
 ## Scientific question
 
