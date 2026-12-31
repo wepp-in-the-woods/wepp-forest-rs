@@ -1,0 +1,216 @@
+{
+  "cedar": {
+    "C-741": {
+      "balances": {
+        "hill": {
+          "drift_m3": 5.057597007862569e-09,
+          "max_abs_m3": 1.1549161627044668e-10
+        },
+        "lateral": {
+          "drift_m3": 5.677117291351917e-11,
+          "max_abs_m3": 8.526512829121202e-14
+        },
+        "link": {
+          "drift_m3": 1.2593993846104337e-11,
+          "max_abs_m3": 2.5195401320843303e-11
+        },
+        "soil": {
+          "drift_m3": 5.389638269854333e-09,
+          "max_abs_m3": 3.950617610826157e-12
+        },
+        "surface": {
+          "drift_m3": 2.405957499415874e-10,
+          "max_abs_m3": 3.1377567211166024e-11
+        }
+      },
+      "inputs": {
+        "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+        "p741.cli": "9e910416834ff66bc02121853f406ddaeb972b8cb5ff5cfeeafec584b58ce679",
+        "p741.man": "e8293959a5d3a4dc74098a5788f5aec05af2bb82a8a554f610ab3e029d7731f2",
+        "p741.slp": "cfcef71d7bbf1295ce8d4c6fa7123503f78ad16eac3ed54664a9da3da9420bd4",
+        "p741.soil.yaml": "6d3c9e2a0c01ec6bce5d7b56efcc39a9cf28830ed1c89ec6c5e54e91f7e5d889",
+        "pmetpara.txt": "fbc419b013e56ba055b7c84580a27d02e2434372f2322bb9cf612f72326f03ee",
+        "run.toml": "4be6c93d1291358c08b63505160dddc3720865a2fad4935dbfcb2acc45aca34d"
+      },
+      "outputs": {
+        "H741.hbp": "26968be1b7eeab5f421ea5d6b0cf504ee0abf5b986234afc814b0c4d05abbf2c",
+        "interchange/H.ebe.parquet": "8535afc129bc200079ac71b27404dda462e9de49873c188a1fcba0def59c15e3",
+        "interchange/H.element.parquet": "6d7db9ee2dd050bad2d02be0618af63493ef983d9d1de9dc177f3a8fb8e1fa7f",
+        "interchange/H.loss.parquet": "1cbe1dfdaaf242570018fcc8c21bde65c9202a6bb94419c2cc6edb708cf7c1c1",
+        "interchange/H.peak.parquet": "b6a83ebf22256092acaca1b7bedeb59407f609e3c09d6e933e1b0252d18c8541",
+        "interchange/H.soil.parquet": "08577f4662deeb1da42ccbc49e8fb9bc5ed8375b641be3d80a2fde19755b15c4",
+        "interchange/H.wat.annual.parquet": "d7591806af77b1a72610b636fbc7cb93222a242d0f97be10a7fcd16c9d6fc58d",
+        "interchange/H.wat.parquet": "4abd9f0f16f9ef3a854316381d680b2f960bb4a0b7c16136b49b604fb99f6236",
+        "interchange/H741.recharge.parquet": "994c32d74a1004173990ac62d2b268d374ac4e7ba2bc55f6ebe22fc8bdbc67ad",
+        "interchange/interchange_version.json": "aa42da47bbe721439c7f3dc66ec8fc123c0c3cac60ed029ef708273605c98369"
+      }
+    },
+    "C-822": {
+      "balances": {
+        "hill": {
+          "drift_m3": -1.3649163223272698e-09,
+          "max_abs_m3": 8.694200914760586e-11
+        },
+        "lateral": {
+          "drift_m3": 2.3803713510115333e-11,
+          "max_abs_m3": 1.4210854715202004e-13
+        },
+        "link": {
+          "drift_m3": 2.5745479006044605e-11,
+          "max_abs_m3": 8.974154752650065e-12
+        },
+        "soil": {
+          "drift_m3": -9.752725595123414e-10,
+          "max_abs_m3": 1.1502798713536322e-11
+        },
+        "surface": {
+          "drift_m3": -5.617843714160951e-10,
+          "max_abs_m3": 5.4569682106375694e-11
+        }
+      },
+      "inputs": {
+        "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+        "p822.cli": "246a7e303341e24869985df00676d0c5093269af5c92fe7d99edb2a309d7ee4c",
+        "p822.man": "e2d3bc437198247d8a9d4202550c1760a556a1c4885cf3acb65a8c2684b371df",
+        "p822.slp": "160b7d5487942c8f788f5461907ed4d189e9ece18136ab0f0e6ac483e273398d",
+        "p822.soil.yaml": "4916cbb875434a7703969ab821e8024f685b310f023f603d64f13cd70bc26fde",
+        "pmetpara.txt": "fbc419b013e56ba055b7c84580a27d02e2434372f2322bb9cf612f72326f03ee",
+        "run.toml": "e3b8cfa59542c6c4fd014c309c491bafaadb7deb9959eef5be23ffb495aa39b5"
+      },
+      "outputs": {
+        "H822.hbp": "c908098dca8f85c547637bbcdbae8180bfaa3358662e50e142b5ccd34efa9a38",
+        "interchange/H.ebe.parquet": "9864f1128dde120d1abe1661213ae94b04ee9b2c7076aea69ab048fb828dfe83",
+        "interchange/H.element.parquet": "0e5ac372275e045e16a20bdbef2a3ddd1634db25d156cff2516fba867ea82d1f",
+        "interchange/H.loss.parquet": "eb9c84dc8683fd10b1b2d66e12123accd173660e1aaab975ae02d31c4b93745c",
+        "interchange/H.peak.parquet": "17b36912c33200f0267ef062f974036609c4d95e7578ca79a85b1aa33da1678e",
+        "interchange/H.soil.parquet": "1e19ec692476ca83443b0eed1a6ce58b4108858866aa568cf2671dace742a04f",
+        "interchange/H.wat.annual.parquet": "d74589ab20976aad161c23260bba39e33a3e87cdab76f23f17acc6a091396c8c",
+        "interchange/H.wat.parquet": "baab23ab4b6a9702a8a73bf0f7860ff65d3d15c01bf28c75216f6e852aecc0f0",
+        "interchange/H822.recharge.parquet": "8d7721fb5605284a583ff811792a6b07f40a160ac7c89c50374dfedbd72f890e",
+        "interchange/interchange_version.json": "aa42da47bbe721439c7f3dc66ec8fc123c0c3cac60ed029ef708273605c98369"
+      }
+    },
+    "E-741": {
+      "balances": {
+        "hill": {
+          "drift_m3": 4.859064262063839e-10,
+          "max_abs_m3": 1.1483791695354739e-10
+        },
+        "lateral": {
+          "drift_m3": -3.626032431264118e-11,
+          "max_abs_m3": 8.526512829121202e-14
+        },
+        "link": {
+          "drift_m3": 3.191325886877499e-11,
+          "max_abs_m3": 2.149214139990363e-11
+        },
+        "soil": {
+          "drift_m3": 1.221084275024129e-09,
+          "max_abs_m3": 3.652189661806915e-12
+        },
+        "surface": {
+          "drift_m3": 5.512881831361533e-11,
+          "max_abs_m3": 2.864908310584724e-11
+        }
+      },
+      "inputs": {
+        "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+        "p741.cli": "9e910416834ff66bc02121853f406ddaeb972b8cb5ff5cfeeafec584b58ce679",
+        "p741.man": "e8293959a5d3a4dc74098a5788f5aec05af2bb82a8a554f610ab3e029d7731f2",
+        "p741.slp": "cfcef71d7bbf1295ce8d4c6fa7123503f78ad16eac3ed54664a9da3da9420bd4",
+        "p741.soil.yaml": "14a60e8e8b1d65987b604d08fbba1220c2d19aea56909bf2e042fec5af78b3cd",
+        "pmetpara.txt": "fbc419b013e56ba055b7c84580a27d02e2434372f2322bb9cf612f72326f03ee",
+        "run.toml": "4be6c93d1291358c08b63505160dddc3720865a2fad4935dbfcb2acc45aca34d"
+      },
+      "outputs": {
+        "H741.hbp": "acf9ed15be7edd2fd60792a607f3c0cad510b235338b5f6319a58efa317d0a62",
+        "interchange/H.ebe.parquet": "d7c9ded8fcf5e841b810bbf4a8d77430ac3869af364ea3a09937ec3ccacd5ec5",
+        "interchange/H.element.parquet": "a74111f68e95aa7edc010395c8d1ced0414744b0ee752bfda22639033259a254",
+        "interchange/H.loss.parquet": "d46a8b362d97a13e69105f0810dc6098b5505b55c57dc601c356407902184646",
+        "interchange/H.peak.parquet": "b6a83ebf22256092acaca1b7bedeb59407f609e3c09d6e933e1b0252d18c8541",
+        "interchange/H.soil.parquet": "3ce77eabf4638934a74f3075976e32d6461b6e90d3c238f53c9ce6bdcce0e747",
+        "interchange/H.wat.annual.parquet": "d06e5746c166baca0c2c5ce42a987245295b6376d6a4940ff2e474d932eb42b9",
+        "interchange/H.wat.parquet": "648b98938b9f1ec8c4af6d85b9645ebdcbccdb925b8f2311f7c1f722a3d91762",
+        "interchange/H741.recharge.parquet": "a14f1385652dd4390145e9abb195bef9c8c6563c90f629d1f13328bc726a0e29",
+        "interchange/interchange_version.json": "aa42da47bbe721439c7f3dc66ec8fc123c0c3cac60ed029ef708273605c98369"
+      }
+    },
+    "E-822": {
+      "balances": {
+        "hill": {
+          "drift_m3": -6.639588913393002e-10,
+          "max_abs_m3": 1.049329512170516e-10
+        },
+        "lateral": {
+          "drift_m3": -4.8263061468601254e-12,
+          "max_abs_m3": 1.7053025658242404e-13
+        },
+        "link": {
+          "drift_m3": 5.013039333219225e-12,
+          "max_abs_m3": 6.437517185986508e-12
+        },
+        "soil": {
+          "drift_m3": -3.130635169488464e-10,
+          "max_abs_m3": 1.2494894008341362e-11
+        },
+        "surface": {
+          "drift_m3": -6.091113758971636e-10,
+          "max_abs_m3": 5.3660187404602766e-11
+        }
+      },
+      "inputs": {
+        "frost.txt": "5a1a8eeffa891b0381801a333228f688e8b217a957b479b55f4f3611755d2fb3",
+        "p822.cli": "246a7e303341e24869985df00676d0c5093269af5c92fe7d99edb2a309d7ee4c",
+        "p822.man": "e2d3bc437198247d8a9d4202550c1760a556a1c4885cf3acb65a8c2684b371df",
+        "p822.slp": "160b7d5487942c8f788f5461907ed4d189e9ece18136ab0f0e6ac483e273398d",
+        "p822.soil.yaml": "a9181f29c3839493f80299472ada9568baca248694cd3a7777ae334dcdd66b9e",
+        "pmetpara.txt": "fbc419b013e56ba055b7c84580a27d02e2434372f2322bb9cf612f72326f03ee",
+        "run.toml": "e3b8cfa59542c6c4fd014c309c491bafaadb7deb9959eef5be23ffb495aa39b5"
+      },
+      "outputs": {
+        "H822.hbp": "8acd6ef7c097d3788f90ac6d106bf9ba775767de6b8c722befc47fae1febb076",
+        "interchange/H.ebe.parquet": "46226ecbaa3b2393adf50eb0ad3a27e7e720562b833b17eb502e8dacf3970a56",
+        "interchange/H.element.parquet": "683eddf90e1f9a5183245074339c90b2a1f23f849e908d420b37c7980dfee7d2",
+        "interchange/H.loss.parquet": "146949da247cf32d7ef7f1f740f0789ef604e9ac8ba725babbcd2e7948c208d9",
+        "interchange/H.peak.parquet": "17b36912c33200f0267ef062f974036609c4d95e7578ca79a85b1aa33da1678e",
+        "interchange/H.soil.parquet": "e9977067c47dd51a79a17fe35138f9a0a4132df3b52fdc779ed034f266961cd2",
+        "interchange/H.wat.annual.parquet": "acbf6d6946e91aaea2d9fbb98fbccab04a1a5eb125d9fba7830f2da02c852a16",
+        "interchange/H.wat.parquet": "d2a44a854427c4312a49b27a81a915b82750f0440aab3d0ca5c922b4438ec16b",
+        "interchange/H822.recharge.parquet": "f0f88d7e20a91b165c4b92753ec6b5ebf525dcfdfc0a97cbaa37862d70b389f6",
+        "interchange/interchange_version.json": "aa42da47bbe721439c7f3dc66ec8fc123c0c3cac60ed029ef708273605c98369"
+      }
+    }
+  },
+  "projects": {
+    "daily": {
+      "byte_matched_outputs": 18,
+      "climate": "529db0dafeee49d3d4b71c9ba843bd21355d3234a924753d955169d80204a9b1",
+      "gauge_m3": 29313.197227936627,
+      "gauge_sha256": "9c00132e468d181e7a5551baa87cb3e54f7364a43295b62fe8d4a3169eb68dc8",
+      "generations": [
+        "e05d86ea423118286c5df1a33d80dc74e4f90000f5af227f8314c9dfe834bdef",
+        "5cb160ddc49f2a017d5fef8530ab49dab95a59dd8670504cec73eee6a9216e74"
+      ],
+      "hbp": "e9dce942f52e71930fca5dc8befb3154847beffeb231c6fc547d1bbb63bf59eb",
+      "max_abs_daily_basin_residual_m3": 4.527262623810202e-05,
+      "output": "ff8e5d5861d1b323fdff49a15421020a3935d04c5dd9cff5d42526994cd69da9",
+      "revision": "c0eb1f9c1ac2c76d1eb40d040ec575fed13aee483294906b76576a3274cf0348",
+      "sediment_kg": 0.007801598508841413
+    },
+    "hourly": {
+      "byte_matched_outputs": 18,
+      "climate": "091890a1f9bd5c9d0810c233bab6683ef97f17101a06b38cd198827ffa5a81db",
+      "gauge_m3": 28484.971043385565,
+      "gauge_sha256": "a17b715bc7b7f837ae4744a95d204373c04082603c017c74d1ecb30ee2acf394",
+      "generations": [
+        "a695faf4d674e2c887dbb842ac58fc1aaeebd4beb9ebacb769c4eaf2c7890a65",
+        "dcfbb470a3a8116f13c6ea0a1022b304419be12f5194e13476409ed5e29edb1b"
+      ],
+      "hbp": "3be8021833cc6c664653c6bb551d26f0e4cc0ef43fa40a95375275f308bbba02",
+      "max_abs_daily_basin_residual_m3": 4.615847250022398e-05,
+      "output": "55705b706c34b9a1280b3049b7d1f016b1a2305dde98ba351ede6dcccfaef645",
+      "revision": "c0eb1f9c1ac2c76d1eb40d040ec575fed13aee483294906b76576a3274cf0348",
+      "sediment_kg": 0.0
+    }
+  }
+}

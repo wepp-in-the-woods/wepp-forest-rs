@@ -1,0 +1,34 @@
+{
+  "app": {
+    "wepppy/forest_inventory.py": "7de62a987e55037d2c5db21abc44f85f48ea76cbd8e7a2fee05914b604381913",
+    "wepppy/forest_qualification.py": "36de395204d747765964999ad63fbf26fe4272ef0cf216160a959c7a6aab5c5f",
+    "wepppy/nodb/config_builder/disturbed-oss.cfg": "2b9223a7a4ed91fdc798b835ce800ae53c2e928426ca256d1211062615c871a8",
+    "wepppy/nodb/config_builder/disturbed_oss.py": "e8638e460383a349774e12e674afd4fd99475bc5124c235c4479dc17109bda3a",
+    "wepppy/nodb/core/forest_inputs.py": "90dcd22b33137a71aa920461fde05e7b23b2fa136743acb23d145e6c4909ba50",
+    "wepppy/soils/forest_rs/coverage.py": "69ebe0262bfe3071883b98f487d4ee6a65022de1a3bd398e98f4f806119e440f",
+    "wepppy/weppcloud/templates/config_builder.htm": "63051bd2eb55368452b2ccf1ec026b49d68dc1f0064691443b84f81329359c06"
+  },
+  "effective": {
+    "/opt/catalog/manifest.json": "06cca8cb0daaeb5e442ef71f5c4fbc4881fb3156ddf85f2d7e6ea30f824c3c2c",
+    "/opt/r11/soil-data-access": "655fab54aa85c0a4be74abfc4fb8d255eb095cf3060f0daf2a79af72adfec899",
+    "/opt/r9/cligen": "625e071be560537bb0e0818a29b5b4775ad531783b71af0fa9669107bc7ababe",
+    "/opt/r9/cligen.json": "f980d5dcbfd636d84ddadba1284d9327aa78f1499fda3f223d92194203ab4ff6",
+    "/opt/r9/forest": "a9e5ed647868f877718c19e492cdf8089488d4fc834abfe7d63c8bd1020883cc",
+    "/opt/r9/forest.json": "3b7da72b0b5c87b3eeffcc1b19636abeddbe54e6fbe42d5830fb4744aa3cc1ba",
+    "/opt/r9/forest_hill": "a9e5ed647868f877718c19e492cdf8089488d4fc834abfe7d63c8bd1020883cc",
+    "/opt/r9/forest_hill.json": "72606ce6d3b941ada6c6df4c526e5e7f3cd3e67fca4366229b3e05f785aab602",
+    "/opt/vendor/wepppyo3/release/linux/py312/wepppyo3/forest_soils.so": "34b02781be9bc9ba48e2bb98860b3ff21d548f7ef8d465e47858754d9a91f583",
+    "/opt/vendor/wepppyo3/release/linux/py312/wepppyo3/wepp_interchange/wepp_interchange_rust.so": "1b29710a35a14aee9fd415b2d12c9199f9b6815ac0ad82b48832b04d4be7ae63",
+    "/workdir/wepppy/wepppy/wepp/management/data/disturbed-oss-v1.json": "f7c1cd4f2f4a60c22cea07cab9761f4f18382a8394a2943202b7691c92656e99",
+    "/workdir/wepppyo3/release/linux/py312/wepppyo3/forest_soils.so": "34b02781be9bc9ba48e2bb98860b3ff21d548f7ef8d465e47858754d9a91f583",
+    "/workdir/wepppyo3/release/linux/py312/wepppyo3/wepp_interchange/wepp_interchange_rust.so": "1b29710a35a14aee9fd415b2d12c9199f9b6815ac0ad82b48832b04d4be7ae63"
+  },
+  "gid": 1000,
+  "groups": [
+    1000,
+    1002
+  ],
+  "inventory": "7652694a76aa704d0c4ecf118faf07859c4188362bf8b27269efd69dd76ff4fe",
+  "scope": "r11",
+  "uid": 1000
+}
