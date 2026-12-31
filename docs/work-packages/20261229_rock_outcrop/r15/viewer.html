@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R15 · 31 December 2026 · Cedar 1980–2003 gridMET and Blackwood 1980–2025 Daymet · Forest 0d130a8b and 5c7f9717 · private corrections 39382397 / CLIGEN 98ef98d6">
+<title>Rock outcrop and runoff · Cedar and Blackwood | R15 review</title>
+<style>
+@@THEME@@
+header{background:var(--mast);color:white;padding:26px 0 20px}
+header a{color:#aff1df;margin-right:18px}header p{color:#d9eaea}
+main,.inner{max-width:1140px;margin:auto;padding:0 16px}
+h1{margin:6px 0;font-size:clamp(26px,4vw,38px)}h2{margin:0 0 8px;font-size:21px}
+h3{margin:0 0 6px;font-size:15px}p{margin:8px 0 12px}
+section,.card{background:white;padding:20px;border:1px solid var(--rule);border-radius:10px;margin:16px 0}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{margin-bottom:0}.card b{font-size:27px;display:block;color:var(--pine)}
+.note,small{color:var(--muted)}.kicker{font-weight:700;letter-spacing:.1em;font-size:12px}
+.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0}
+label{font-weight:600;display:grid;gap:4px}button{font-weight:600}
+.bar{display:grid;grid-template-columns:158px 1fr 93px;gap:10px;margin:10px 0;align-items:center}
+.track{background:var(--bg);height:18px;border-radius:3px}.fill{background:var(--rust);height:100%;border-radius:3px}
+.bar b{text-align:right}.obs .fill{background:var(--ink)}.baseline .fill{background:var(--amber)}
+.callout{border-left:4px solid var(--pine);background:#eef8f5;padding:12px;margin:12px 0}
+.scroll{overflow:auto;max-height:480px;border:1px solid var(--rule)}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+td,th{text-align:right;padding:9px;white-space:nowrap;border-bottom:1px solid var(--rule)}
+td:nth-child(-n+3),th:nth-child(-n+3){text-align:left}th{position:sticky;top:0;background:#eaf0f0}
+td.flag{font-weight:bold;color:#973c06;background:#fff4e8}tbody tr:hover{background:#f3f7f8}
+#count{font-weight:600}footer{padding:6px 0 26px}
+@media(max-width:690px){.cards{grid-template-columns:1fr;gap:0}.card,section{padding:14px}.card b{font-size:22px}
+.bar{grid-template-columns:117px 1fr 65px;font-size:12px;gap:5px}label{width:100%}.controls{gap:8px}
+main,.inner{padding:0 10px}header a{display:inline-block;padding:4px 0}}
+</style>
+</head>
+<body>
+<header><div class="inner">
+<div class="kicker">R15 &nbsp; / &nbsp; FIELD APPLICATION REVIEW &nbsp; / &nbsp; 31 DEC 2026</div>
+<h1>What changes when we account for outcrop?</h1>
+<p>Two forest watersheds · 1,465 hillslopes · Archived weather and management · No refitting</p>
+<nav><a href="../package.md">Campaign</a><a href="README.md">Decision and methods</a><a href="#cedar">Cedar</a><a href="#blackwood">Blackwood</a><a href="#release">Deployment</a></nav>
+</div></header>
+<main>
+<div class="cards">
+<div class="card"><h3>Cedar · autumn runoff</h3><b>−46.3%</b>Volume bias for the continental build across 23 autumn flood weeks. The historical deficit was 44.6%.</div>
+<div class="card"><h3>Cedar · sediment supply</h3><b>11.3×</b>More outlet mass from the erosion lookup alone, with the same water history. The increase is unverified against field loads.</div>
+<div class="card"><h3>Blackwood · annual delivery</h3><b>+24.0 mm/yr</b>Additional discharge above an existing surplus. Daily NSE rose from 0.732 to 0.758.</div>
+</div>
+<section><h2>Keep the private implementation available</h2>
+<p>The survey can identify rock even where the land-cover map shows forest. Keep that evidence, preserve canopy and remove mineral storage and fresh detachment from the exposed area. The implemented soil recipe also changes which mineral soil represents a map unit, its hydraulic properties and its erosion parameters. The two basins respond differently to those changes.</p>
+<div class="callout"><strong>Recommendation for the operator</strong> &nbsp; Retain the current private Disturbed OSS recipe and historical controls. Keep ordinary project defaults unchanged and defer wider use for flood or sediment prediction.</div>
+</section>
+<section id="cedar">
+<h2>01 &nbsp; Cedar Creek · Where the autumn gain went</h2>
+<p>The same 864 hills ran through 1980–2003 with archived gridMET ×1.00. The bars follow successive changes. Compare M with D0 to isolate the surveyed outcrop fraction, then F with E to isolate erosion at fixed water. Z is a separate land-use check on C.</p>
+<div class="controls"><label>Measure<select id="measure"></select></label></div>
+<h3 id="units"></h3><div id="bars"></div><p class="callout" id="interpretation" aria-live="polite"></p>
+<details><summary>What each run changes</summary>
+<p>A uses historical soil assignments. B moves to local overland flow element (OFE) map units. M substitutes the experimental Aschoff mineral analogue on unit 61829. D0 adds fractional outcrop beneath existing vegetation. F replaces the mineral profiles and hydraulic inputs at fixed exposure and erosion parameters. E changes just the erosion lookup. C adds half the mapped rubble to exposure. Z uses the hill-wide cover code in the soil lookup.</p>
+<p>Autumn results use 23 seven-day windows centered on October and November peaks at USGS 14139700. Seven windows include estimated observations. Sediment and recharge use 1982–2003 after two initialization years. No measured Cedar sediment series was scored here.</p></details>
+<p class="note">Forest 0d130a8b and 5c7f9717 · <a href="../r12/cedar-replay.html">Basin comparison</a> · <a href="../r12a/cedar-hydraulics.html">Stored sediment</a> · <a href="../r12b/cedar-boundary.html">Lower boundary</a></p>
+</section>
+<section id="blackwood">
+<h2>02 &nbsp; Blackwood Creek · Which comparisons need review?</h2>
+<p>601 hills, 1980–2025, archived Daymet ×1.20, Forest 5c7f9717. Each case compares with archived soils A. Current erosion C and archived erosion F use the same revised soil profiles. The two cases cross the same 36 limits. Count each comparison once.</p>
+<div class="callout"><strong>January 1997</strong> &nbsp; The revised seven-day volume moved closer to the gauge, yet the half-hour peak rose from 118.36 to 139.60 m³/s against 82.54 observed. <button id="jan">Show January checks</button></div>
+<div class="controls">
+<label>Revised profiles<select id="variant"><option value="C">C · Current erosion</option><option value="F">F · Archived erosion</option></select></label>
+<label>Group<select id="group"><option value="">All groups</option></select></label>
+<label>Rows<select id="scope"><option value="True">Above limit</option><option value="">All checks</option><option value="False">Within limit</option></select></label>
+<label>Find date, site or measure<input id="find" type="search" placeholder="1997, SWE, volume…"></label>
+<button id="reset">Reset</button><button id="save">Export CSV</button></div>
+<p id="count" aria-live="polite"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Blackwood comparison results, scroll for all columns">
+<table><thead><tr><th>Group</th><th>Target</th><th>Measure</th><th>Unit</th><th>Obs. / goal</th><th>Archive A</th><th id="chosen">C</th><th>Change</th><th>Limit</th><th>Review</th></tr></thead><tbody id="results"></tbody></table></div>
+<p class="note">Change is the increase in absolute error. A negative value means improvement. For internal processes the observation is absent and change is the magnitude of the shift. A zero goal denotes an error or timing offset. Flags use the published unrounded decisions. The CSV preserves the source table precision.</p>
+<p>The flood rows include 31 crossings in 21 of 50 weeks. Four of five half-hour peaks and annual discharge also crossed limits. The remaining groups show why a passing change screen alone cannot demonstrate accuracy. April 2022 SWE was 59.9 mm against 291.1 mm measured by ASO. The model never exceeded the observed 99th percentile of daily suspended load in 1982–1992.</p>
+<p><a href="../r13/blackwood.html">Hydrographs and snow</a> · <a href="../r13/plan.md">Approved limits</a> · <a href="../r13/README.md">Observation coverage</a></p>
+</section>
+<section id="release"><h2>03 &nbsp; What is installed on Forest?</h2>
+<p>Private WEPPpy f8217a96c uses Forest 39382397 and CLIGEN 98ef98d6. The corrections preserve zero frozen water on Blackwood 333 and allow observed four-digit solar values. Both queued 731-day controls reproduced their prior physical results. The corrected binaries received focused replays. The basin histories above retain their original revisions.</p>
+<p><a href="../r13_refresh/README.md">Deployment and rollback</a> · <a href="README.md#regression-matrix">Regression matrix</a> · <a href="../r13/corrections/README.md">Correction evidence</a></p>
+</section>
+<footer class="note">R15 synthesis · 31 December 2026 · <a href="../package.md">Return to the work package</a></footer>
+</main>
+<script>
+const data=@@DATA@@;
+const el=id=>document.getElementById(id);
+const measures={
+ volume:['Autumn flood volume','Total over 23 weeks · mm over the watershed',data.observed,'Survey exposure adds 233 mm from M to D0. The revised hydraulic profiles then remove 343 mm. Counting half the rubble as exposed restores about 62 mm.'],
+ recharge:['Groundwater recharge','Mean annual hillslope recharge · mm/year',null,'D0 to C adds 284 mm/year of bottom drainage while annual gauge delivery rises by about 13 mm/year. The return of stored water changes the seasonal pattern.'],
+ sediment:['Outlet sediment','Total outlet sediment · tonnes',null,'F to E increases outlet sediment from 506 to 5,714 tonnes with identical water. Adding half the rubble shifts this by about −11 tonnes.'],
+ episodes:['Sediment episodes','Runs of consecutive days above 1.8304 tonnes/day',null,'The same historical 99th-percentile threshold applies to all cases. These are simulated episode counts.'],
+ misses:['Missed autumn floods','Floods below half the observed peak throughout ±1 day · count',null,'Survey outcrop reduces misses to eight. The full continental build misses thirteen, one more than the historical control.']
+};
+const names={A:'Historical',B:'Local soils',M:'Mineral proxy',D0:'Outcrop',F:'New hydraulics',E:'New erosion',C:'Half rubble',Z:'Hill code'};
+const number=(x,digits=2)=>x===''?'—':Number(x).toLocaleString('en-US',{maximumFractionDigits:digits});
+for(const [key,[label]] of Object.entries(measures)) el('measure').add(new Option(label,key));
+function bars(){
+ const field=el('measure').value, [,title,obs,caption]=measures[field];
+ const rows=Object.entries(names).map(([id,label])=>[id+' · '+label,data.cedar[id][field],id==='A'?'baseline':'']);
+ if(obs!==null) rows.unshift(['USGS',obs,'obs']);
+ const max=Math.max(...rows.map(row=>row[1]));
+ el('bars').replaceChildren();
+ for(const [label,value,cls] of rows){
+  const bar=document.createElement('div');bar.className='bar '+cls;
+  bar.innerHTML='<span>'+label+'</span><div class="track"><div class="fill" style="width:'+value/max*100+'%"></div></div><b>'+number(value,1)+'</b>';
+  el('bars').append(bar);
+ }
+ el('units').textContent=title; el('interpretation').textContent=caption;
+}
+const labels={best:'Peak within ±1 day',same:'Peak-date discharge',sim3:'3-day recession',sim7:'7-day volume',lag:'Peak lag',peak:'Half-hour peak',peak_mae:'Peak SWE MAE',melt_mae:'Melt date MAE',peak_day_mae:'Peak date MAE',et:'Evapotranspiration',RM:'Rain + melt',SoilWaterTotal:'Total soil water'};
+for(const key of new Set(data.checks.map(r=>r.group))) el('group').add(new Option(key,key));
+let shown=[];
+function render(){
+ const variant=el('variant').value,group=el('group').value,scope=el('scope').value,term=el('find').value.toLowerCase().trim();
+ shown=data.checks.filter(r=>r.case===variant&&(!group||r.group===group)&&(!scope||r.flag===scope)&&[r.group,r.target,r.metric,labels[r.metric]||''].join(' ').toLowerCase().includes(term));
+ el('results').replaceChildren();el('chosen').textContent='Revised '+variant;
+ for(const r of shown){
+  const row=el('results').insertRow();
+  for(const value of [r.group,r.target,labels[r.metric]||r.metric,r.unit,...['observed','reference','candidate','change','limit'].map(k=>number(r[k],4)),r.flag==='True'?'Yes':'No']) row.insertCell().textContent=value;
+  if(r.flag==='True') row.lastChild.className='flag';
+ }
+ el('count').textContent=shown.length+' of 342 checks shown · '+shown.filter(r=>r.flag==='True').length+' above limit';
+ el('save').disabled=!shown.length;
+ el('results').closest('div').scrollTop=0;
+}
+for(const id of ['variant','group','scope','find'])el(id).addEventListener('input',render);
+el('measure').addEventListener('change',bars);
+el('jan').onclick=()=>{el('group').value=el('scope').value='';el('find').value='1997-01-01';render();el('find').focus()};
+el('reset').onclick=()=>{el('group').value=el('find').value='';el('scope').value='True';el('variant').value='C';render()};
+el('save').onclick=()=>{
+ const keys=Object.keys(shown[0]);
+ const quote=s=>'"'+s.replaceAll('"','""')+'"';
+ const text=[keys,...shown.map(r=>keys.map(k=>r[k]))].map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
+ const a=document.createElement('a');a.download='blackwood-'+el('variant').value+'.csv';
+ a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+bars();render();
+</script>
+</body>
+</html>

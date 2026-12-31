@@ -1,8 +1,16 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**31 December 2026 · Cedar closed · R13 comparison and corrections verified · R15 pending**
+**31 December 2026 · R15 synthesis complete · Operator decision pending**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
+
+## R15 · Operator decision
+
+[Interactive review](r15/review.html) · [Scientific synthesis and regression matrix](r15/README.md) · [Blackwood exceptions](r15/exceptions.csv) · [Installed versions and recovery](r13_refresh/README.md)
+
+**Recommendation** — Retain private Disturbed OSS for investigation. Keep existing public defaults and historical projects unchanged. The Cedar outcrop control helped autumn runoff, but replacing the mineral profiles reversed that gain. Changing erosion inputs at fixed water raised Cedar outlet sediment 11.3-fold. Blackwood annual discharge error grew 24 mm/year and four half-hour peaks worsened. The [verified corrections](r13/corrections/README.md) preserve these findings.
+
+**Next action** — The Forest development operator decides whether to retain private use, change defaults or authorize wider rollout. Separate the hydraulic and erosion effects before transferring calibrations. R14, calibration and new mechanisms remain follow-on work.
 
 ## Scientific question
 
@@ -86,7 +94,7 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **[R13 corrections](r13/corrections/README.md)** · The distributed report now preserves zero ice at thaw. CLIGEN publishes all 12 climate pairs at the existing text width. The six affected Daymet replays on archived soils reproduce all Forest files. The [R13 private integration](r13_refresh/README.md) installs both corrections in the four Forest development services.
 
-**Next action** — Carry the Blackwood annual discharge and flood flags into R15 synthesis. Keep public adoption separate from the private pin update. Isolate upper conductivity before attributing the response to rock. Treat the [hill 24 deposition limit](r12a/methods.md#water-experiment) separately before fitting mapped sediment. Check hillslope supply before channel calibration. Fully exposed transport and independent basins remain follow-on work.
+**Follow-on investigations** — The [R15 review](r15/README.md) retains the Blackwood annual discharge and flood exceptions. Isolate upper conductivity before attributing the response to rock. Treat the [hill 24 deposition limit](r12a/methods.md#water-experiment) separately before fitting mapped sediment. Check hillslope supply before channel calibration. Fully exposed transport and independent basins remain follow-on work.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -244,7 +252,7 @@ Use **Forest** as the validation deployment. Confirm the serving host, environme
 | [Private refresh](r12_refresh/README.md) | Install the R12 correction in both Forest roles. | Matched Cedar 741 and 822, both queued climate choices, access and rollback. |
 | [R13 · Compared and corrected](r13/README.md) | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
 | R14 · Follow-on | Test independent rocky terrain and a low-exposure control after this campaign. This does not block R15. | Prefer a basin with independent outcrop mapping, observed floods and sediment data. Distinguish input uncertainty, treatment response and transferability. |
-| R15 | Publish the deployment receipt, scientific synthesis, regression matrix, exceptions, release compatibility and rollback instructions. | Operator decides adoption, defaults and wider rollout. Keep unresolved mechanisms and new calibration outside this campaign. |
+| [R15 · Operator review](r15/README.md) | Publish the deployment receipt, scientific synthesis, regression matrix, exceptions, release compatibility and rollback instructions. | Operator decides adoption, defaults and wider rollout. Keep unresolved mechanisms and new calibration outside this campaign. |
 
 Use a paired attribution sequence on Forest. First compare R5 scratch and production under frozen climate. Then hold soil and land use fixed and switch climate within a source. Cross the accepted geology with both weather modes on representative storms to detect interactions. Agree numerical and application-specific non-regression limits before running the comparisons.
 
@@ -265,6 +273,6 @@ On 30 December the operator accepted the measured costs and deferred R14. The op
 | Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |
 | ERA5 product and variables | Begin with ERA5-Land temperature only. Confirm coverage, sampling and data hosting. Preserve each daily supplier's precipitation and humidity. | R6 |
 | Revised map and preset | Use a versioned derivative of disturbed-rs for disturbed-oss. Review armor eligibility on natural Bare after R3. Keep forest selections intact. | R6 |
-| Deployment and acceptance | Forest development, operator-owned private deployment. Performance accepted. Blackwood limits approved and applied. Review the exceptions before adoption. Independent basins are follow-on work. | Before R15 |
+| Deployment and acceptance | Forest development, operator-owned private deployment. Performance accepted. Blackwood limits approved and applied. Review the exceptions before adoption. Independent basins are follow-on work. | [R15 operator decision](r15/README.md#operator-decision) |
 
 The [R6 contracts](r6/README.md) record the implementation choices for the earlier decision points above. Shared rollout, broader donor evaluation and fully exposed receiver interpretation remain open. Production defaults are unchanged.

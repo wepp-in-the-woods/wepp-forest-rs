@@ -90,7 +90,7 @@ All five hillslope balance checks passed. In C the maximum daily hill residual w
 
 ## Recommendation
 
-Keep the preset private. The [report and producer corrections](corrections/README.md) resolve the two software issues. For a subsequent controlled experiment, change only the upper mineral conductivity on the revised profiles while preserving exposure and the lower boundary. Compare the same four hills, half-hour peaks, spring recession and ET first. This would test a plausible driver of the faster response. Revisit channel supply and storage after the water comparison. Altering the erosion lookup alone has little leverage on the missing sediment tail. R15 remains pending.
+Keep the preset private. The [report and producer corrections](corrections/README.md) resolve the two software issues. For a subsequent controlled experiment, change only the upper mineral conductivity on the revised profiles while preserving exposure and the lower boundary. Compare the same four hills, half-hour peaks, spring recession and ET first. This would test a plausible driver of the faster response. Revisit channel supply and storage after the water comparison. Altering the erosion lookup alone has little leverage on the missing sediment tail. See the [R15 synthesis and exceptions](../r15/README.md) for the operator decision.
 
 ## The historical control
 

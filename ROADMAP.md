@@ -8,9 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| After R13 | [R15 synthesis and operator review](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Review Blackwood annual delivery and peak flags before adoption. R14 independent basins remain follow-on work. |
+| R15 operator decision | Review [two-basin evidence](docs/work-packages/20261229_rock_outcrop/r15/review.html), [regressions and exceptions](docs/work-packages/20261229_rock_outcrop/r15/README.md) and [private deployment](docs/work-packages/20261229_rock_outcrop/r13_refresh/README.md). | Record scope of use, defaults and rollout decision. Recommendation is private evaluation only. |
 
-**Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.
+**Review gate** — Keep ordinary installations unchanged pending operator review. Independent basins, runon partition, additional calibration and mechanism changes remain follow-on work. Performance is accepted as measured. Carry open work in the package when clearing this board for merge.
 
 ## Board rules
 
