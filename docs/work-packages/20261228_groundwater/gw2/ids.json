@@ -1,0 +1,13 @@
+{
+  "hill":"wepp-forest-hillslope-runfile-v2",
+  "watershed":"wepp-forest-watershed-runfile-v2",
+  "channel":"wepp-forest-channel-groundwater-v1",
+  "projection":"wepp-forest-hill-recharge-v1",
+  "ledger":"wepp-forest-reach-groundwater-v1",
+  "gauge":"wepp-forest-gauge-groundwater-v1",
+  "interval":"wepp-forest-gauge-interval-v1",
+  "receipt":"wepp-forest-recharge-receipt-v1",
+  "cache":"wepp-forest-recharge-cache-v1",
+  "restart":"wepp-forest-recharge-restart-v1",
+  "suite":"wepp-forest-gw2-fixtures-v1"
+}

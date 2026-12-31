@@ -1,0 +1,17 @@
+--- a/src/continuous/frost.rs
++++ b/src/continuous/frost.rs
+@@ -1931,2 +1931,9 @@
+         let branch = Self::select_frost_branch(flux, q, flux + q, depth);
++        // Pond freezing can exhaust the hour before a soil front forms.
++        // Use MLTTP for active surface ice. No lower front exists to thaw.
++        let surface_only = branch == 0. && depth.frdp == 0.
++            && self.fine[0].slsic_m >= ACTIVE_SURFACE_ICE_M
++            && flux > WB11_ZERO_THRESHOLD;
++        let branch = if surface_only { 3. } else { branch };
++
+         if branch == 1. || branch == 2. {
+@@ -1961,3 +1968,3 @@
+             );
+-        if branch >= 2. && !thawed_through {
++        if !surface_only && branch >= 2. && !thawed_through {
+             Self::thaw_fine_bottom_with_resistance_feedback(

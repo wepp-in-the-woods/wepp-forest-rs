@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="30 December 2026 · Forest-RS 5c7f9717 · Cedar 75% mineral depth · D6 anisotropy 10/1, 30/1 and 30/3 · USGS 14139700 · 1982–2003">
+<link rel="icon" href="data:,"><title>Cedar Creek | Autumn floods and soil anisotropy</title>
+<style>
+@@THEME@@
+:root{--purple:#7052a0;--mist:#f1f6f6;--teal:#00745d}
+html{scroll-padding-top:12px}
+.wrap,main,footer{max-width:1190px;margin:auto;padding:0 20px}
+header{padding:27px 0 18px}h1{font-size:clamp(26px,3vw,38px);line-height:1.16;margin:11px 0 8px}
+.mast p,.mast nav{margin:0;color:#d2e5e7}.mast nav{padding-bottom:0;font-size:13px}
+.kicker,.eyebrow{font-size:11px;font-weight:720;letter-spacing:.13em;text-transform:uppercase}
+.eyebrow{color:var(--pine)}.kicker{color:#90e3ca}
+section{background:white;border:1px solid var(--rule);border-radius:10px;padding:clamp(14px,2vw,25px);margin:17px 0}
+h2{font-size:clamp(20px,2.1vw,25px);margin:5px 0 9px;letter-spacing:-.02em}
+h3{font-size:16px;margin:12px 0 7px}
+p{max-width:105ch;margin:8px 0 12px} .sub,footer{font-size:13px;color:var(--muted)}
+footer{padding-bottom:28px}summary{font-weight:650;cursor:pointer}details{padding:12px 0}
+.bar,.inline,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.bar{align-items:flex-end;margin:10px 0 16px}
+.split,.pair{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:22px;align-items:start}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr))}.end{margin-left:auto}
+label{font-size:13px;font-weight:650;display:grid;gap:4px}
+button,select{min-height:37px;font-size:14px;font-weight:550}
+button:disabled{opacity:.55;cursor:default}
+select{padding-right:7px}select:focus-visible{outline-offset:0}
+.nudge{display:flex;gap:6px;align-items:center} .nudge button{min-width:39px}
+.legend{font-weight:650;gap:8px 16px;margin:10px 0 5px;font-size:13px}
+.legend span,.key{display:inline-flex;gap:5px;align-items:center}
+.legend svg,.key svg{display:inline-block;vertical-align:middle}
+.plot svg{width:100%;display:block;cursor:crosshair;touch-action:pan-y}
+svg text{fill:var(--muted);font:12px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+svg{overflow:visible}
+.plot input{width:100%;margin:3px 0 7px;accent-color:var(--pine)}
+.badge{font-size:12px;font-weight:700;letter-spacing:.03em;color:#76300b;background:#fff2d9;padding:4px 9px;border-radius:5px}
+.badge:empty{display:none}
+.values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:5px 0}
+.values div{border-top:3px solid;padding:6px 9px;background:var(--mist);border-radius:3px;min-width:0}
+.values b{display:block;font-size:20px;letter-spacing:-.02em}.values small{font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+thead th{background:#edf3f4}th:first-child{text-align:left;white-space:normal}tbody th{font-weight:500}
+.scroll{overflow:auto;max-width:100%;margin:7px 0}
+thead .m0{color:var(--amber)}thead .m1{color:var(--pine)}thead .m2{color:var(--purple)}
+.callout{padding:12px 15px;border-left:3px solid var(--pine);background:#eef6f4;margin:14px 0 0}
+.callout p{margin:0 0 8px;max-width:120ch}.callout p:last-child{margin-bottom:0}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;margin-top:15px}
+.tile{display:block;padding:10px 11px;border-color:var(--rule);text-align:left;font-size:13px;font-weight:650}
+.tile svg{width:100%;display:block;overflow:visible}
+.tile span{float:right;color:var(--muted);font-weight:500}
+.tile[aria-pressed=true]{outline:2px solid var(--pine);outline-offset:-2px;background:#f1faf7}
+.tile small{font-size:12px;display:block;color:var(--muted)}
+#selectedTitle{margin:4px 0;font-size:19px}.plotname{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+#groupbar{display:flex;flex-wrap:wrap;gap:4px 10px}
+#hint{min-height:18px}
+.tblhead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-top:3px}
+.jump{border-bottom:1px solid var(--rule);padding-bottom:12px}
+#tiles .tile:focus-visible{outline:3px solid #c55a0c;outline-offset:1px}
+@media(max-width:920px){.split,.pair{grid-template-columns:100%;gap:10px}.end{margin-left:0}.wrap,main,footer{padding-inline:10px}}
+@media(max-width:540px){header{padding:18px 0 12px}section{margin:11px 0;padding:12px}.bar{gap:9px}th,td{padding:6px 4px;font-size:12px}
+.values div{padding:4px}.values b{font-size:17px}.values small{font-size:11px}.legend{font-size:12px;gap:7px 10px}
+#tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{padding:8px;font-size:12px}.tile span{float:none;display:block}.tile small{font-size:11px}
+label{max-width:100%}.nudge select{min-width:0}.nudge{max-width:100%}.mast nav{gap:8px 14px}}
+.legend button{display:inline-flex;gap:5px;align-items:center;padding:2px 3px;font-size:inherit;font-weight:inherit;min-height:27px;border:1px solid transparent}
+.legend button[aria-pressed=true]{background:#e9f6f2;border-color:var(--pine)}
+@media(max-width:540px){.bar.jump{display:grid;grid-template-columns:1fr 1fr;gap:9px 8px}.jump>div{grid-column:1/-1;grid-row:1}.jump select{min-width:0;font-size:13px;width:100%}.jump label{min-width:0}.jump button{font-size:13px;min-height:34px}.jump .end{grid-column:1/-1}.legend{gap:2px 7px}.legend button{padding-inline:0}.legend svg{width:20px}.legend button:first-child{padding-left:0}.nudge select{flex:1}}
+
+.river{border:1px solid var(--rule);border-radius:8px;padding:14px;margin:17px 0 12px}
+.river h3{margin:0}.river .bar{margin:0 0 8px}.river label{max-width:100%}
+.striprow{display:grid;grid-template-columns:52px minmax(0,1fr) 73px;gap:10px;align-items:center;margin:10px 0}
+.striprow strong:last-child{text-align:right}
+.strip{position:relative;background:#f1f5f5;display:flex;align-items:stretch;height:25px}
+.strip i{display:block}.strip .outlet{position:absolute;width:10px;height:10px;transform:translate(-50%,7px) rotate(45deg);border:1.5px solid white;background:#0d202b;box-shadow:0 0 0 1px #0d202b}
+.strip .gauge{position:absolute;border-left:2px dashed #233139;top:-5px;bottom:-5px}
+.source{display:inline-block;width:17px;height:12px;vertical-align:middle}
+.surf{background:#21618a}.lat{background:repeating-linear-gradient(135deg,#148067 0 4px,#4ca588 4px 6px)}.spring{background:#dfa343}
+.source.obs{width:6px;border-left:2px dashed #233139}
+.source.out{width:9px;height:9px;background:#0d202b;transform:rotate(45deg)}
+@media(max-width:480px){.striprow{grid-template-columns:35px minmax(0,1fr) 60px;gap:7px;font-size:12px}.river{padding:10px}}
+.effect{display:grid;grid-template-columns:160px minmax(0,1fr) 100px;gap:9px;align-items:center;margin:13px 0}
+.effect b{font-size:13px}.delta{position:relative;height:17px;background:var(--mist);margin:3px 0}
+.delta:after{position:absolute;left:50%;width:1px;top:0;bottom:0;background:#718788;content:""}
+.delta i{display:block;position:absolute;height:13px;top:2px}
+.numbers{text-align:right;font-size:13px;font-weight:650;line-height:20px}
+.gain{background:#e7f5f2;color:#00594e}.loss{background:#f2edfa;color:#4f3378}
+@media(max-width:540px){.effect{grid-template-columns:90px minmax(0,1fr) 74px;gap:5px}.effect b,.numbers{font-size:12px}#balance table{min-width:500px}}
+</style></head>
+<body>
+<header class="mast"><div class="wrap">
+<div class="kicker">Cedar Creek, Oregon &nbsp; / &nbsp; Hydrology experiment &nbsp; / &nbsp; 30 Dec 2026</div>
+<h1>Do faster-draining soils improve autumn floods?</h1>
+<p>USGS 14139700 · Daily outlet discharge · 1982–2003 · WEPP Forest-RS 5c7f9717</p>
+<nav aria-label="Report sections"><a href="#event">Hydrographs</a><a href="#gallery">Event gallery</a><a href="#comparison">Flood performance</a><a href="#balance">Water balance</a><a href="#year">Seasonal response</a><a href="#methods">Methods</a><a href="https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/45e406fc/docs/work-packages/20261229_rock_outcrop/package.md">Work package ↗</a></nav>
+</div></header>
+<main>
+<section id="event">
+<div class="eyebrow">01 &nbsp; / &nbsp; Observed and simulated discharge</div>
+<h2 id="topTitle">Autumn flood hydrographs</h2>
+<p>The 10/1 control has 10× horizontal conductivity in upper soil and 1× below, relative to vertical conductivity. Both trials keep 75% soil depth and 20% deep seepage.</p>
+<div class="bar jump">
+<label>Flood group<select id="pool"><option>Autumn</option><option>October</option><option>November</option><option>Autumn unflagged</option><option>Spring</option><option>All seasons</option></select></label>
+<div><label for="pick">Observed peak date</label><span class="nudge" style="margin-top:4px"><button id="prev" aria-label="Previous flood">←</button><select id="pick" aria-label="Select a flood"></select><button id="next" aria-label="Next flood">→</button></span></div>
+<label>Chart<select id="metric"><option value="q">Daily discharge</option><option value="total">Cumulative discharge</option><option value="surface">Surface input</option><option value="lateral">Lateral input</option><option value="base">Spring input</option><option value="recharge">Hillslope recharge</option><option value="store">Soil water</option><option value="remaining">Empty pore space</option></select></label>
+<button class="end" id="download">Download week CSV</button></div>
+<div class="split">
+<div>
+<div class="plotname"><h3 id="selectedTitle"></h3><span class="badge" id="flag"></span></div>
+<div class="legend" id="mainKey"></div>
+<div id="week" class="plot"></div>
+<p class="sub" id="hint"></p>
+</div>
+<div><h3>Seven days around the observed peak</h3><div id="stats"></div>
+<div class="sub" id="note"></div>
+<h3>Water entering the channel network</h3>
+<div id="path"></div><p class="sub">All depths are over 19.26 km². Upstream water can take time to reach the gauge. Channel inputs describe sources before routing.</p></div>
+</div>
+<div class="callout" id="findings"><p><strong>30/1 improves the shape of 20 of 23 autumn floods, yet leaves the weekly deficit near 28%.</strong> It reduces daily error in 17 weeks. Across the three days before the peak, mean delivery falls from 60.6 to 54.3 mm against 51.6 mm observed. Over the following three days, delivery rises from 36.9 to 44.1 mm against 69.5 mm observed. More water arrives later, but the count of missed peaks rises from five to eight.</p>
+<p><strong>30/3 starts the average autumn week with another 70 mm of empty pore space compared with 30/1.</strong> More of the storm replenishes the soil. The seven-day volume deficit reaches 35.9%. Compare 25 November 1999, when the peak falls further, with 27 October 1994, when the small gain still leaves a large shortfall.</p></div>
+</section>
+<section id="gallery">
+<div class="eyebrow">02 &nbsp; / &nbsp; Compare events</div>
+<div class="tblhead"><h2 id="tilesTitle"></h2><a href="#event">Change group ↑</a></div>
+<div class="bar"><label>Order by<select id="sort"><option value="size">Largest observed peak</option><option value="date">Date</option><option value="response">Largest volume spread</option></select></label>
+<label>Y-axis<select id="scale"><option value="local">Fit each week</option><option value="shared">Same across floods</option></select></label>
+<button id="export" class="end">Download group CSV</button></div>
+<div class="legend" id="galleryKey"></div><p class="sub">Daily means in m³/s. Each card shows the observed peak and the reference line marks its date. Select a card to inspect that week. An asterisk marks estimated USGS discharge.</p>
+<div id="tiles"></div>
+</section>
+<section id="comparison">
+<div class="eyebrow">03 &nbsp; / &nbsp; Flood performance</div>
+<div class="tblhead"><h2 id="groupTitle"></h2><a href="#event">Change group ↑</a></div>
+<div class="split">
+<div><h3>Mean daily hydrograph around the observed peak</h3>
+<div class="legend" id="meanKey"></div><div class="plot" id="mean"></div>
+<p class="sub">Day 0 is the gauge peak. Use the legend above the chart to highlight any curve. The timing test uses the largest simulated daily flow within one day of it. A miss falls below half the observed peak in that interval.</p>
+</div><div><h3>How much water arrived, and when?</h3><div id="performance"></div><p class="sub">Bias uses pooled volumes, with negative values indicating a shortfall. Daily error averages absolute differences across all seven days of each week.</p></div>
+</div>
+<div class="river">
+<div class="bar"><h3>When does lateral flow replace surface runoff?</h3>
+<label class="end">Average over selected floods<select id="phase"><option value="all">Entire week</option><option value="rise">Three days before</option><option value="peak">Observed peak day</option><option value="fall">Three days after</option></select></label></div>
+<div class="legend"><span><i class="source surf"></i>Surface</span><span><i class="source lat"></i>Lateral</span><span><i class="source spring"></i>Spring + overflow</span><span><i class="source out"></i>Routed outlet</span><span><i class="source obs"></i>Observed outlet</span></div>
+<div id="strips"></div>
+<p class="sub" id="sourceNote"></p><div id="breakdown"></div>
+</div>
+<div class="pair">
+<div><h3>Weeks closer to the gauge than current</h3><div id="wins"></div>
+<p class="sub">Shape compares the seven daily fractions of each week’s total volume. Ties count as no improvement.</p>
+<h3>Change in volume bias from current</h3><div id="range"></div><p class="sub">Percentage points, with 95% ranges from 10,000 paired resamples of calendar years. A positive change adds water. The ranges describe sensitivity to the sampled years.</p></div>
+<div><h3>Mean water balance per flood week</h3><div id="flux"></div><p class="sub">Opening space uses soil water at the previous day’s close. The routing term is outlet water less surface, lateral, spring and overflow inputs. Recharge enters shallow groundwater first.</p></div>
+</div>
+</section>
+<section id="balance"><div class="eyebrow">04 &nbsp; / &nbsp; Water balance</div>
+<h2>What else changes when lateral drainage speeds up?</h2>
+<div class="callout"><p><strong>30/1 shifts about 475 mm/year from surface to lateral flow.</strong> Mean annual outlet discharge rises by only 2.3 mm. The median spring decline over seven days increases from 36.7% to 40.8%, closer to the observed 50%. Summer low-week error improves, yet the July–September volume deficit grows from 4.3% to 8.7%.</p>
+<p><strong>30/3 dries the profile much more.</strong> Relative to current, mean soil water falls by 102 mm, annual recharge by 37 mm and spring return by 30 mm. Mean snow storage changes by less than 0.001 mm. Annual ET falls in all 22 years, by 37 mm on average. Almost all the change is in plant ET. The model sends 45 mm/year more to the outlet while supplying less water during the autumn floods.</p>
+<p>Use the 30/1 reference to see what changing the lower horizons adds. Compare summer low weeks with the entire July–September period to see why a closer low flow can coexist with less accurate seasonal volume.</p></div>
+<div class="bar"><label>Period<select id="period"></select></label>
+<label>Compare changes against<select id="reference"><option value="10_1">Current 10/1</option><option value="30_1">30/1 · isolate lower layers</option></select></label>
+<button class="end" id="effectsCSV">Download all periods CSV</button></div>
+<p id="scope" class="sub"></p>
+<div id="effectbars"></div>
+<p class="sub">The bars share one scale in mm per period. Left of zero means a decrease. Right of zero means an increase. The tables retain small changes that are hard to see at this scale.</p>
+<div class="pair river"><div>
+<label>Inspect the individual periods<select id="effectMetric"><option value="ET">Total ET</option><option value="plant">Plant ET</option><option value="store">Mean soil water</option><option value="surface">Surface runoff</option><option value="lateral">Lateral flow</option><option value="recharge">Soil recharge</option><option value="base">Spring return</option><option value="seep">Deep seepage</option><option value="groundwater">Mean shallow storage</option><option value="gauge">Outlet discharge</option></select></label>
+<div class="legend" id="sampleKey"></div><div class="plot" id="samples"></div>
+</div><div>
+<h3>Does the change persist?</h3>
+<p class="sub" id="sampleNote"></p><div id="sampleRange"></div>
+<p class="sub">The range spans the individual paired differences. It describes model variation between periods, independent of gauge availability. For multiple events in a year, the slider gives the exact dates.</p>
+</div></div>
+<h3>Flows · mean total per period (mm)</h3><div id="flows"></div>
+<h3>Stocks · mean of daily closing values (mm)</h3><div id="stocks"></div>
+<h3>Change in storage · closing minus opening (mm)</h3><div id="stockChange"></div>
+<details><summary>How the terms relate</summary>
+<p>Surface and lateral water enter the channel network from terminal hillslope elements. Soil recharge crosses the restrictive layer. Channel recharge follows a separate path. Together they supply shallow groundwater. Subtract springs, overflow and permanent seepage to recover the change in shallow storage including queued overflow.</p>
+<p>ET includes plant water use (root uptake plus wet canopy evaporation), soil evaporation and residue evaporation. The reported plant term cannot separate canopy loss from root extraction. Soil water includes ice. Vacant pore space is the difference between reported capacity and soil water. Snow water and interception storage are separate stocks.</p>
+<p>The rows overlap. Rain and snowmelt can include water that fell earlier. Recharge, storage, spring return and streamflow are successive parts of the same water history. An increase in one need not represent additional precipitation. The whole-model checks use native flux and storage ledgers at each boundary.</p></details>
+</section>
+<section id="year">
+<div class="eyebrow">05 &nbsp; / &nbsp; Beyond the storms</div>
+<h2>Seasonal timing and the full record</h2>
+<div class="split"><div>
+<label>Monthly mean<select id="seasonMetric"><option value="q">Outlet discharge</option><option value="surface">Surface input</option><option value="lateral">Lateral input</option><option value="base">Spring input</option><option value="store">Soil water</option><option value="swe">Snow storage</option><option value="recharge">Hillslope recharge</option><option value="ET">Evapotranspiration</option></select></label>
+<div class="legend" id="monthKey"></div><div class="plot" id="months"></div>
+<p class="sub">Monthly means include the same 7,942 gauge days for all three runs. Summer low weeks use the lowest observed seven-day mean in July–September each year. Spring recession measures the median fall over seven consecutive daily declines at the gauge in March–May.</p></div>
+<div><h3>Daily discharge at USGS 14139700</h3><div id="scores"></div><p class="sub" id="recession"></p></div></div>
+<div class="pair">
+<div><h3>Seasonal delivery</h3>
+<label>Season<select id="season"><option>October</option><option>November</option><option>Autumn</option><option>Wet half</option><option>Dry half</option><option>Spring</option><option>Summer</option><option>All seasons</option></select></label>
+<div id="seasonal"></div><p class="sub">Means over 20 complete water years ending 1983–2002. The wet half runs October–March, the dry half April–September.</p></div>
+<div><h3>Annual water budget</h3><div id="annual"></div>
+<p class="sub">All 22 complete simulated years, 1982–2003. Recharge, spring return and seepage are linked internal flows and losses. The September stock is a snapshot at month end.</p></div></div>
+</section>
+<section id="methods"><div class="eyebrow">06 &nbsp; / &nbsp; Reproducibility</div>
+<h2>How to interpret the experiment</h2>
+<p>Both trials use the same 864 hillslopes, 1,904 overland flow elements and 371 reaches as the archived 10/1 control. Each simulation starts on 1 January 1980 and runs continuously through 31 December 2003. Two years initialize the stores. The observation period ends on 29 September 2003.</p>
+<p>All three use distributed D6 drainage, gridMET precipitation ×1.00, Kcb 0.80, frost, hourly Harder–Pomeroy with zero offset and the single-layer snowpack with albedo 0.50. Mineral horizons retain 75% of their original thickness and start at 75% saturation. The upper ratio applies through the original material transition at 225–307.5 mm in the scaled profiles. The soil area excludes mapped outcrop plus half the rubble. Vertical conductivity stays fixed.</p>
+<p>Bottom conductivity is 0.059168 mm/h. Shallow groundwater storage is 100 mm over the basin with a 30-day turnover. Ordinary withdrawals split into 80% local spring return and 20% permanent deep loss. Overflow enters the local channel the next day. Sediment fitting is outside this water comparison.</p>
+<p>We kept the 100 previously selected seven-day windows. Within 1982–1994 and 1995–2003, the 50 largest observed daily flows with complete windows were selected in descending order, excluding dates within six days of a prior selection. The autumn subset comprises eight October and fifteen November peaks. One of the 23 weeks contains estimated values. The “Autumn unflagged” filter excludes it. The full record includes 304 estimated days. This is an exploratory comparison on familiar events.</p>
+<details><summary>Checks and definitions</summary>
+<div id="checks"></div>
+<p>Stage changes are comparisons of simulated pathways. No water tracer assigns an individual gauge reading to a hillslope or groundwater source. The model runs retain the existing hill 24 erosion settings. The gauge measures discharge. The simulated partition and exact soil depths are unverified.</p>
+<p>NSE compares summed squared daily errors with observed variance. KGE combines correlation, the ratio of standard deviations and the ratio of means. A perfect match scores one for either metric. The hydrographs show daily means, so short-lived instantaneous peaks remain unresolved.</p></details>
+</section>
+</main><footer>Exploratory water comparison · R12 Cedar Creek · Model 5c7f9717 · Analysis based on 45e406fc · Standalone edition</footer>
+<script>
+const data=@@DATA@@;
+const area=19258143.32;
+const volumeToDepth=cubicMetres=>1000*cubicMetres/area;
+const $=id=>document.getElementById(id);
+const colors=['#22333c','#ab4606','#00745d','#7052a0'];
+const labels=['Observed','Current 10/1','30/1','30/3'];
+const dash=['','9 5','','3 4'];
+const models=['10_1','30_1','30_3'];
+const format=(x,n=2)=>Number(x).toFixed(n).replace('-', '−');
+const sign=(x,n=1)=>(x>=0?'+':'')+format(x,n);
+const pct=x=>sign(x)+'%';
+const num=(x,n=1)=>format(x,n);
+const names=['Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep'];
+const rows=(a,k,fn=num)=>a.map(t=>fn(t[k]));
+const groupRows=(k)=>data[k].filter(r=>r.group===$('pool').value);
+const fullDate=x=>new Date(x+'T00:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
+const day=x=>fullDate(x).split(' ').slice(0,2).join(' ');
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const byDate=(a,b)=>a.date.localeCompare(b.date);
+const peak=f=>f.stats[0].obs;
+const selected=()=>$('pool').value;
+const getEvent=()=>data.floods.find(f=>f.date===$('pick').value);
+const shapes=['<circle r="3.6"/>','<rect x="-3.4" y="-3.4" width="6.8" height="6.8"/>','<path d="M0 -4.6L4.3 3.6H-4.3Z"/>','<path d="M0 -4.7L4.7 0L0 4.7L-4.7 0Z"/>'];
+function legend(id,showObs){
+ $(id).innerHTML=labels.map((label,i)=>i||showObs?'<span><svg aria-hidden="true" width="31" height="15" viewBox="0 0 31 15"><g fill="'+colors[i]+'"><path d="M0 7H31" stroke="'+colors[i]+'" stroke-width="2.5" stroke-dasharray="'+dash[i]+'"/><g transform="translate(15 7)">'+shapes[i]+'</g></g></svg>'+label+'</span>':'').join('');
+}
+function interactiveLegend(id,key,seq){
+ const legend=$(key);
+ for(const [idx,el] of Array.from(legend.children).entries()){
+   const index=seq[0]?idx:idx+1;
+   const button=document.createElement('button');
+   button.setAttribute('aria-pressed','false');
+   button.setAttribute('aria-label','Highlight '+labels[index]);
+   button.innerHTML=el.innerHTML;
+   el.replaceWith(button);
+   button.onclick=()=>{
+     const reset=button.getAttribute('aria-pressed')==='true';
+     for (const b of legend.children)b.setAttribute('aria-pressed',String(!reset&&button===b));
+     for (const line of $(id).querySelectorAll('[data-series]')){
+       line.style.opacity=reset||index===+line.dataset.series?1:0.12;
+     }
+   };
+ }
+}
+function table(id,header,lines,cols=['10/1','30/1','30/3']){
+ const headers=cols.map((n,i)=>'<th scope="col" class="m'+((cols.length>4||id==='stockChange'||id==='stocks'||id==='flows')?'x':i+3-cols.length)+'">'+n+'</th>').join('');
+ $(id).innerHTML='<div class="scroll"><table><thead><tr><th scope="col">'+header+'</th>'+headers+'</tr></thead><tbody>'+lines.map(([k,...v])=>'<tr><th scope="row">'+k+'</th>'+v.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function ticks(max){
+ const rough=(max||1)/4,p=Math.pow(10,Math.floor(Math.log10(rough)));
+ const step=[1,1.5,2,2.5,3,4,5,6,8,10].find(s=>s*p>=rough)*p;
+ return {step,top:step*Math.max(1,Math.ceil(max/step))};
+}
+function lines(seq,x,y,mini=false){
+ return [3,2,1,0].map(i=>{
+   const ys=seq[i]; if(!ys)return '';
+   const d=ys.map((v,j)=>x(j)+','+y(v)).join(' ');
+   const style=mini?['','5 2','','2 2'][i]:dash[i];
+   const width=mini?(i===0?2.1:1.65):(i===0?3.1:2.45);
+   let p='<polyline fill="none" stroke="'+colors[i]+'" stroke-width="'+width+'" stroke-dasharray="'+style+'" stroke-linecap="round" stroke-linejoin="round" points="'+d+'"/>';
+   if(!mini) p+=ys.map((v,j)=>'<g transform="translate('+x(j)+' '+y(v)+')" fill="'+colors[i]+'" stroke="white" stroke-width=".75">'+shapes[i]+'</g>').join('');
+   return '<g data-series="'+i+'">'+p+'</g>';
+ }).join('');
+}
+function plot(id,key,seq,dates,axis,unit,initial,caption,digits=2){
+ const elem=$(id),w=Math.max(275,Math.floor(elem.getBoundingClientRect().width)),h=w<450?230:264;
+ const n=dates.length,L=43,R=w-15,T=16,B=h-28;
+ const {step,top}=ticks(Math.max(...seq.flat().filter(v=>v!=null)));
+ const x=j=>L+j*(R-L)/(n-1),y=v=>B-(B-T)*v/top;
+ legend(key,seq[0]!=null);
+ let grid='';
+ for(let i=0;i<=Math.round(top/step);i++){
+   const v=i*step;
+   grid+='<path d="M'+L+' '+y(v)+'H'+R+'" stroke="#dce6e7"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+Number(v.toPrecision(4))+'</text>';
+ }
+ axis.forEach((t,j)=>{
+   if(n>12){if(j%(w<470?5:3)!==0)return}
+   else if(w<490 && n>7 && j%2===1)return;
+   const s=w<470&&n===7?t.split(' ')[0]:t;
+   grid+='<text x="'+x(j)+'" y="'+(B+20)+'" text-anchor="'+(j===n-1?'end':j===0?'start':'middle')+'">'+s+'</text>';
+ });
+ const mark=n===7?'<rect x="'+(x(3)-(R-L)/18)+'" width="'+((R-L)/9)+'" y="'+T+'" height="'+(B-T)+'" fill="#f1f6f6"/>':'';
+ elem.innerHTML='<svg role="img" aria-label="'+caption+' in '+unit+'" viewBox="0 0 '+w+' '+h+'">'+mark+grid+'<line id="'+id+'Line" y1="'+T+'" y2="'+B+'" stroke="#596f74" stroke-dasharray="4 3"/>'+lines(seq,x,y)+'</svg><input aria-label="'+caption+' sample" type="range" min="0" max="'+(n-1)+'" value="'+initial+'"><div class="read" aria-live="polite"></div>';
+ interactiveLegend(id,key,seq);
+ const svg=elem.querySelector('svg'),slider=elem.querySelector('input');
+ function move(j){
+   const line=$(id+'Line');line.setAttribute('x1',x(j));line.setAttribute('x2',x(j));
+   const text=dates[j]+' · '+unit;
+   slider.value=j;slider.setAttribute('aria-valuetext',text);
+   const cols=seq.map((s,i)=>s?'<div style="border-color:'+colors[i]+'"><small>'+['Observed','10/1','30/1','30/3'][i]+'</small><b>'+format(s[j],digits)+'</b></div>':'').join('');
+   elem.querySelector('.read').innerHTML='<strong>'+text+'</strong><div class="values" style="grid-template-columns:repeat('+(seq[0]?4:3)+',minmax(0,1fr))">'+cols+'</div>';
+ }
+ function point(e){
+  const box=svg.getBoundingClientRect(),z=(e.clientX-box.left)*w/box.width;
+  move(Math.max(0,Math.min(n-1,Math.round((z-L)*(n-1)/(R-L)))));
+ }
+ slider.oninput=()=>move(+slider.value);
+ svg.onpointermove=e=>{if(e.pointerType==='mouse'||e.buttons)point(e)};
+ svg.onclick=point;move(initial);
+}
+function floodList(){
+ const group=selected();
+ return data.floods.filter(f=>{
+   const m=+f.date.slice(5,7);
+   switch(group){
+    case 'October':return m===10;
+    case 'November':return m===11;
+    case 'Autumn':return m===10||m===11;
+    case 'Autumn unflagged':return (m===10||m===11)&&!f.estimated;
+    case 'Spring':return m>=3&&m<=5;
+    default:return true;
+   }
+ });
+}
+function series(runs,k){
+ const flow=k==='q'||k==='total';
+ const transform=seq=>k==='total'?seq.map((v,i)=>sum(seq.slice(0,i+1))*.0864):seq;
+ return [flow?transform(runs[0].map(p=>p.obs)):null,...runs.map(r=>transform(r.map(p=>p[k==='total'?'q':k])))];
+}
+const unit=k=>k==='q'?'m³/s':k==='total'?'million m³':['store','remaining','swe'].includes(k)?'mm':'mm/day';
+function showEvent(j=3){
+ const f=getEvent(),k=$('metric').value,stats=f.stats,d=$('pick');
+ const desc=$('metric').selectedOptions[0].text;
+ $('selectedTitle').textContent=fullDate(f.date)+' · '+desc+' ('+unit(k)+')';
+ $('flag').textContent=f.estimated?f.estimated+' estimated gauge days':'';
+ $('prev').disabled=d.selectedIndex<=0;$('next').disabled=d.selectedIndex===d.options.length-1;
+ plot('week','mainKey',series(f.runs,k),f.days.map(fullDate),f.days.map(day),unit(k),j,desc);
+ $('hint').textContent=(k==='q'?'Each point is a daily mean. ':k==='total'?'Running volume from the first day of the week. ':'Simulated basin mean. ' )+'The band marks the gauge peak. Hover, tap or use the slider. Select a legend entry to isolate a curve or restore all.';
+ const metric=(text,key,ref=undefined,fn=v=>format(v))=>[text,ref===undefined?'—':fn(ref),...rows(stats,key,fn)];
+ table('stats','Measure',[
+  metric('Peak date · m³/s','same',peak(f)),
+  metric('7-day volume · mm','gauge',stats[0].obs_mm,num),
+  ['Volume bias','—',...stats.map(s=>pct(100*(s.gauge/s.obs_mm-1)))],
+  ['Next 3 days · mm',num(volumeToDepth(stats[0].obs3)),...stats.map(s=>num(volumeToDepth(s.sim3)))],
+  ['Peak timing','—',...stats.map(s=>['−1 d','Same','+1 d'][s.lag+1])],
+  metric('Daily MAE · m³/s','mae')
+ ],['Gauge','10/1','30/1','30/3']);
+ $('note').textContent='Peak date uses the same day as the gauge. Timing uses the largest daily flow within ±1 day. MAE is mean absolute error.';
+ table('path','mm over basin',[
+  ['Surface',...rows(stats,'surface')],['Lateral',...rows(stats,'lateral')],['Spring + overflow',...stats.map(s=>num(s.base+s.spill))],
+  ['Net routing',...rows(stats,'routing',v=>sign(v,2))],['Outlet',...rows(stats,'gauge')]
+ ]);
+ document.querySelectorAll('.tile').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.day===f.date)));
+}
+function gallery(){
+ let list=floodList();
+ const spread=f=>Math.max(...f.stats.map(s=>s.gauge))-Math.min(...f.stats.map(s=>s.gauge));
+ switch($('sort').value){
+  case 'response':list.sort((a,b)=>spread(b)-spread(a));break;
+  case 'size':list.sort((a,b)=>peak(b)-peak(a));break;
+  default:list.sort(byDate);
+ }
+ $('tilesTitle').textContent=selected()+' · '+list.length+' flood weeks';
+ legend('galleryKey',true);
+ const max=f=>Math.max(...series(f.runs,'q').flat());
+ const ceiling=Math.max(...list.map(max));
+ $('tiles').innerHTML=list.map(f=>{
+    const top=$('scale').value==='shared'?ceiling:max(f);
+    const line=lines(series(f.runs,'q'),j=>4+j*30,v=>77-71*v/top,true);
+    return '<button class="tile" data-day="'+f.date+'" aria-pressed="'+(getEvent().date===f.date)+'">'+fullDate(f.date)+(f.estimated?' *':'')+'<span>'+format(peak(f),1)+' m³/s</span><svg aria-hidden="true" viewBox="0 0 188 82"><path d="M4 77H184M94 4V77" stroke="#bacbd0" stroke-dasharray="3 3"/>'+line+'</svg><small>Scale 0–'+format(top,1)+' m³/s</small></button>';
+ }).join('');
+}
+function drawSources(){
+ const k=$('phase').value;
+ const accept=t=>({all:true,rise:t.offset<0,peak:t.offset===0,fall:t.offset>0})[k];
+ const rows=models.map(m=>{
+   const t=groupRows('composite').filter(r=>r.model===m&&accept(r));
+   const total=key=>sum(t.map(r=>r[key]));
+   const parts=[total('surface'),total('lateral'),total('base')+total('spill')];
+   return {parts,enter:sum(parts),out:total('gauge'),obs:volumeToDepth(total('obs')*86400)};
+ });
+ const obs=rows[0].obs, max=1.06*Math.max(obs,...rows.flatMap(t=>[t.enter,t.out]));
+ const width=v=>100*v/max+'%';
+ $('strips').innerHTML=rows.map((r,i)=>{
+   const parts=r.parts.map((v,j)=>'<i class="'+['surf','lat','spring'][j]+'" style="width:'+width(v)+'" title="'+format(v)+' mm"></i>').join('');
+   return '<div class="striprow"><strong>'+models[i].replace('_','/')+'</strong><div class="strip" aria-hidden="true">'+parts+'<i class="outlet" style="left:'+width(r.out)+'"></i><i class="gauge" style="left:'+width(obs)+'"></i></div><strong>'+num(r.out)+' mm</strong></div>';
+ }).join('');
+ $('sourceNote').textContent='The gauge averaged '+num(obs)+' mm over this interval. Bars add up channel inputs. Diamonds and right-hand totals show simulated discharge after routing.';
+ table('breakdown','Mean mm',rows.map((r,i)=>[models[i].replace('_','/'),...r.parts.map(t=>num(t)),num(r.enter),sign(r.out-r.enter,2),num(r.out),num(obs)]),['Surface','Lateral','Spring + overflow','Total inputs','Net routing','Outlet','Gauge']);
+}
+function comparison(j=3){
+ drawSources();
+ const a=groupRows('groups'),n=a[0].count,g=selected();
+ $('groupTitle').textContent=g+' · '+n+' flood weeks';
+ const dates=['−3 days','−2 days','−1 day','Observed peak','+1 day','+2 days','+3 days'];
+ const curves=models.map(m=>groupRows('composite').filter(t=>t.model===m));
+ plot('mean','meanKey',series(curves,'q'),dates,['−3','−2','−1','0','+1','+2','+3'],'m³/s',j,'Group mean hydrograph');
+ const row=(label,k,fn=num)=>[label,...rows(a,k,fn)];
+ table('performance','Pooled events',[
+  row('Week volume bias','volume_pct',pct),row('Peak date bias','same_pct',pct),
+  row('Next 3 days bias','recession_pct',pct),row('Daily MAE · m³/s','mae',v=>format(v)),
+  row('Peak on observed day','on_day',String),row('One day early','early',String),row('One day late','late',String),
+  row('Misses within ±1 day','misses',String),row('Days ≥ ½ gauge peak','sim_days',v=>format(v))
+ ]);
+ table('flux','mm over basin',[
+  row('Opening pore space','space'),row('Precipitation','P'),row('Change in soil water','soil_change'),row('Bottom recharge','recharge'),
+  row('Surface input','surface'),row('Lateral input','lateral'),row('Spring input','base'),row('Overflow','spill'),row('Net routing','routing',v=>sign(v,2)),
+  row('Outlet volume','delivery_mm',v=>num(v/n)),['Gauge volume',...a.map(t=>num(t.observed_mm/n))]
+ ]);
+ table('wins','Compared with 10/1',[['Week volume','closer_volume'],['Peak date','closer_peak'],['Daily MAE','closer_daily'],['Shape','closer_shape']].map(([l,k])=>[l,...a.slice(1).map(r=>r[k]+' / '+n)]),['30/1','30/3']);
+ const bounds=groupRows('paired').filter(r=>r.ref==='10_1'&&r.measure==='volume');
+ table('range','Trial',bounds.map(r=>[r.arm.replace('_','/'),sign(r.delta,2),sign(r.low,2),sign(r.high,2)]),['Change','2.5%','97.5%']);
+}
+function refill(){
+ const f=floodList().sort(byDate);
+ $('topTitle').textContent=({'Autumn unflagged':'Autumn without estimated days','All seasons':'All seasons'}[selected()]||selected())+' · '+f.length+' flood hydrographs';
+ const old=$('pick').value;
+ $('pick').innerHTML=f.map(e=>'<option value="'+e.date+'">'+fullDate(e.date)+(e.estimated?' *':'')+'</option>').join('');
+ $('pick').value=f.some(e=>e.date===old)?old:f.slice().sort((a,b)=>peak(b)-peak(a))[0].date;
+ showEvent();gallery();comparison();
+}
+function season(){
+ const a=data.seasons.filter(t=>t.group===$('season').value);
+ table('seasonal','Mean mm per period',[
+  ['Surface',...rows(a,'surface')],['Lateral',...rows(a,'lateral')],['Spring',...rows(a,'base')],['Overflow',...rows(a,'spill')],
+  ['Net routing',...rows(a,'routing',v=>sign(v,2))],['Outlet',...rows(a,'gauge')],['Observed',...rows(a,'obs')]
+ ]);
+}
+function monthly(j=0){
+ const k=$('seasonMetric').value;
+ plot('months','monthKey',series(data.monthly,k),names,names,unit(k),j,'Monthly '+$('seasonMetric').selectedOptions[0].text);
+}
+function yearly(){
+ const s=data.scores;
+ const row=(l,k,fn=pct)=>[l,...rows(s,k,fn)];
+ table('scores','Matched days',[
+  row('NSE','nse',v=>format(v,3)),row('KGE','kge',v=>format(v,3)),row('Volume bias','bias_pct'),
+  row('October bias','Oct_pct'),row('November bias','Nov_pct'),row('Mar–May bias','MAM_pct'),
+  row('Jul–Sep bias','summer_pct'),row('Summer low · m³/s','low_q',v=>format(v,3)),
+  row('Spring decline','MAM_rec_q',v=>num(100*(1-v))+'%'),row('Daily MAE · m³/s','mae',v=>format(v,3))]);
+ $('recession').textContent='The gauge averaged '+format(s[0].low_obs,3)+' m³/s in the selected low weeks. Median observed spring decline was '+num(100*(1-s[0].MAM_rec_obs))+'% across '+s[0].MAM_declines+' overlapping windows.';
+ const b=data.annual;
+ table('annual','mm/year unless noted',[
+  ['Precipitation','P'],['ET','ET'],['Surface','surface'],['Lateral','lateral'],['Bottom recharge','recharge'],['Spring','base'],['Deep seepage','seep'],['Outlet','gauge'],['30 Sep soil water · mm','store_09-30']
+ ].map(([l,k])=>[l,...rows(b,k)]));
+ table('checks','Full 24 years',[
+  ['Days',...rows(data.audit,'days',String)],['Max |daily water residual| · m³',...rows(data.audit,'max_basin_m3',v=>format(v,4))],
+  ['Cumulative signed residual · m³',...rows(data.audit,'sum_basin_m3',v=>sign(v,3))]
+ ]);
+ season();monthly();
+}
+const fields={
+  P:'Precipitation',liquid:'Rain + melt',surface:'Surface runoff',lateral:'Lateral flow',hydro:'Surface + lateral',recharge:'Soil recharge',ET:'Total ET',plant:'Plant ET',soil_evap:'Soil evaporation',interception_evap:'Residue evaporation',bed:'Channel recharge',base:'Spring return',spill:'Overflow',seep:'Deep seepage',routing:'Net routing',gauge:'Outlet discharge',
+  store:'Soil water',remaining:'Vacant pore space',swe:'Snow water',ice:'Ice in soil',interception:'Interception',groundwater:'Shallow + queued',
+  soil_change:'Soil water',swe_change:'Snow water',gw_change:'Shallow + queued',interception_change:'Interception'
+};
+function samplePlot(j){
+ const period=$('period').value,ref=models.indexOf($('reference').value),metric=$('effectMetric').value;
+ const series=models.map(m=>data.samples.filter(t=>t.period===period&&t.model===m));
+ const axis=series[0].map(t=>t.last.slice(0,4));
+ const dates=series[0].map(t=>fullDate(t.first)+' – '+fullDate(t.last));
+ const values=series.map(r=>r.map(t=>t[metric]));
+ const candidates=ref===0?[1,2]:[2];
+ const change=candidates.map(i=>values[i].map((v,k)=>v-values[ref][k]));
+ const worst=change.at(-1).map(Math.abs);
+ if(j===undefined)j=worst.indexOf(Math.max(...worst));
+ plot('samples','sampleKey',[null,...values],dates,axis,'mm',j,$('effectMetric').selectedOptions[0].text);
+ $('sampleNote').textContent='Differences in '+$('effectMetric').selectedOptions[0].text.toLowerCase()+' relative to '+labels[ref+1]+' over '+axis.length+' matched periods. The initial selection shows the largest absolute change for 30/3.';
+ const stats=[['Mean change · mm',v=>sign(sum(v)/v.length,2)],['Minimum · mm',v=>sign(Math.min(...v),2)],['Maximum · mm',v=>sign(Math.max(...v),2)],['Periods lower',v=>v.filter(t=>t<0).length],['Periods higher',v=>v.filter(t=>t>0).length]];
+ table('sampleRange','Change',stats.map(([name,fn])=>[name,...change.map(fn)]),candidates.map(i=>labels[i+1]));
+}
+$('effectMetric').onchange=()=>samplePlot();
+function effects(){
+ samplePlot();
+ const selected=$('period').value,ref=$('reference').value;
+ const t=Object.fromEntries(data.effects.filter(v=>v.period===selected).map(v=>[v.term,v]));
+ const delta=(r,m)=>r[m]-r[ref];
+ const trials=ref==='10_1'?models.slice(1):models.slice(2);
+ const badge=m=>m.replace('_','/');
+ $('scope').textContent=({'Calendar year':'22 full calendar years, 1982–2003.','Autumn floods':'23 seven-day windows centered on October and November gauge peaks.','Summer low weeks':'22 weeks selected by the lowest observed July–September seven-day mean in each year.'}[selected]||'20 seasonal totals over complete water years ending 1983–2002.')+' Changes use '+badge(ref)+' as the reference. Positive values indicate more water in that term.';
+ const bars=['surface','lateral','hydro','recharge','ET','base','seep','gauge'];
+ const peak=Math.max(.001,...bars.flatMap(k=>trials.map(m=>Math.abs(delta(t[k],m)))));
+ $('effectbars').innerHTML='<div class="legend">'+trials.map(m=>'<span style="color:'+colors[models.indexOf(m)+1]+'">'+(m==='30_1'?'▲':'◆')+' '+badge(m)+' minus '+badge(ref)+'</span>').join('')+'</div>'+bars.map(k=>{
+   const lines=trials.map(m=>{
+    const value=delta(t[k],m),z=50*value/peak,col=colors[models.indexOf(m)+1];
+    return '<div class="delta"><i style="background:'+col+';left:'+Math.min(50,50+z)+'%;width:'+Math.abs(z)+'%"></i></div>';
+   });
+   const vals=trials.map(m=>'<div style="color:'+colors[models.indexOf(m)+1]+'">'+(m==='30_1'?'▲ ':'◆ ')+difference(delta(t[k],m))+'</div>');
+   return '<div class="effect"><b>'+fields[k]+'</b><div>'+lines.join('')+'</div><div class="numbers">'+vals.join('')+'</div></div>';
+ }).join('');
+ function difference(v){return Math.abs(v)<0.005?'0.00':sign(v,2)}
+ function matrix(id,keys){
+  const cols=['10/1','30/1','30/3',...trials.map(m=>'Δ '+badge(m))];
+  table(id,'Term',keys.map(k=>[fields[k],...models.map(m=>format(t[k][m])),...trials.map(m=>difference(delta(t[k],m)))]),cols);
+  $(id).querySelectorAll('tbody tr').forEach((row,i)=>{
+    trials.forEach((m,j)=>{const v=delta(t[keys[i]],m);if(Math.abs(v)>=.005)row.cells[j+4].className=v>0?'gain':'loss'});
+  });
+ }
+ matrix('flows',['P','liquid','surface','lateral','hydro','ET','plant','soil_evap','interception_evap','recharge','bed','base','spill','seep','routing','gauge']);
+ matrix('stocks',['store','remaining','ice','swe','interception','groundwater']);
+ matrix('stockChange',['soil_change','swe_change','interception_change','gw_change']);
+}
+$('period').innerHTML=[...new Set(data.effects.map(t=>t.period))].map(v=>'<option>'+v+'</option>').join('');
+$('period').onchange=$('reference').onchange=effects;
+$('effectsCSV').onclick=()=>{
+ const header=Object.keys(data.effects[0]);
+ csvFile(header,data.effects.map(r=>header.map(k=>r[k])),'water-balance');
+};
+function download(floods,name){
+ const vars=['q','surface','lateral','base','spill','routing','gauge','store','remaining','recharge','swe','P'];
+ const header=['peak_date','date','relative_day','observed_m3_s','estimated',...models.flatMap(m=>vars.map(k=>k+'_'+m+(k==='q'?'_m3_s':'_mm')))];
+ const records=floods.flatMap(f=>f.days.map((day,j)=>[f.date,day,j-3,f.runs[0][j].obs,f.runs[0][j].estimated,...f.runs.flatMap(r=>vars.map(k=>r[j][k]))]));
+ csvFile(header,records,name);
+}
+function csvFile(header,records,name){
+ const url=URL.createObjectURL(new Blob([[header,...records].map(r=>r.join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='cedar-'+name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('phase').onchange=drawSources;
+$('pool').onchange=refill;
+$('metric').onchange=$('pick').onchange=()=>showEvent();
+$('prev').onclick=()=>{$('pick').selectedIndex--;showEvent()};
+$('next').onclick=()=>{$('pick').selectedIndex++;showEvent()};
+$('tiles').onclick=e=>{
+ const b=e.target.closest('[data-day]');if(!b)return;
+ $('pick').value=b.dataset.day;$('metric').value='q';showEvent();$('pick').focus({preventScroll:true});$('event').scrollIntoView();
+};
+$('scale').onchange=$('sort').onchange=gallery;
+$('seasonMetric').onchange=()=>monthly();$('season').onchange=season;
+$('download').onclick=()=>download([getEvent()],getEvent().date);
+$('export').onclick=()=>download(floodList(),selected().replaceAll(' ','-'));
+refill();yearly();effects();
+let resizing;
+window.addEventListener('resize',()=>{
+ clearTimeout(resizing);
+ resizing=setTimeout(()=>{
+  const pos=id=>+$(id).querySelector('input').value;
+  showEvent(pos('week'));comparison(pos('mean'));monthly(pos('months'));samplePlot(pos('samples'));
+ },100);
+});
+</script></body></html>

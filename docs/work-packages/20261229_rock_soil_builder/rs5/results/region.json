@@ -1,0 +1,73 @@
+{
+  "BL": {
+    "armored": 37,
+    "bedrock": 3321675.0,
+    "export_blocked": 484,
+    "export_boundary": 5,
+    "exported": 112,
+    "full": 0,
+    "hills": 601,
+    "m2": 26578800,
+    "mixed": 1432,
+    "ofes": 2335,
+    "ordered_soil_digests": "6ec4d24c4906715ef32d83352b2ac4de9a148297a7b765383df587131ef57a02",
+    "parquet": "9519be0a0a6fb3032e7162f199392e3a1ccec1ee1d2c6997ad3caeb4d401941f",
+    "positive": 1760,
+    "proxy_leader": 12,
+    "rubble": 52218.0,
+    "source": {
+      "dem/wbt/subwta.tif": "fa98caffd8d86957698aa6894dd7c88784b048596bb8313e4a78d3de301dad44",
+      "landuse.nodb": "7744076c171937fde77531dcd91bb6b57002c69b45fe1b148ce098ac53076e3a",
+      "soils/soils.parquet": "e86ab11758c21e28329eb94ac8e8e31e6d119652c2dd009c71a75d76634bba44",
+      "soils/ssurgo.tif": "28c644eb89097f2a36c2e54b847a2678cf4b423fa39f099d382a9ed8a08199ae",
+      "watershed/hillslopes.parquet": "3c2c6e7eb2362ab78f91d2e4298a40b864d8e0a92eeb42c6763181c027f803af",
+      "watershed/mofe.tif": "f27e6abd289cda33750cb280f9b389df3ae5734bf3f78500ccf81a60f9744c97"
+    },
+    "specialized": 2327
+  },
+  "CE": {
+    "bedrock": 1540125.0,
+    "export_blocked": 835,
+    "exported": 29,
+    "full": 0,
+    "hills": 864,
+    "m2": 19258300,
+    "mixed": 1025,
+    "ofes": 1904,
+    "ordered_soil_digests": "892d1b2d511bbb9f9647729fce1d7923a47efbd8008a6efa0fa86d9742cbe224",
+    "parquet": "466c3765c1b7adb661ae1a81bf54fdb9c5d3720e1f8e0903bf5e04e20cf091ef",
+    "positive": 1874,
+    "proxy_leader": 1,
+    "rubble": 646689.0,
+    "source": {
+      "dem/topaz/SUBWTA.ARC": "d97a87c6ad1c098b6416929040d060e00c9f8dad88e84381919cd60e57be1201",
+      "landuse.nodb": "de53f21388292e2b4ccfa6515dcb16a29d4230cc732844546ca9db56cd395e5c",
+      "soils/soils.parquet": "e8cc929dd9801c2ad52263821112b83adddadcca6fce8c974098c26223d8b6e2",
+      "soils/ssurgo.tif": "0d25c1fd09e33030150371ef60296fcafbff1e5d73477d0e6e56fa2e7f5029ad",
+      "watershed/hillslopes.parquet": "d2e58cd955f5fc5189abe5603686c8a50e3831d6376bf3c56dacceb3ea5915ba",
+      "watershed/mofe.tif": "8545bcea8bcd24c925a1fb4df3897584e7dcec0eebf1600438d4caf579dfd87a"
+    },
+    "specialized": 1904
+  },
+  "subset": "404847e9d05a61bdb1d9f14fa0d8ff9a3bc63a3244d441790bc307281a12b08b",
+  "survey": {
+    "calls": [
+      "metadata",
+      "survey",
+      "metadata"
+    ],
+    "catalog": "99ee47214eb8e3ce83ed6d7132c43a532224247d4b8fe128a81f4a63c3d45c8d",
+    "counts": {
+      "chfrags": 2198,
+      "chorizon": 1036,
+      "chtexture": 2046,
+      "chtexturegrp": 2043,
+      "chtexturemod": 2052,
+      "component": 275,
+      "corestrictions": 119,
+      "legend": 5,
+      "mapunit": 49
+    },
+    "digest": "bc7f596a1eb6bf7291bb99bce923ea59d2f798128cecf558446f088b304f5e55"
+  }
+}

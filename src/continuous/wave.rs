@@ -121,9 +121,36 @@ struct Interval {
 }
 
 /// A single mesh and mixing policy apply for the whole OFE day.
+// Distributed sediment uses the clock and direct water at the toe. Keep
+// dt explicitly. Subtracting rounded absolute endpoints can change it.
+#[derive(Clone, Copy)]
+pub(super) struct Face {
+    pub start: f64,
+    pub end: f64,
+    pub dt: f64,
+    pub depth: f64,
+}
+
+impl Steps {
+    pub fn replay(&self) -> impl Iterator<Item = (Face, Option<Step<'_>>)> {
+        let outlet = self.faces.iter().map(|&f| (f, None));
+        let full = self.strip_records().map(|s| {
+            let face = Face {
+                start: s.start,
+                end: s.end,
+                dt: s.dt,
+                depth: s.outlet_depth(),
+            };
+            (face, Some(s))
+        });
+        outlet.chain(full)
+    }
+}
+
 /// Store each strip field in step order without per-step allocations.
 #[derive(Default)]
 pub(super) struct Steps {
+    pub faces: Vec<Face>,
     cells: usize,
     intervals: Vec<Interval>,
     strips: Vec<Strip>,
@@ -149,10 +176,15 @@ impl Steps {
     }
 
     pub fn len(&self) -> usize {
-        self.intervals.len()
+        self.intervals.len() + self.faces.len()
     }
 
     pub fn iter(&self) -> impl ExactSizeIterator<Item = Step<'_>> + DoubleEndedIterator {
+        assert!(self.faces.is_empty(), "strip consumer needs full recording");
+        self.strip_records()
+    }
+
+    fn strip_records(&self) -> impl ExactSizeIterator<Item = Step<'_>> + DoubleEndedIterator {
         self.intervals.iter().enumerate().map(|(i, t)| {
             let range = i * self.cells..(i + 1) * self.cells;
             Step {

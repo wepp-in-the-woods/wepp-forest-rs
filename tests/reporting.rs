@@ -34,6 +34,7 @@ unit_system="metric"
 hillslope_id={id}
 years=1
 water_balance="{mode}"
+distributed_hydrology = false
 [inputs]
 management="p11.man"
 slope="p11.slp"
@@ -42,6 +43,7 @@ soil="p11.sol"
 pmetpara="pmetpara.txt"
 {gw}
 [inputs.snow]
+precipitation_phase = "legacy_rst"
 rst=-2.0
 newsnw=100.0
 ssd=250.0

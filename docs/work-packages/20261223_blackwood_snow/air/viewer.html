@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackwood snowpack · Daily and hourly air at four stations</title>
+<meta name="wepp-study" content="25 December 2026 · Forest ef58062a · CLIGEN b63800b · Four SNOTEL stations · Water years 1983–2025">
+<style>@@THEME@@
+@@STYLE@@</style></head>
+<body>
+<div class="mast"><div class="wrap"><a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span><a href="#record">43-year comparison</a><a href="#methods">Methods</a></div></div>
+<main class="wrap">
+<div class="kicker">Snow investigation &nbsp; / &nbsp; 25 December 2026 &nbsp; / &nbsp; Sierra Nevada</div>
+<h1>Does hourly temperature improve snowpack estimates?</h1>
+<p class="lead">At four SNOTEL stations, smoothed daily temperatures gave lower mean absolute error in snow water equivalent (SWE) under both phase rules. Ward Creek in 2022 shows why individual winters can tell a different story.</p>
+<div class="controls">
+<label>Station<select id="site"></select></label>
+<label>Phase rule<select id="phase"><option value="rst">RST · −1.5 °C</option><option value="hp">Harder–Pomeroy · 0 °C offset</option></select></label>
+<div><label for="year">Water year</label><div class="row"><button id="back" aria-label="Previous water year">‹</button><select id="year"></select><button id="next" aria-label="Next water year">›</button></div></div>
+<button id="export">Download year CSV ↓</button>
+</div>
+<section class="season">
+<div class="bar"><h2 id="title"></h2><div class="toggle" id="metrics"><button data-k="s">SWE</button><button data-k="d">Snow depth</button><button data-k="e">SWE error</button></div></div>
+<div class="legend"><b class="key obs">SNOTEL</b><b class="key daily">Daily smoothed</b><b class="key embedded">ERA5-Land hourly</b><span id="tag"></span></div>
+<div id="plot"></div>
+<div class="cursor"><button id="peak">Observed peak</button><input aria-label="Selected day" id="day" type="range" min="0" value="0"><button id="april">April 1</button></div>
+<div id="readout" aria-live="polite"></div>
+<div class="note" id="notice"></div>
+<div class="bar"><h3>Accumulation and depletion</h3><span class="note">Select a date to inspect the chart</span></div>
+<div class="overflow"><table id="detail"></table></div>
+<p class="note">Accumulation error covers October 1 through the observed peak. Depletion error covers the rest of the water year, including bare days. Each is a mean absolute error (MAE) in mm SWE. The dates track each series’ own maximum, first fall to half that maximum and first subsequent zero.</p>
+</section>
+<section><div class="bar"><h2 id="historyTitle"></h2><label class="choice">Compare<select id="score"><option value="mae">Full-year SWE MAE</option><option value="rise">Accumulation MAE</option><option value="fall">Depletion MAE</option></select></label></div>
+<p id="wins"></p><div id="history"></div><div class="bar note"><span>Shorter bars mean smaller error. Select a year to update the season above.</span><button id="jump">View selected winter ↑</button></div>
+</section>
+<section id="record"><div class="bar"><h2>All four stations · 1983–2025</h2><button id="exportScores">Download scores ↓</button></div>
+<p id="overall"></p><div class="split"><div><div class="overflow"><table id="all"></table></div>
+<p class="note">Each station has equal weight. Negative peak bias means too little stored water. First zero gives the mean date error in days. Positive values mean late disappearance. NSE is daily Nash–Sutcliffe efficiency. Depth error uses available daily observations only. Choose a station from the table or map.</p>
+<div class="inset"><h3>Where the averages hide errors</h3>
+<p>Harder–Pomeroy with hourly air reduced accumulation error from 229.8 to 226.3 mm, but depletion error rose from 426.8 to 433.6 mm. The pack started depletion with excess water. A late first zero alone cannot establish whether melt was too slow.</p>
+<p>RST with daily air averaged just +20 mm of peak bias. Overprediction at Ward Creek and Rubicon partly offset underprediction at Palisades Tahoe.</p></div>
+</div><div><div id="map"></div><small>Blackwood basin outlined · USGS 3DEP relief · North up</small></div></div>
+<h3 id="changeTitle"></h3>
+<div class="overflow"><table id="changes"></table></div>
+<p class="note">Changes are hourly minus daily mean absolute SWE error. Negative values favor hourly air. Intervals resample 43 whole winters together across sites, 10,000 times. These describe sensitivity to the years included. Shared site biases and persistent errors can remain.</p></section>
+<section id="methods"><h2>How to read this experiment</h2>
+<div class="methods"><div><h3>Matched station weather</h3><p>One level test plot per station, with the same Blackwood forest cover and soil. The stations supply observations and coordinates. These plots cannot predict basin discharge. Both runs use identical nearest-pixel gridMET daily weather, precipitation ×1.20 and CLIGEN storms. The daily profile uses the Forest smoothed default. CLIGEN constrains the experimental hourly ERA5-Land profile to the same daily limits in v3.</p></div>
+<div><h3>What the comparison measures</h3><p>Full simulations begin in 1980. Scoring spans 43 October–September water years, with zero snow and edited values retained. SNOTEL depth starts in 2002 or 2003. Grid cells cover much larger areas than snow pillows. Reporting times can differ. A first zero can precede a later storm. Small rounding differences can move the date of a nearly flat peak.</p></div>
+<div><h3>What stayed fixed</h3><p>Forest ef58062a · CLIGEN b63800b. Distributed hydrology is primary and standard verifies each case. Harder–Pomeroy uses MELODIST H4 humidity from the same daily RH extrema in both runs. RST uses the S12 threshold. No station refit. The observations test snow storage and depth, without directly identifying snowfall, melt or discharge.</p></div>
+<div><h3>Rubicon input check</h3><p>Five days already had reversed temperature bounds in the gridMET NetCDF files, upstream of this analysis. The separate wepppyo3 PRISM revision bug cannot explain these pairs. This study read gridMET directly. All primary runs used the midpoint. Swapping the bounds in full replays instead changed daily SWE by less than 0.113 mm. Select a date below to inspect the record. The CSV flags these days.</p><table id="fixes"><thead><tr><th>Date</th><th>Tmin (K)</th><th>Tmax (K)</th><th>Midpoint (K)</th></tr></thead><tbody>@@FIXES@@</tbody></table></div></div>
+<p class="note">Source data from USDA NRCS SNOTEL, gridMET and ERA5-Land via Open-Meteo. Map from the Blackwood station study. <a href="README.md">Methods and reproducible results</a> · <a href="../package.md">Work package</a></p>
+</section>
+</main>
+<script type="application/json" id="intervals">@@INTERVALS@@</script>
+<script type="application/json" id="scores">@@SCORES@@</script>
+<script type="application/json" id="geo">@@GEO@@</script>
+<script type="application/json" id="series">@@SERIES@@</script>
+<script>@@JS@@</script>
+</body></html>

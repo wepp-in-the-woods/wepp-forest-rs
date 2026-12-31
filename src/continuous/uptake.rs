@@ -41,14 +41,20 @@ pub(super) fn evaporation(
         / (dlt + gma * (1. + 0.34 * wind));
     let adjust =
         (0.04 * (wind - 2.) - 0.004 * (ed / vapor(hi) * 100. - 45.)) * pow(plant.height / 3., 0.3);
-    let kcbadj = if plant.lai > 0. && plant.root > 0. {
+    let kcbadj = if plant.lai > 0. && (layers.is_empty() || plant.root > 0.) {
         kcb + adjust
     } else {
         0.
     };
     let shade = exp(-0.45 * plant.lai);
     let etke = if kcbadj > 0. { kcbadj * shade } else { 1.2 };
-    let l = &layers[0];
+    let Some(l) = layers.first() else {
+        // Retain canopy demand without any mineral withdrawal.
+        return (
+            eto as Depth * (kcbadj as Depth * (1. - shade as Depth)) * 0.001,
+            resint,
+        );
+    };
     // EVAPPM integrates the top 100 mm. Keep the thickness factors
     // separate even when the first layer spans exactly this depth.
     const EPDP: Depth = 0.1;
@@ -111,7 +117,7 @@ pub(super) fn water_use(
     intercepted: Depth,
     crop_tolerance: f64,
 ) -> PlantWaterUse {
-    if ep <= 0. || plant.root <= 0. {
+    if layers.is_empty() || ep <= 0. || plant.root <= 0. {
         // WATBAL clears PINTLV before dispatch. Only a wet canopy
         // enters the interception balance when SWU is bypassed.
         let (et, carry) = if intercepted > 0. {

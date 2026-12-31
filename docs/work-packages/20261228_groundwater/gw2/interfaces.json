@@ -1,0 +1,39 @@
+{
+  "tables": {
+    "projection": {
+      "file":"H<ID>.recharge.parquet",
+      "key":["hillslope_id","date"],
+      "fields":[["hillslope_id","u32"],["date","date32"],["kind","u8"],["surface_m3","f64"],["lateral_m3","f64"],["tile_m3","f64"],["bottom_drainage_m3","f64"],["sediment_kg","f64"],["class_kg","f64[5]"]]
+    },
+    "ledger": {
+      "file":"reach_groundwater.parquet",
+      "key":["date","reach_id"],
+      "fields":[["date","date32"],["reach_id","u32"],["capacity_m3","f64"],["opening_shallow_m3","f64"],["opening_spill_m3","f64"],["hill_recharge_m3","f64"],["channel_recharge_m3","f64"],["spring_m3","f64"],["spill_admitted_m3","f64"],["deep_seepage_m3","f64"],["channel_intake_m3","f64"],["channel_soil_return_m3","f64"],["closing_shallow_m3","f64"],["closing_spill_m3","f64"],["shallow_residual_m3","f64"]]
+    },
+    "gauge": {
+      "file":"gauge_groundwater.parquet",
+      "key":["date"],
+      "fields":[["date","date32"],["basin_area_m2","f64"],["opening_aquifer_m3","f64"],["deep_seepage_m3","f64"],["closing_aquifer_m3","f64"],["aquifer_residual_m3","f64"],["routed_m3","f64"],["regional_gain_m3","f64"],["gauge_m3","f64"],["routed_peak_m3_s","f64"],["gauge_peak_m3_s","f64"],["sediment_kg","f64"],["class_kg","f64[5]"],["concentration_mg_l","f64?"],["mass_without_water","bool"],["gauge_residual_m3","f64"],["basin_residual_m3","f64"]]
+    },
+    "interval": {
+      "file":"gauge_interval.parquet",
+      "key":["date","start_s"],
+      "fields":[["date","date32"],["start_s","u32"],["routed_m3","f64"],["regional_gain_m3","f64"],["gauge_m3","f64"],["sediment_kg","f64"],["class_kg","f64[5]"],["concentration_mg_l","f64?"],["mass_without_water","bool"]]
+    }
+  },
+  "keys":{
+    "hill":["cache","profile","wire_sha256","registry_sha256","hill_schema","projection_schema","writer_sha256","calendar","hill_inputs"],
+    "receipt":["receipt","hill_key","passes","projections"],
+    "watershed":["cache","receipt_key","watershed_schema","channel_schema","ledger_schema","gauge_schema","interval_schema","router_sha256","watershed_inputs"],
+    "restart":["restart","watershed_key","next_date","shallow_m3","pending_spill_m3","aquifer_m3","channel_state_sha256"]
+  },
+  "negative_cases":{
+    "hill":["v1-recharge","missing-pass","missing-layout","daily","legacy-layout","gwcoeff","totalwatsed3","pollutants","src3"],
+    "watershed":["missing-aquifer","unknown-or-duplicate-key","gwcoeff","daily-sediment","pass-layout-override","pollutants","missing-hill","duplicate-hill","native-channel-with-aquifer","legacy-report"],
+    "channel":["unknown-schema","missing-reach","duplicate-reach","out-of-range-reach","zero-width","zero-length","nonfinite","nonpositive-depth","nonpositive-turnover","fraction-out-of-range","active-footer-even-zero-k"],
+    "aquifer":["missing-field","negative-initial","nonpositive-recession","nonfinite"],
+    "capability":["missing-writer","missing-watershed","missing-extension","missing-report","producer-alias","wrong-day-minor"],
+    "receipt":["wrong-profile","wrong-calendar","stale-input","stale-pass","stale-projection","wrong-hill-set","wrong-report-schema"],
+    "restart":["legacy-state","wrong-date","wrong-topology","changed-parameter","changed-pass","missing-spill","missing-channel-state"]
+  }
+}

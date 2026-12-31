@@ -37,6 +37,22 @@ Forest comparisons. Convert a copy offline with `python3 tools/convert_run.py
 runs/p1.run runs/pw0.run`. The [historical comparisons](replays/README.md) record commands for
 their original revisions.
 
+By default, hourly Harder–Pomeroy divides winter precipitation between
+rain and snow. The single-layer hourly pack receives both fractions on
+hillslopes and channel planes. For the historical threshold and pack,
+set `precipitation_phase = "legacy_rst"` in each `[inputs.snow]` table.
+The optional `hp_phase_temperature_offset_c` adds a temperature in °C
+to the solved hydrometeor temperature only for this partition. The
+default is zero. A positive offset increases the rain fraction.
+Harder–Pomeroy uses hourly air temperature. Text climates supply daily
+dew point. [Climate Parquet v2](run-files/v1/README.md#climate-parquet-v2)
+supplies RH or vapor pressure deficit extrema for hourly reconstruction
+on both hillslopes and channels.
+See [snow parameters, units and aliases](run-files/v1/README.md#snow-and-precipitation-phase)
+before changing a hillslope or channel run. Compare stored snow water
+and rain plus melt separately. A change in snowfall alone cannot predict
+the change in spring runoff.
+
 ## Direct WEPPpy Parquet
 
 Run the bundled one-year storm from the checkout root. Use a fresh
@@ -73,12 +89,17 @@ and five sediment classes. Upgrade the watershed reader before generating
 new passes. Readers limited to 2.1 reject them. Daily balance writes HBP
 2.0. See the [format and timing limits](run-files/v1/watershed.md#source-timing).
 
-Hourly soil balance now limits transfer between layers by the water
-available during that hour in both standard and distributed runs.
-Daily balance and bottom seepage are unchanged. Regenerate hourly passes
-from the start of the simulation and recheck previous calibrations.
-The [Blackwood comparison](work-packages/20261223_blackwood_diagnosis/lateral/availability/adoption.md)
-shows how the change affects soil storage and runoff timing.
+Hillslopes default to [distributed routing with D6 drainage](run-files/v1/hillslope.md#distributed-hourly-model).
+For standard hydrology, set `distributed_hydrology = false` above `[inputs]`.
+Daily balance, irrigation and contour retry require standard hydrology.
+The positional converter writes standard hydrology and legacy snow explicitly.
+
+In D6, percolation and lateral flow compete for
+water in each soil layer. The next OFE receives lateral water at the
+corresponding depth, down to its own profile bottom. Regenerate older
+distributed passes from the start of the simulation. Changes in storage
+can affect runoff months later. The [D6 study](work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html)
+shows the changes on individual hillslopes.
 
 Adding a [pollutant panel](run-files/v1/README.md#add-a-pollutant-panel)
 selects HBP 2.3. It preserves the interval amounts and adds the fixed
@@ -214,7 +235,7 @@ inside a hill on a day with no surface export. In paired HBP events and
 watershed hill LOSS, detachment is recognized when material settles or
 leaves. A slot without a surface event has no mineral payload. It cannot
 describe internal settlement. Use `H.pass` for the physical dates and
-the five concentrations times `runvol` for exported kg. The opt-in
+the five concentrations times `runvol` for exported kg. The default
 [distributed model](run-files/v1/hillslope.md#distributed-hourly-model)
 reports positive and negative changes between WEPP stations. These can
 omit simultaneous detachment and deposition within a station interval.
@@ -262,17 +283,20 @@ Within each reach, the model still advances in order with two sediment
 updates per flowing ten-minute interval. The shape of the channel network
 limits how many workers can run at once.
 
-The watershed reader validates the original HBP files, then reads as many
-adjacent years together as fit its target. It keeps one decoded year for
-routing. Both input and output can be on NFS. No pass scratch directory
-or cleanup job is needed. Allow disk space for reports and publication.
+The watershed reader validates the original HBP files and keeps one
+decoded year for routing. HBP 2.x reads adjacent years together automatically.
+[HBP 3.0](run-files/recharge.md#reading-passes-on-network-storage) reads one
+year at a time by default. Add `--pass-read-ahead` to `watershed` or
+`watershed-resume` to retain compressed years and reduce file opens on NFS.
+Neither mode needs pass scratch files. Allow disk space for reports and publication.
 
 Use `--pass-memory-mib N` after the paths to change the **nominal pass
 buffer target**. The default is 1,024 MiB and the minimum is 512 MiB.
 For example, on a host with room for 4 GiB of pass data plus model overhead,
-run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8 --pass-memory-mib 4096`.
+run `wepp-forest-rs watershed runs/pw0.run.toml output --threads 8 --pass-read-ahead --pass-memory-mib 4096`.
 
-The estimate covers stored bytes and one decoded year. Total memory can
+The estimate covers retained compressed bytes and one decoded year. In the
+3.0 default it covers only the decoded year. Total memory can
 exceed the target. Leave room for validation, parser workspace, indexes,
 allocator overhead, channels and reports. If one year exceeds the target,
 the command stops before creating reports and prints an estimated minimum.
@@ -387,6 +411,7 @@ See the [input units, budget identity, model choices and limits](work-packages/2
 
 ## Agricultural management
 
+For irrigation, set `distributed_hydrology = false` before `[inputs]`.
 Continuous cropland runs accept fixed-date, depletion and combined sprinkler
 schedules under `[inputs.irrigation]` with `system = "sprinkler"`. Use simulation years for application dates. Daily output appends
 `irrigation_mm` for these schedules. `liquid_input_mm` already includes

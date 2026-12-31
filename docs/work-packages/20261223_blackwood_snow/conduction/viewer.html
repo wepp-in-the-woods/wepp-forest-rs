@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackwood · Surface melt and refreezing</title>
+<meta name="wepp-study" content="Experiment run 26 December 2026 · Experimental Forest f0766a25, bulk trial 8081b598, CLIGEN b63800b · Four SNOTEL plots · Water years 1983–2025">
+<style>@@THEME@@
+@@CSS@@
+.lead{max-width:980px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.cards article{padding:13px 15px;background:white;border-radius:8px;border-left:4px solid var(--amber)}
+.cards article:nth-child(2){border-color:#50648c}.cards article:nth-child(3){border-color:#00745d}.cards article:last-child{border-color:#97346b}
+.cards b{font-size:23px;display:block}
+.bar{gap:10px}
+.controls{margin:13px 0}
+.controls label{min-width:0}
+.controls select{max-width:100%}
+button{font-size:13px}
+.download{background:var(--pine);color:white}
+.cursor output{font-weight:700}
+.chart svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+svg text{font-size:12px;fill:#475c68}
+svg text.title{font-weight:650;fill:#263c48}
+.mark{stroke:#415968;stroke-dasharray:2 2}
+.key.bulk{color:#50648c}
+.key.bulk:before{border-top-style:dashed}
+.key.drain{color:var(--rust)}
+.key.contact{color:#97346b}
+.key.contact:before{border-top-style:dotted}
+.legend label{display:inline-flex;gap:5px;align-items:center}
+.read{display:flex;flex-wrap:wrap;gap:12px 25px;background:#eef6f5;padding:12px;margin:10px 0;border-radius:5px}
+.read div{flex:1;min-width:130px}
+.read span{font-size:12px}
+.read strong{display:block;font-size:17px}
+input{accent-color:#00745d}
+#signal{color:#24544f;font-weight:600}
+#examples button{font-size:12px;padding:6px}
+.legend label{cursor:pointer}
+.block{margin:18px 0 8px}
+#armTable tr:last-child{background:#f0f7f6}
+.overflow{margin-bottom:8px}
+@media(max-width:690px){
+.cards{grid-template-columns:1fr;gap:6px}.cards article{padding:10px 12px}.cards b{font-size:18px;display:inline;margin-left:8px}.cards small{display:block}
+.read{gap:8px;padding:7px}.read div{min-width:125px}.read strong{font-size:14px}
+.chart text{font-size:10px}.cursor output{font-size:12px}
+}
+</style></head><body>
+<div class="mast"><nav class="wrap"><a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span><a href="#winters">Winters</a><a href="#hours">Matched hours</a><a href="#results">Results</a><a href="#study">Methods</a></nav></div>
+<main class="wrap">
+<div class="kicker">26 December 2026 &nbsp; / &nbsp; Blackwood Creek &nbsp; / &nbsp; S14 station experiment</div>
+<h1>Can a cold snowpack release surface melt?</h1>
+<p class="lead">A warm surface can melt above colder ice in this one-layer calculation. Compared with warming the whole pack, letting meltwater drain immediately brings spring snow disappearance closer to observations, but it also increases winter losses. Refreezing during passage through cold snow removes much of the extra release.</p>
+<div class="cards">
+<article>Gated melt<b>98.95 mm</b><small>12.13 days of melt-out error</small></article>
+<article>Whole pack<b>113.70 mm</b><small>13.46 days of melt-out error</small></article>
+<article>Surface drainage<b>107.22 mm</b><small>12.49 days of melt-out error</small></article>
+<article>Full contact<b>111.26 mm</b><small>12.88 days of melt-out error</small></article>
+</div>
+<p class="note">Mean absolute error in daily snow water equivalent (SWE) and first snow-free date after peak. Four SNOTEL plots · 43 winters · Harder–Pomeroy with smoothed air · Precipitation ×1.20 · Distributed hydrology clock</p>
+<section id="winters">
+<div class="bar"><h2>Compare each winter with SNOTEL</h2><button class="download" id="dailyCsv" disabled>Daily CSV ↓</button></div>
+<div class="controls"><label>Station<select id="station"></select></label><label>Water year<select id="year"></select></label>
+<label>Lower chart<select id="measure"><option value="1">Water delivered to soil</option><option value="2">Gross melt</option><option value="3">Refreezing</option><option value="4">Snow depth</option><option value="5">Bulk ice temperature</option></select></label></div>
+<div id="curves" class="legend"></div>
+<div id="season" class="chart"></div>
+<div class="cursor"><output id="day" for="daySlider"></output><input type="range" id="daySlider" min="0" aria-label="Day in water year"><button id="april">April 1</button><button id="toHour">Inspect hours</button></div>
+<div id="values" class="read" aria-live="polite"></div>
+<p id="forcing"></p>
+<p class="note">Each calculation starts in 1980 and carries its own snow mass forward. The gated calculation uses the archived daily temperature cutoff and the same storm arrivals as the other three. It reconstructs SWE and water fluxes only. The full contact case allows surface water to refreeze against the remaining ice. Dashes indicate unavailable data.</p>
+</section>
+<section id="hours">
+<div class="bar"><h2>Give each calculation identical starting snow</h2><button class="download" id="hourCsv" disabled>Hourly CSV ↓</button></div>
+<p>At the start of every hour, use the whole-pack simulation’s ice, depth and temperature. Only the whole-pack state continues to the next hour. These paired calculations isolate a change in heat exchange. Summing the alternative releases does not give a continuous water balance.</p>
+<div class="controls"><label>Station<select id="point"></select></label><label>Sample<select id="sample"><option value="all">All selected dates</option><option value="dry">Dry days after snowfall</option><option value="cold">Clear and cold dry days</option><option value="storm">Wet events</option></select></label><label>Day<select id="date"></select></label></div>
+<div id="examples" class="bar"><div class="toggle"><button id="example">Ward 2022</button><button id="sun">Cold and clear</button><button id="storm">2017 storm</button></div><button id="toDay">Show full winter ↑</button></div>
+<div class="legend"><span class="key obs">Air</span><span class="key bulk">Ice before refreezing</span><span class="key drain">Surface</span></div>
+<div id="clock" class="chart"></div>
+<div class="cursor"><output id="hour" for="hourSlider"></output><input type="range" min="0" max="23" id="hourSlider" aria-label="Hour ending in local standard time"><button id="max">Peak refreezing on passage</button></div>
+<div class="legend"><span class="key bulk">Whole pack</span><span class="key drain">Surface drainage</span><span class="key contact">Full contact</span></div>
+<div id="flux" class="read" aria-live="polite"></div>
+<p id="signal"></p>
+<p id="totals"></p>
+<p class="note">Times are hourly endings in local standard time. The upper chart shows air and diagnostic temperatures at hour close before water drains or refreezes. The lower chart shows water delivered to soil. SNOTEL provides storage observations. No measured snowpack outflow is available.</p>
+</section>
+<section id="results">
+<h2>Where does the additional meltwater go?</h2>
+<p>Across January–April, adding a melting surface to the same hourly starting pack increased potential delivery by 104.47 mm. Letting that water refreeze consumed 104.75 mm. As each simulation carried its own state forward, the difference changed.</p>
+<div class="overflow"><table><thead><tr><th>January–April delivery, mm</th><th>Whole pack</th><th>Surface drainage</th><th>Full contact</th></tr></thead><tbody>
+<tr><td>Sum of matched hourly responses</td><td>646.14</td><td>750.61</td><td>645.87</td></tr>
+<tr><td>Continuous station histories</td><td>646.14</td><td>694.03</td><td>665.28</td></tr>
+</tbody></table></div>
+<h3 class="block">Which measure improves?</h3>
+<div class="controls"><label>Observed quantity<select id="score"></select></label></div>
+<div class="overflow"><table><thead><tr><th>Calculation</th><th>Observed mean</th><th>Simulated mean</th><th>MAE</th><th>Δ MAE vs whole pack</th><th>95% interval</th></tr></thead><tbody id="scores"></tbody></table></div>
+<p id="units" class="note"></p>
+<h3 class="block">All four stations, water years 1983–2025</h3>
+<div class="controls"><label>Phase and air for this table<select id="case"><option value="hp-daily">H–P · Smoothed daily</option><option value="hp-embedded">H–P · Embedded hourly</option><option value="rst-daily">Legacy RST · Smoothed daily</option><option value="rst-embedded">Legacy RST · Embedded hourly</option></select></label></div>
+<div class="overflow"><table><thead><tr><th>Calculation</th><th>SWE MAE, mm</th><th>Bias, mm</th><th>Depth MAE, m</th><th>Peak bias, mm</th><th>Peak lag, d</th><th>First zero lag, d</th></tr></thead><tbody id="armTable"></tbody></table></div>
+<p class="note">Positive lags indicate a later date than observed. The snow-free date is the first zero after each series’ own first maximum. Changing this table leaves the H–P plots above fixed.</p>
+</section>
+<section id="study"><h2>How this experiment works</h2>
+<div class="methods">
+<div><h3>One layer, two temperatures during the hour</h3><p>Conductivity and pack thickness set the heat flux into the snow. The diagnostic surface can reach freezing before the interior warms. Melt pays the energy required to warm and remove cold ice. Only the mass, depth and one ice temperature persist.</p></div>
+<div><h3>Two ways for water to leave</h3><p>Surface drainage exports water without further exchange. Full contact allows cold ice to freeze passing water and warm in return. Both drain remaining liquid every hour. Neither calculation establishes how water actually travels through the snow.</p></div>
+<div><h3>What stays fixed</h3><p>These are snow-only replays using the same archived hourly rain, snowfall and weather for each treatment. Any rain that bypassed the winter routine still bypasses it. Timing and phase choices are fixed within each pair. No soil or outlet response was recomputed.</p></div>
+<div><h3>Decision</h3><p>Keep a single persistent layer. Neither surface calculation beats the gated reference on daily H–P SWE here. Hold adoption and investigate the timing of liquid escape with independent observations before fitting a drainage rule.</p></div>
+</div>
+<p class="note">Experimental Forest f0766a25 · CLIGEN b63800b · Bulk heat control 8081b598 · Full histories 1980–2025 · Standard hydrology paired separately · 26 December 2026</p>
+<a href="README.md">Equations, evidence and reproduction</a> · <a href="../enthalpy/enthalpy.html">Previous continuous trial</a> · <a href="../package.md">Blackwood package</a>
+</section></main>
+<script>
+"use strict";
+const $=s=>document.getElementById(s),sites=@@SITES@@,days=@@DAYS@@,hours=@@HOURS@@,scores=@@SCORES@@,pairs=@@PAIRS@@;
+const classes=["obs","daily","bulk","drain","contact"],arms=["gate","bulk","drain","contact"],nameOf=["Observed","Gated melt","Whole pack","Surface drainage","Full contact"];
+const color=["#26343c","#ab4606","#50648c","#00745d","#97346b"],dash=["","7 4","10 3 2 3","","2 3"];
+const fmt=(v,k=2)=>v==null?"—":v.toFixed(k),signed=v=>(v>0?"+":"")+fmt(v);
+const choice=(key,title)=>'<option value="'+key+'">'+title+'</option>';
+const labels=Object.keys(sites).map(i=>choice(i,sites[i])).join("");
+$("station").innerHTML=$("point").innerHTML=labels;
+$("year").innerHTML=Object.keys(days[848]).reverse().map(y=>choice(y,y)).join("");
+$("curves").innerHTML=nameOf.map((v,i)=>'<label><input id="show'+i+'" type="checkbox" checked><span class="key '+classes[i]+'">'+v+'</span></label>').join("");
+const idx=(m,k)=>m?4+(m-1)*6+k:k===0?0:k===4?1:-1, block=["Delivery","Gross melt","Refreezing","Depth","Ice temperature"];
+let daily=[],hourly=[],start,dayIndex,hourIndex,revision=0,ticket=0;
+const date=i=>new Date(start+i*864e5).toISOString().slice(0,10);
+async function decode(text){
+ const bytes=Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+ return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+}
+function chart(id,rows,panels,ticks){
+ const host=$(id),w=host.clientWidth,left=w<600?39:54,right=w-15,x=i=>left+(right-left)*i/(rows.length-1);
+ let svg='<svg viewBox="0 0 '+w+' 387" role="img" aria-label="'+panels.map(s=>s[0]).join(", ")+'">';
+ panels.forEach(([title,cols],j)=>{
+  const top=j?222:25,h=j?129:150,values=cols.flatMap(([k])=>rows.map(r=>r[k])).filter(v=>v!=null);
+  const lo=Math.min(0,...values),hi=Math.max(0,...values)||(lo===0?1:0),y=v=>top+h*(hi-v)/(hi-lo);
+  svg+='<text class="title" x="3" y="'+(top-10)+'">'+title+'</text>';
+  for(let n=0;n<=4;n++){
+   const v=hi-n*(hi-lo)/4,p=y(v);
+   svg+='<path d="M'+left+' '+p+'H'+right+'" stroke="#dbe4e6"/><text text-anchor="end" x="'+(left-6)+'" y="'+(p+4)+'">'+fmt(v,hi-lo<5?2:hi-lo<30?1:0)+'</text>';
+  }
+  for(const [col,c] of cols){
+   let pen=false,line="";
+   rows.forEach((r,i)=>{
+    if(r[col]==null){pen=false;return}
+    line+=(pen?"L":"M")+x(i).toFixed(2)+" "+y(r[col]).toFixed(2);
+    pen=true;
+   });
+   svg+='<path d="'+line+'" fill="none" stroke="'+color[c]+'" stroke-width="2" stroke-linejoin="round" stroke-dasharray="'+dash[c]+'"/>';
+  }
+  svg+='<line class="mark" y1="'+top+'" y2="'+(top+h)+'"/>';
+ });
+ ticks.forEach(([i,title])=>svg+='<text x="'+x(i)+'" text-anchor="middle" y="373">'+title+'</text>');
+ host.innerHTML=svg+"</svg>";
+ host.update=i=>host.querySelectorAll(".mark").forEach(l=>{l.setAttribute("x1",x(i));l.setAttribute("x2",x(i))});
+ host.onpointermove=host.onpointerdown=e=>{
+  const i=Math.max(0,Math.min(rows.length-1,Math.round((rows.length-1)*(e.clientX-host.getBoundingClientRect().left-left)/(right-left))));
+  if(id==="clock")readHour(i);else readDay(i);
+ };
+}
+const card=(name,value,note,c)=>'<div><span style="color:'+color[c]+'">'+name+'</span><strong>'+value+'</strong><span>'+note+'</span></div>';
+function shown(){return [4,2,1,3,0].filter(i=>$("show"+i).checked)}
+function readDay(i){
+ dayIndex=i;$("daySlider").value=i;$("day").textContent=date(i);$("season").update(i);
+ const v=daily[i],k=+$("measure").value,u=k===4?"m":k===5?"°C":"mm";
+ $("values").innerHTML=shown().sort().map(m=>card(nameOf[m],(v[idx(m,0)]==null?"—":fmt(v[idx(m,0)],1)+" mm"),block[k-1]+" "+(v[idx(m,k)]==null?"—":fmt(v[idx(m,k)],k===4?3:2)+" "+u),m)).join("");
+ const known=hours[$("station").value][date(i)];
+ $("toHour").disabled=!known;
+ $("forcing").textContent="Rain "+fmt(v[2])+" mm · Snowfall "+fmt(v[3])+" mm SWE"+(known?" · Hourly comparison available":"");
+}
+function drawDays(){
+ if(!daily.length)return;
+ const k=+$("measure").value,cols=f=>shown().map(m=>[idx(m,f),m]);
+ const ticks=daily.flatMap((_,i)=>date(i).endsWith("-01")&&($("season").clientWidth>550||[0,3,6,9].includes(new Date(date(i)).getUTCMonth()))?[[i,new Date(date(i)).toLocaleString("en-US",{month:"short",timeZone:"UTC"})]]:[]);
+ chart("season",daily,[["SWE · mm",cols(0)],[block[k-1]+" · "+(k===4?"m":k===5?"°C":"mm/day"),cols(k)]],ticks);
+ readDay(dayIndex);
+}
+async function season(site,year,when){
+ const t=++revision;$("dailyCsv").disabled=true;
+ $("station").value=site;$("year").value=year;
+ const z=await decode(days[site][year]);if(t!==revision)return;
+ daily=z;start=Date.parse((year-1)+"-10-01");dayIndex=(Date.parse(when||year+"-04-01")-start)/864e5;
+ $("daySlider").max=daily.length-1;drawDays();$("dailyCsv").disabled=false;
+}
+function maxHour(){
+ return hourly.reduce((n,r,i)=>r[8]>hourly[n][8]||r[8]===hourly[n][8]&&r[6]>hourly[n][6]?i:n,0);
+}
+function readHour(i){
+ hourIndex=i;$("clock").update(i);$("hourSlider").value=i;$("hour").textContent=String(i+1).padStart(2,"0")+":00";
+ const r=hourly[i];
+ $("flux").innerHTML=card("Opening SWE",fmt(r[0])+" mm","Ice "+fmt(r[1])+" °C",0)+card("Whole pack",fmt(r[5],3)+" mm","Air "+fmt(r[2])+" °C",2)+card("Surface drainage",fmt(r[6],3)+" mm","Surface "+fmt(r[3])+" °C",3)+card("Full contact",fmt(r[7],3)+" mm","Refrozen on passage "+fmt(r[8],3)+" mm",4);
+ $("signal").textContent="Rain "+fmt(r[10])+" mm · Snowfall "+fmt(r[9])+" mm SWE · Interior "+fmt(r[4])+" °C · Gross surface-case melt "+fmt(r[14],3)+" mm";
+}
+function drawHours(){
+ if(!hourly.length)return;
+ chart("clock",hourly,[["Temperature · °C",[[2,0],[4,2],[3,3]]],["Liquid delivery · mm/h",[[6,3],[5,2],[7,4]]]],[0,3,7,11,15,19,23].map(i=>[i,(i+1)+" h"]));
+ readHour(hourIndex);
+}
+async function showHour(point,filter,when){
+ const t=++ticket;$("hourCsv").disabled=true;
+ $("point").value=point;$("sample").value=filter;
+ const available=Object.entries(hours[point]).filter(([d,r])=>filter==="all"||r[0]===filter||filter==="dry"&&r[0]==="cold");
+ $("date").innerHTML=available.map(([d])=>choice(d,d)).join("");
+ $("date").value=when||available.reduce((a,b)=>a[1][1]>=b[1][1]?a:b)[0];
+ const z=await decode(hours[point][$("date").value][2]);if(t!==ticket)return;
+ hourly=z;hourIndex=maxHour();drawHours();
+ const sum=k=>fmt(z.reduce((a,r)=>a+r[k],0));
+ $("totals").textContent="Across these 24 matched hours, the whole pack delivers "+sum(5)+" mm and surface drainage delivers "+sum(6)+" mm. Full contact refreezes "+sum(8)+" mm on passage and delivers "+sum(7)+" mm.";$("hourCsv").disabled=false;
+}
+const row=values=>"<tr>"+values.map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+const measures={daily:"Daily SWE",spells:"Dry-spell loss",clear_cold:"Cold and clear dry-day loss",dry_jan:"January dry-day loss",dry_apr:"April dry-day loss",dry_may:"May dry-day loss",wet:"Wet-day loss",peak_mass:"Peak SWE bias",peak_date:"Peak date lag",disappearance:"First zero lag"};
+$("score").innerHTML=Object.entries(measures).map(([k,v])=>choice(k,v)).join("");
+function summary(){
+ const k=$("score").value;
+ $("scores").innerHTML=arms.map((m,i)=>{
+ const r=pairs.find(z=>z.sample===k&&z.arm===m);
+ const lag=["peak_date","disappearance","peak_mass"].includes(k);
+ $("units").textContent=r.n.toLocaleString("en-US")+" comparisons across "+r.years+" water years · "+(["peak_date","disappearance"].includes(k)?"days":"mm")+". "+(lag?"Lags and biases are relative to zero. ":"Positive loss means a decrease in SWE. ")+"Intervals resample whole water years across stations. MAE means mean absolute error."+(k==="clear_cold"?" The midpoint of daily minimum and maximum air temperature is below 0 °C and modeled cloud fraction is zero.":"");
+ return row([nameOf[i+1],fmt(r.observed),fmt(r.mean),fmt(r.mae),signed(r.bulk_delta),m==="bulk"?"Reference":signed(r.bulk_low)+" to "+signed(r.bulk_high)]);
+ }).join("");
+ $("armTable").innerHTML=arms.map((m,i)=>{
+ const r=scores.find(z=>z.case===$("case").value&&z.arm===m);
+ return row([nameOf[i+1],fmt(r.mae),signed(r.bias),fmt(r.depth_mae,3),signed(r.peak_bias),signed(r.peak_lag),signed(r.zero_lag)])}).join("");
+}
+function save(name,cols,records){
+ const csv=[cols,...records].map(a=>a.join(",")).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$("dailyCsv").onclick=()=>save("winter-"+$("station").value+"-"+$("year").value,["date","obs_swe_mm","obs_depth_m","rain_mm","snow_mm",...arms.flatMap(m=>["swe_mm","release_mm","melt_mm","freeze_mm","depth_m","temp_c"].map(v=>m+"_"+v))],daily.map((r,i)=>[date(i),...r]));
+$("hourCsv").onclick=()=>save("matched-"+$("point").value+"-"+$("date").value,["date","hour_end","swe0_mm","temp0_c","air_c","surface_c","interior_c","bulk_release_mm","drain_release_mm","contact_release_mm","passage_freeze_mm","snow_mm","rain_mm","q0_mm_h","conductance_mm_h_k","opening_depth_m","surface_case_melt_mm"],hourly.map((r,i)=>[$("date").value,i+1,...r]));
+$("station").onchange=$("year").onchange=()=>season($("station").value,$("year").value);
+$("curves").onchange=e=>{if(!shown().length)e.target.checked=true;drawDays()};
+$("measure").onchange=drawDays;
+$("april").onclick=()=>readDay((Date.parse($("year").value+"-04-01")-start)/864e5);
+$("daySlider").oninput=e=>readDay(+e.target.value);
+$("point").onchange=$("sample").onchange=()=>showHour($("point").value,$("sample").value);
+$("date").onchange=()=>showHour($("point").value,$("sample").value,$("date").value);
+$("hourSlider").oninput=e=>readHour(+e.target.value);
+$("max").onclick=()=>readHour(maxHour());
+$("example").onclick=()=>showHour(848,"dry","2022-01-24");
+$("storm").onclick=()=>showHour(848,"storm","2017-01-08");
+$("sun").onclick=()=>showHour(809,"cold","2012-02-05");
+$("toHour").onclick=()=>{showHour($("station").value,"all",date(dayIndex));$("hours").scrollIntoView()};
+$("toDay").onclick=()=>{const d=$("date").value;season($("point").value,+d.slice(0,4)+Number(+d.slice(5,7)>=10),d);$("winters").scrollIntoView()};
+$("case").onchange=$("score").onchange=summary;
+window.onresize=()=>{drawDays();drawHours()};
+summary();season(848,2022);showHour(848,"dry","2022-01-24");
+</script></body></html>

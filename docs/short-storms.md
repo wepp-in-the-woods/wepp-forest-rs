@@ -12,7 +12,7 @@ cannot recover the timing lost within a ten-minute interval.
 
 From a Git checkout with Cargo, Python 3.10 or later and tar, supply the
 watershed TOML followed by the hourly hillslope TOMLs, one per ID.
-Use matching years, standard hourly passes, a 600 s MC4 channel deck,
+Use v1 controls with matching years, standard hourly 2.2 passes, a 600 s MC4 channel deck,
 automatic or hourly sediment, Parquet output and a new destination.
 The diagnostic rejects hillslopes with a `[water_quality]` table.
 For example, the following runs the ordinary Grand Lake storm.

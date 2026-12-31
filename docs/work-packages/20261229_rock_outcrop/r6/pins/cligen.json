@@ -1,0 +1,89 @@
+{
+  "capabilities_version": 4,
+  "run_file_format": "yaml",
+  "run_file_version": 1,
+  "commands": [
+    "validate",
+    "run",
+    "quality",
+    "stations",
+    "prism",
+    "capabilities"
+  ],
+  "legacy_argv_supported": false,
+  "legacy_stdin_supported": false,
+  "station_inputs": [
+    "par",
+    "document"
+  ],
+  "generation_modes": [
+    "continuous",
+    "observed",
+    "single_storm",
+    "design_storm"
+  ],
+  "generation_profiles": [
+    "faithful_5_32_3",
+    "fast_batch_v0",
+    "observed_parquet_v1",
+    "wepppy_k10_v1",
+    "observed_parquet_wepppy_k10_v1",
+    "stochastic_parquet_v1",
+    "stochastic_parquet_wepppy_k10_v1",
+    "observed_hourly_parquet_v1"
+  ],
+  "default_generation_profile": "faithful_5_32_3",
+  "interpolation": [
+    "none",
+    "linear",
+    "fourier",
+    "monthly_mean_preserving"
+  ],
+  "faithful_rng_scheme": "cligen_randn_5_32_3",
+  "k10_burn_supported": true,
+  "observed_prn_supported": true,
+  "observed_parquet_version": 1,
+  "observed_parquet_files_per_series": 1,
+  "observed_calendars": [
+    "gregorian_v1",
+    "masked_gregorian_v1"
+  ],
+  "humidity_input_methods": [
+    "melodist_h4_v1",
+    "daily_tdew_v1",
+    "daily_vp_v1",
+    "linear_vpd_v1"
+  ],
+  "humidity_output_methods": [
+    "melodist_h4_v1",
+    "linear_vpd_v1"
+  ],
+  "cli_text_version": 1,
+  "cli_parquet_versions": [
+    1,
+    2,
+    3
+  ],
+  "provenance_schema_versions": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "quality_report_schema_versions": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "metrics_version": 3,
+  "observed_hourly_parquet_version": 1,
+  "observed_hourly_parquet_files_per_series": 2,
+  "hourly_air_methods": [
+    "bounded_smooth_v1"
+  ]
+}

@@ -1,0 +1,47 @@
+--- a/src/continuous/channel_water.rs
++++ b/src/continuous/channel_water.rs
+@@ -935,6 +935,44 @@
+         (water, d.clone())
+     }
+
++    // GW1 scratch paired dry-reach probe. Fresh state for every branch.
++    #[test]
++    fn gw1_dry_limit() {
++        println!("probe,runon_m3,base_m3,choice,wshirs,area_m2,opening_free_m3,loss_m3,routed_m3,peak_600s_m3_s,unmet_m3");
++        for runon in [0., 0.1, 1., 10., 100.] {
++            for admission in [0_f32, 1e-12, 1e-9, 1e-6, 1e-3, 1.] {
++                for mode in ["auto", "off", "on"] {
++                    let (mut w, mut d) = channel_fixture();
++                    d.tmin=10.; d.tmax=15.; d.tdpt=5.;
++                    d.prcp=0.; d.stmdur=0.; d.rad=0.; d.vwind=0.;
++                    let mut memory=WeatherMemory::default();
++                    let plan=w.plan(&d,1);
++                    let forcing=w.prepare_planned(&d,1,true,plan).unwrap();
++                    memory.include(&forcing);
++                    assert_eq!(forcing.liquid,0.);
++                    assert!(!memory.run_wshirs(0.));
++                    let mut weather=memory.routing(&forcing,admission);
++                    weather.run_wshirs=match mode {
++                        "off"=>false, "on"=>true, _=>weather.run_wshirs,
++                    };
++                    let branch=weather.run_wshirs;
++                    let opening=infiltration_storage(&w.column)*w.area;
++                    let total=runon + f64::from(admission);
++                    let arrivals=[total/144.;144];
++                    let flux=w.step_on_grid(&d,1,forcing,weather,total as f32,
++                        86400.,0.,0.,&arrivals,&[0.;24]).unwrap();
++                    let peak=flux.exchange_m3.iter().zip(arrivals)
++                        .map(|(a,b)|(a+b)/600.).fold(0.,f64::max);
++                    let residual=total-f64::from(flux.routed)-f64::from(flux.loss_m3);
++                    assert!(residual.abs()<=4.*f64::from(f32::EPSILON)*(
++                        total+f64::from(flux.loss_m3.abs())+f64::from(flux.routed)));
++                    println!("dry,{runon},{admission},{mode},{branch},{},{opening},{},{},{peak},{}",
++                        w.area,flux.loss_m3,flux.routed,flux.unmet_m3);
++                }
++            }
++        }
++    }
++
+     #[test]
+     fn channel_partitions_a_wet_winter_hour_with_the_selected_rule() {
+         let (mut w, mut d) = channel_fixture();

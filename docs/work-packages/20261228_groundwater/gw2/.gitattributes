@@ -1,0 +1,4 @@
+*.hbp binary
+*.bin binary
+*.json text eol=lf
+controls/* text eol=lf

@@ -1,0 +1,44 @@
+--- a/src/channel_r3.rs
++++ b/src/channel_r3.rs
+@@ -319,0 +320 @@
++                r.rejected += rejected.total();
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -130,0 +131 @@
++    rejected: f64,
+@@ -140,0 +142 @@
++    rejected: f64,
+@@ -187,0 +190,18 @@
++    pub(in crate::channel) fn write_diagnostic(&self, w: &mut impl std::io::Write) -> std::io::Result<()> {
++        for r in self.day {
++            for v in [
++                r.opening.total(), r.opening.stored_hill,
++                r.suspended_start.total(), r.local,
++                r.incoming.total(), r.fresh,
++                r.released.total(), r.deposited.total(), r.rejected,
++                r.outgoing.total(), r.outgoing.stored().stored_hill,
++                r.outgoing.stored_hill + r.outgoing.stored_channel,
++                r.closing.total(), r.suspended_end.total(),
++                r.closing.stored_hill, r.suspended_start.stored().stored_hill,
++                r.suspended_end.stored().stored_hill, r.incoming.stored().stored_hill,
++            ] {
++                w.write_all(&v.to_le_bytes())?;
++            }
++        }
++        Ok(())
++    }
+@@ -324,0 +345 @@
++            d.rejected += r.rejected;
+--- a/src/connected.rs
++++ b/src/connected.rs
+@@ -149,0 +150,10 @@
++        if year == 1986 {
++            use std::io::Write;
++            let mut diag = std::io::BufWriter::new(std::fs::OpenOptions::new()
++                .create(true).append(true).open("source.bin")?);
++            for r in results {
++                let r = r.get().unwrap();
++                r.intervals.as_ref().unwrap().history.as_ref().unwrap().write_diagnostic(&mut diag)?;
++            }
++            diag.flush()?;
++        }

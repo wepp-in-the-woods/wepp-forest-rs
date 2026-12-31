@@ -1,0 +1,14 @@
+grid,basin,hill,arm,columns,days,layer_hours,worst_m,link_m3
+flux,blackwood,101,candidate,26,1,3744,1.110223025e-16,2.842170943e-14
+half,blackwood,101,candidate,52,1,7488,1.665334537e-16,2.131628207e-14
+flux_self,blackwood,101,candidate,26,1,3744,1.110223025e-16,2.842170943e-14
+flux_cross,blackwood,101,candidate,26,1,3744,8.326672685e-17,2.842170943e-14
+flux_top,blackwood,101,candidate,26,1,3744,9.714451465e-17,2.842170943e-14
+flux_mid,blackwood,101,candidate,26,1,3744,1.110223025e-16,2.842170943e-14
+flux_deep,blackwood,101,candidate,26,1,3744,9.714451465e-17,2.842170943e-14
+half_self,blackwood,101,candidate,52,1,7488,1.665334537e-16,2.131628207e-14
+half_cross,blackwood,101,candidate,52,1,7488,1.665334537e-16,2.131628207e-14
+half_flat,blackwood,101,candidate,52,1,7488,1.665334537e-16,2.131628207e-14
+half_top,blackwood,101,candidate,52,1,7488,1.665334537e-16,2.842170943e-14
+half_mid,blackwood,101,candidate,52,1,7488,1.665334537e-16,2.842170943e-14
+half_deep,blackwood,101,candidate,52,1,7488,1.665334537e-16,2.131628207e-14

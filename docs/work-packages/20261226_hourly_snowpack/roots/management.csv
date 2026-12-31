@@ -1,0 +1,12 @@
+basin,key,template,plant,rdmax_m,ofes
+blackwood,21,UnDisturbed/Developed_Low_Intensity.man,For_2276,0.3,4
+blackwood,22,UnDisturbed/Developed_Moderate_Intensity.man,For_2276,0.3,4
+blackwood,42,UnDisturbed/Old_Forest.man,Tah_4899,2.0,1923
+blackwood,52,UnDisturbed/Shrub.man,Tah_9591,0.5,341
+blackwood,90,GeoWEPP/Mountain Big Sagebrush.man,Mou_4129,0.3,26
+blackwood,998,GIS/ArmoredBare.man,ArmBare1,0.2,37
+cedar,42,UnDisturbed/Old_Forest.man,For_2276,0.3,5
+cedar,42,UnDisturbed/Old_Forest.man,Tah_4899,2.0,1877
+cedar,43,UnDisturbed/Mixed_Forest.man,Mix_4899,2.0,3
+cedar,52,UnDisturbed/Shrub.man,Tah_9591,0.5,2
+cedar,90,GeoWEPP/Mountain Big Sagebrush.man,Mou_4129,0.3,17

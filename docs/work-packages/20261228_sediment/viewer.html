@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="28 Dec 2026 · Blackwood sediment windows, 1982–1992 · Forest-RS ae3db413 D10, D25 and D7b survey rule vs wepp_260430 dac3c950 · Daymet ×1.20">
+<title>Blackwood Creek | Peak discharge and sediment export</title>
+<style>
+__THEME__
+header{background:var(--mast);color:white;padding:22px 0}
+main,.wrap{max-width:1060px;margin:auto;padding:0 16px}
+header a{color:#bbefe6}header p{color:#d4e6e8}
+p{max-width:88ch;line-height:1.55}
+section{background:white;border:1px solid var(--rule);border-radius:9px;padding:16px;margin:16px auto}
+h2{margin:0 0 10px}h3{font-size:14px;margin:0 0 12px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+article{background:var(--bg);padding:13px;border-radius:6px}
+.track{background:#d8e2e2;height:7px;margin:4px 0 10px}
+.bar{height:100%;background:var(--ink)}
+.f{background:var(--native)}.rs{background:var(--amber)}
+.value{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:13px}
+small{font-size:13px;color:var(--muted)}
+.scroll{overflow:auto;max-height:490px}
+table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-size:13px}
+td,th{border-bottom:1px solid var(--rule);padding:6px 10px}
+th{position:sticky;top:0;background:var(--bg)}td:first-child,th:first-child{text-align:left}
+tr.active{background:#e3f4ec}td button{padding:4px 7px}
+@media(max-width:700px){.cards{grid-template-columns:1fr}section{padding:11px}.wrap,main{padding:0 10px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="package.md">Sediment study and methods</a> · 28 December 2026
+<h1>Blackwood Creek | Peak discharge and sediment export</h1>
+<p>USGS 10336660 · 36 sediment windows in 1982–1992 · 601 hillslopes and 315 channels</p>
+</div></header>
+<main>
+<section>
+<h2>D10 produced higher peak flows in 26 events and less sediment in all 36</h2>
+<p>The median routed peak was 7.26 m³/s for D10 and 5.15 for wepp_260430. The unusually large native peak on 25 October 1982 reverses the comparison of means. Both models exceeded the measured maximum for that entire water year during that storm.</p>
+<p>Peak discharge alone cannot explain the sediment gap. Across all windows D10 exported 562 t and wepp_260430 exported 1,700 t. USGS reported 13,238 t of suspended sediment. The models count total sediment.</p>
+<div class="controls"><label>Compare wepp_260430 with
+<select id="model"><option>D10</option><option>D25</option><option value="Rule">D25 with survey rule</option></select></label>
+<button id="download">Download all events (CSV)</button></div>
+<p id="summary" aria-live="polite"></p>
+<small>Forest-RS ae3db413 uses distributed drainage, hourly Harder–Pomeroy and snowpack. D10 and D25 use anisotropy ratios 10 and 25 on anisotropic horizons. Rule applies survey conductivity with a 0.10 mm/h fallback to D25. Historical wepp_260430 (dac3c950) uses ratio 25 and threshold snow. All use Daymet ×1.20 and Kcb 0.95. The decks differ in several respects.</small>
+</section>
+<section id="detail">
+<div class="controls"><label>Event <select id="event"></select></label></div>
+<p>Each maximum can occur on a different day. Eight windows include an annual USGS peak. A dash means the archive has no such measurement in that window. Each panel uses its own linear scale from zero.</p>
+<div class="cards" id="cards" aria-live="polite"></div>
+<p id="note"></p>
+</section>
+<section>
+<h2>All 36 sediment windows</h2>
+<p>Choose a date to inspect its peaks, timing and export. Flow columns show within-window routed maxima in m³/s. USGS peak values are annual instantaneous maxima.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Peak and sediment table">
+<table><thead><tr><th>Start</th><th>USGS peak</th><th>260430 peak</th><th id="peak"></th><th>USGS t</th><th>260430 t</th><th id="mass"></th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<p>All runs began in January 1980. The daily mean comparison uses outlet volume divided by 86,400 seconds. The within-day comparison uses each model’s reported peak. The peak on the gauge date can still differ in time of day. No observed peak was inferred from a daily mean.</p>
+</section>
+</main>
+<script>
+const data=__ROWS__;
+const el=id=>document.getElementById(id);
+const fmt=v=>v===''?'—':Number(v).toFixed(2);
+const eventSelect=el('event');
+for(const d of data)eventSelect.add(new Option(d.event+' · '+d.start+' to '+d.end,d.event));
+eventSelect.value='23';
+function draw(){
+  const key=el('model').value, d=data[eventSelect.selectedIndex];
+  const higher=data.filter(r=>+r[key+'_peak_m3_s']>+r.F_peak_m3_s).length;
+  const less=data.filter(r=>+r[key+'_t']<+r.F_t).length;
+  el('summary').textContent=key+' had a higher routed peak in '+higher+' windows and lower sediment export in '+less+' windows than wepp_260430.';
+  function panel(title,obs,obsDate,col,date){
+    const v=[['USGS',d[obs],d[obsDate],''],...['F',key].map(k=>[k==='F'?'wepp_260430':k,d[k+col],date?d[k+date]:null,k==='F'?'f':'rs'])];
+    const max=Math.max(...v.map(r=>+r[1]));
+    return '<article><h3>'+title+'</h3>'+v.map(([label,x,day,c])=>
+    '<div class="value"><span>'+label+(day?' · '+day:'')+'</span><b>'+fmt(x)+'</b></div><div class="track"><div class="bar '+c+'" style="width:'+(max?100*x/max:0)+'%"></div></div>').join('')+'</article>';
+  }
+  el('cards').innerHTML=panel('Routed or observed peak · m³/s','obs_annual_peak_m3_s','obs_peak_date','_peak_m3_s','_peak_date')+
+    panel('Largest daily mean · m³/s','obs_daily_m3_s','obs_daily_date','_daily_m3_s','_daily_date')+
+    panel('Peak on the USGS peak date · m³/s','obs_annual_peak_m3_s','obs_peak_date','_on_obs_peak_m3_s')+
+    panel('Sediment over the whole window · t','observed_t',null,'_t');
+  el('note').textContent=d.event==='7'?'USGS recorded the water-year maximum of 19.45 m³/s on 29 May 1983. The October event has no separate instantaneous measurement here.':'';
+  el('peak').textContent=key+' peak';
+  el('mass').textContent=key+' t';
+  el('rows').innerHTML=data.map(r=>'<tr class="'+(r===d?'active':'')+'"><td><button data-id="'+r.event+'">'+r.start+'</button></td>'+['obs_annual_peak_m3_s','F_peak_m3_s',key+'_peak_m3_s','observed_t','F_t',key+'_t'].map(k=>'<td>'+fmt(r[k])+'</td>').join('')+'</tr>').join('');
+}
+el('rows').onclick=e=>{if(e.target.dataset.id){eventSelect.value=e.target.dataset.id;draw();eventSelect.focus();el('detail').scrollIntoView()}};
+eventSelect.onchange=el('model').onchange=draw;
+el('download').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([__CSV__],{type:'text/csv'}));
+ a.download='blackwood-peaks.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+draw();
+</script>
+</body>
+</html>

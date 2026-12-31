@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="30 December 2026 · RS5 · Forest-RS e7245846 · Blackwood 1980–2025 and Cedar 1980–2003 · Experimental SSURGO 2026-10-01">
+<title>Rock exposure, runoff and sediment across two forest watersheds</title>
+<style>
+/*THEME*/
+main,.wrap {max-width:1160px;margin:auto;padding:0 20px}
+header {background:var(--mast);color:white;padding:25px 0 19px}
+header p,header a {color:#d7edeb}h1 {font-size:clamp(24px,3vw,33px);margin:6px 0}
+header p {max-width:100%;margin:5px 0 16px}nav,.tools {display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap}
+nav a {font-weight:600}nav a:hover {color:white}
+section,article {background:white;border:1px solid var(--rule);border-radius:9px;padding:20px;min-width:0}
+section {margin:18px 0}
+h2 {font-size:21px;margin:0 0 10px}h3 {font-size:16px;margin:16px 0 6px}
+p {max-width:94ch}small,.note,footer {color:var(--muted);font-size:13px}
+.cap {text-transform:uppercase;font-size:12px;letter-spacing:.085em;font-weight:700}
+section .cap {color:var(--pine);margin-bottom:6px}
+.tools {margin:14px 0}label {font-weight:600}select {margin-left:4px}
+.cards {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.cards b {display:block;font-size:26px;letter-spacing:-.03em}
+.cards p {margin:6px 0 0}.grid {display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.grid>div {min-width:0}
+.scroll {overflow:auto;max-height:460px}
+table {width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}
+td,th {border-bottom:1px solid var(--rule);padding:8px 9px}
+th {background:#edf4f4}thead th {position:sticky;top:0;z-index:1}
+td:first-child,th:first-child {text-align:left}
+td.win {color:var(--pine);font-weight:650}tr:hover td {background:#f4f8f8}
+.bar {display:grid;grid-template-columns:112px minmax(42px,1fr) 74px;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.bar b {text-align:right}.track,.bands {background:#edf2f2;height:18px;display:flex}
+.bar i {background:var(--amber)}
+.bar.water i {background:repeating-linear-gradient(45deg,#465d83,#465d83 4px,#bac8df 4px,#bac8df 6px)}
+.bar.candidate i {background:var(--rust)}
+.bar.archive i {background:#606d74}.bar.candidate {font-weight:700}
+.bands {height:50px;margin:4px 0 12px}
+.bands span {background:linear-gradient(to top,#685c4b var(--f),#c7dfd6 var(--f));box-shadow:inset -1px 0 white;display:block}
+.key {font-size:12px;font-weight:600}
+.key:before {content:'';height:10px;width:10px;display:inline-block;margin-right:5px;background:var(--k)}
+#annual svg {display:block;width:100%}
+details {margin:12px 0}summary {font-weight:650;cursor:pointer;color:var(--pine)}
+footer {margin:20px 0 30px} .hint {padding:10px 14px;background:#f2f7f6;border-left:3px solid var(--pine)}
+@media(max-width:730px){main,.wrap{padding:0 12px}.cards,.grid{grid-template-columns:1fr;gap:9px}article,section{padding:14px}
+.cards article{display:grid;grid-template-columns:94px 1fr;align-items:center}.cards p{margin:0}
+.cards b{font-size:23px}.bar {grid-template-columns:98px minmax(34px,1fr) 65px}.tools label{max-width:100%}
+select {margin:4px 0} .scroll{max-height:385px}}
+</style></head><body>
+<header><div class="wrap">
+<div class="cap">WEPP Forest · Regional soil verification · RS5</div>
+<h1>When does exposed rock reduce sediment delivery?</h1>
+<p>30 December 2026 · Blackwood Creek, California and Cedar Creek, Oregon · Experimental Forest-RS e7245846 · SSURGO, October 2026</p>
+<nav><a href="#overview">California sites</a><a href="#response">Hillslope response</a><a href="#area">OFE footprints</a><a href="#soil">Survey decisions</a><a href="#checks">Gauge dates and verification</a><a href="../package.md">Work package</a></nav>
+</div></header>
+<main>
+<div class="cards">
+<article><b>1,465</b><p>Hillslope files passed the Forest reader across 4,239 overland flow elements (OFEs).</p></article>
+<article><b>6 of 6</b><p>Higher-delivery California examples exported less sediment when rock reduced erodible area at fixed runoff.</p></article>
+<article><b>4 of 6</b><p>Still exported less after including the runoff change. Increased transport outweighed protection on two hills.</p></article>
+</div>
+<section id="overview"><div class="cap">01 · Shallow soils in Blackwood</div>
+<h2>More runoff can outweigh the protection from rock</h2>
+<p>These six examples had relatively high sediment delivery in the archived simulation. Read each row from left to right. The middle calculation routes runoff from exposed rock but retains the soil’s full erodibility. The candidate reduces erodibility on the same water history. The last column compares the full candidate with the all-mineral control.</p>
+<div class="tools"><label>Ratio of lateral to vertical conductivity <select id="ratio"><option value="10">10 · producer</option><option value="25">25 · archived setting</option></select></label>
+<button data-file="ratio25">Ratio 25 CSV</button></div>
+<h3>Mean annual export · t/ha/year</h3><div id="comparison" class="scroll" tabindex="0"></div>
+<p id="effect" class="hint" aria-live="polite"></p>
+<p class="note">Sediment export in tonnes per hectare per year. Averages give each hill equal weight. The two settings test sensitivity to one input. Historical decks also used different soils. There are no co-located sediment measurements to rank the two settings.</p></section>
+<section id="response"><div class="cap">02 · Full histories</div>
+<h2>Separate the change in runoff from the change in erodible area</h2>
+<p>The panels below use the producer settings. The two Armored Bare hills omit a failed diagnostic. The candidate routes water supplied to exposed rock as clean surface return at hour close. Soil water storage, infiltration capacity and fresh sediment supply scale with the remaining mineral area. Water from farther upslope can still move sediment across a rocky OFE. We kept canopy, forcing and routing fixed within each experiment.</p>
+<div class="tools"><label>Hillslope <select id="site"></select></label><button id="prev">Previous</button><button id="next">Next</button><button id="open">Inspect OFEs ↓</button></div>
+<div id="location" aria-live="polite" class="hint"></div>
+<div class="grid"><div id="water"></div><div id="sed"></div></div>
+<p class="note"><strong>All mineral</strong> uses the new soil profile on the entire footprint. <strong>Hydraulics only</strong> changes water supply and routing over that profile while keeping the full fresh source coefficients. <strong>Candidate</strong> also scales those coefficients to the mineral area. <strong>Archive</strong> shows the earlier GW8 .sol deck with different soil inputs. Use the first three for attribution.</p>
+<div id="ledger" class="scroll" tabindex="0"></div>
+<p class="note">Runon sums transfers into successive OFEs, so water can appear more than once. Peak is the highest hourly mean surface discharge at the hillslope toe over the entire history. Sediment rates use the modeled area. Each row includes all years from initialization.</p>
+<h3>How much of the change comes from individual years?</h3>
+<div class="tools"><label>Annual measure <select id="metric"><option value="export_t_ha">Export · t/ha</option><option value="gross_t_ha">Detachment · t/ha</option><option value="deposited_t_ha">Deposition · t/ha</option><option value="surface_mm">Surface runoff · mm</option><option value="peak_m3_s">Peak · m³/s</option></select></label>
+<label>Year <select id="year"></select></label></div>
+<div id="annual"></div><p id="at" aria-live="polite"></p>
+<p id="event" class="note"></p>
+<details><summary>How were the sites selected?</summary>
+<p>Four pairs match shallow and deeper forest hills by slope, elevation, length, aspect and single versus multiple OFEs. Five hills exported little or no sediment. A second screen deliberately selected six short, shallow hills with relatively high sediment delivery in the archive. The six are useful for testing a mechanism, but cannot estimate how often it occurs. Two mixed Armored Bare hills and two Cedar transitions test more complex profiles.</p>
+<p>Exposure combines all mapped surface bedrock with half of exposed rubble. The other half behaves like the selected soil. This provisional split has no field calibration. Neither the assigned depth nor mapped cover fixes the locations of individual outcrops.</p></details>
+<div class="tools"><button data-file="flux">Full histories CSV</button><button data-file="annual">Annual CSV</button><button data-file="events">Largest daily differences CSV</button></div>
+</section>
+<section id="area"><div class="cap">03 · Spatial representation</div>
+<h2>How much rock does the modeled hillslope contain?</h2>
+<p>Each OFE combines the survey map units intersecting its raster footprint. Forest uses rectangular planes from a slope file. If the relative areas of the OFEs change, applying identical local rock fractions can change the total represented area.</p>
+<div class="tools"><label>Watershed <select id="basin"><option value="BL">Blackwood</option><option value="CE">Cedar</option></select></label>
+<label>Hill <select id="hill"></select></label><button id="worst">Largest difference</button></div>
+<div id="geometry" aria-live="polite"></div>
+<div class="tools"><span class="key" style="--k:#685c4b">Modeled exposure</span><span class="key" style="--k:#c7dfd6">Mineral soil</span><small>Upslope at left · width represents area share</small></div>
+<div id="strips"></div>
+<div id="ofes" class="scroll" tabindex="0"></div>
+<p class="note">Depth is the selected source depth before Forest's 1.8 m computational limit. The footprint and soil decisions are fixed across the two diagrams. Management retains the archived land cover, including 998 where the project already selected Armored Bare.</p>
+<button data-file="ofes">All OFEs CSV</button>
+</section>
+<section id="soil"><div class="cap">04 · Source evidence</div>
+<h2>What did the soil producer choose?</h2>
+<p>Read exposure as an assumed fraction within each survey unit. Subsurface rock fragments have a separate role in soil storage. The producer favors the largest eligible mineral component. Where necessary it records the donor or proxy used to complete the profile.</p>
+<div class="tools"><label>Map unit <select id="key"></select></label><button data-file="mapunits">48 map units CSV</button></div>
+<div id="decision" class="hint" aria-live="polite"></div>
+</section>
+<section id="checks"><div class="cap">05 · Scope of verification</div><h2>Where the evidence stops</h2>
+<p>The paired development tests reproduced nine R10 control runs. The regional tests opened every generated soil document. The hydrology comparisons above use selected hillslopes. No new basin simulation or calibration was performed.</p>
+<p>The Blackwood gauge recorded an estimated 14,647 t of suspended sediment over 3,925 days in 1982–1992. Those data include channel erosion, storage and remobilization. No matching hillslope measurements were available here. Reduced hillslope export alone cannot establish improved agreement with the gauge.</p>
+<h3>Do the six short hills deliver sediment on the same days as the gauge?</h3>
+<p>For each series below, the bar shows the share of its sediment exported on 198 days with high observed load, including ties at the 95th percentile. These are simultaneous calendar dates. The hillslope series omit travel through the channel network.</p>
+<div id="dates"></div><button id="jump">Change conductivity ratio ↑</button><p id="dateNote"></p>
+<p>In a separate two-year test, the fully exposed hill had no hillslope sediment supply. The test channel still exported sediment. <a href="README.md">Read the qualification and methods</a> or see the <a href="../../20261228_groundwater/gw8/README.md">archived outlet comparison</a>.</p>
+<button data-file="controls">Paired project checks CSV</button></section>
+<footer>RS5 · Study and report revision 1 · 30 December 2026 · WEPPpy 5d231baef · wepppyo3 1dfd349 · R10 control Forest-RS 0d130a8b · <a href="../package.md">Soil builder package</a></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const $=s=>document.getElementById(s);
+function rows(k) {
+  const [names,...body]=data[k];
+  return body.map(row=>Object.fromEntries(names.map((name,i)=>[name,row[i]])));
+}
+const sites=rows('sites'),flux=rows('flux'),annual=rows('annual'),events=rows('events'),units=rows('mapunits'),planes=rows('ofes');
+const arms=['mineral','water','candidate','archive'],names=['All mineral','Hydraulics only','Candidate','Archive'];
+const colors=['#ab4606','#465d83','#00745d','#606d74'];
+const title={BL:'Blackwood',CE:'Cedar'};
+const uses={42:'Evergreen',43:'Mixed forest',52:'Shrub',998:'Armored Bare',90:'Woody wetland',21:'Developed 21',22:'Developed 22'};
+const fmt=(x,n=3)=>x===''?'—':+x===0?'0':Math.abs(x)<.5*10**-n?(+x).toExponential(1):(+x).toLocaleString('en-US',{maximumFractionDigits:n});
+const sum=(a,f)=>a.reduce((s,d)=>s+f(d),0);
+function table(headers,body) {
+  return '<table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body.map(r=>'<tr><th scope="row">'+r[0]+'</th>'+r.slice(1).map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function bars(id,label,list,k,d) {
+  const max=Math.max(...list.filter(Boolean).map(r=>+r[k]));
+  $(id).innerHTML='<h3>'+label+'</h3>'+list.map((r,i)=>!r?'': '<div class="bar '+r.arm+'"><span>'+names[i]+'</span><span class="track"><i style="width:'+(max?100*r[k]/max:0)+'%"></i></span><b>'+fmt(r[k],d)+'</b></div>').join('');
+}
+const key=r=>r.site+r.hill;
+function overview(){
+  const points=sites.filter(s=>s.group==='enriched').sort((a,b)=>a.hill-b.hill);
+  const source=$('ratio').value==='25'?rows('ratio25'):flux;
+  const exports=points.map(s=>arms.slice(0,3).map(a=>+source.find(r=>key(r)===key(s)&&r.arm===a).export_t_ha_y));
+  const means=exports[0].map((_,i)=>sum(exports,v=>v[i])/points.length);
+  const change=([m,w,c])=>(c/m-1)*100;
+  const body=[...exports,means].map((x,i)=>[points[i]?'<button data-site="'+key(points[i])+'">'+points[i].hill+' ↓</button>':'Mean',...x.map(v=>fmt(v,4)),(change(x)>0?'+':'')+fmt(change(x),1)+'%']);
+  $('comparison').innerHTML=table(['Hill','All mineral','Hydraulics only','Candidate','Net change'],body);
+  $('effect').textContent='Mean export fell '+fmt(100*(1-means[2]/means[1]),1)+'% at fixed water and '+fmt(-change(means),1)+'% after both effects. The net change went in opposite directions on hills 456 and 481.';
+  const obs=data.timing.observed.load_t;
+  const loads=[obs,...arms.slice(0,3).map(k=>data.timing[$('ratio').value+'_'+k].hill_load_t)];
+  $('dates').innerHTML=loads.map((d,i)=>'<div class="bar '+(i?arms[i-1]:'')+'"><span>'+(i?names[i-1]:'Gauge')+'</span><span class="track"><i style="width:'+100*d.share+'%;'+(i?'':'background:#253742')+'"></i></span><b>'+fmt(d.share*100,1)+'%</b></div>').join('');
+  $('dateNote').textContent='At ratio '+$('ratio').value+', the six hills together peaked on '+loads[3].peak_date+'. The observed outlet maximum occurred on '+obs.peak_date+'. This coincidence measure cannot establish skill or identify a sediment source.';
+}
+$('ratio').onchange=overview;
+$('jump').onclick=()=>{$('ratio').focus();location.hash='overview';};
+$('comparison').onclick=e=>{if(e.target.dataset.site){$('site').value=e.target.dataset.site;selectSite();$('site').focus();location.hash='response';}};
+overview();
+
+for(const s of sites) $('site').add(new Option(title[s.site]+' '+s.hill+' · '+(s.pair?s.group+' '+s.pair:s.group==='enriched'?'higher delivery':'transition'),key(s)));
+let series;
+function selectSite(){
+  const active=r=>key(r)===$('site').value;
+  const s=sites.find(active);
+  const list=arms.map(a=>flux.find(r=>active(r)&&r.arm===a));
+  const [m,w,c]=list;
+  const exposure=exposed(planes.filter(active),'plane_m2');
+  $('location').textContent=c.begin+'–'+c.end+' · '+s.n+' OFE'+(+s.n===1?'':'s')+' · '+s.use.split('/').map(v=>uses[v]||v).join(' / ')+' · '+fmt(s.depth,0)+' mm mean profile depth by raster area · '+fmt(exposure,1)+'% modeled exposure by plane area'+(w?'':' · Hydraulics only excluded. The daily interrill adjustment prevented an exact source comparison on this hill.');
+  bars('water','Surface runoff · mm/year',list,'surface_mm_y',1);
+  bars('sed','Sediment export · t/ha/year',list,'export_t_ha_y',4);
+  $('ledger').innerHTML=table(['Scenario','Peak m³/s','Peak day','Runon mm/y','Lateral mm/y','Recharge mm/y','Gross t/ha/y','Deposit t/ha/y','Export t/ha/y'],
+    list.map((r,i)=>!r?null:[names[i],fmt(r.peak_m3_s,4),r.peak_day||'—',fmt(r.runon_mm_y,1),fmt(r.lateral_mm_y,1),fmt(r.recharge_mm_y,1),fmt(r.gross_t_ha_y,4),fmt(r.deposited_t_ha_y,4),fmt(r.export_t_ha_y,4)]).filter(Boolean));
+  series=arms.map(a=>annual.filter(r=>active(r)&&r.arm===a));
+  $('year').replaceChildren(...series[0].map(r=>new Option(r.year,r.year)));
+  const e=events.find(r=>active(r)&&r.arm==='candidate');
+  $('event').textContent=+e.change_kg?'Largest daily difference from all mineral on '+e.date+' · '+fmt(e.mineral_kg,2)+' kg all mineral and '+fmt(e.arm_kg,2)+' kg candidate.':'No change in daily sediment export from all mineral.';
+  pickYear();
+}
+function pickYear(){
+  const k=$('metric').value;
+  const peak=Math.max(...series[2].map(r=>+r[k]));
+  $('year').selectedIndex=series[2].findIndex(r=>+r[k]===peak);
+  graph();
+}
+function graph(){
+  const k=$('metric').value,i=$('year').selectedIndex,n=series[0].length;
+  const max=Math.max(...series.flat().map(r=>+r[k]));
+  const W=Math.max($('annual').clientWidth,230),H=210,L=58,R=W-22,B=181;
+  const x=j=>L+(R-L)*j/(n-1), y=v=>B-(B-15)*v/(max||1);
+  let svg='<svg role="img" aria-label="Yearly comparison. Select a year to read exact values." viewBox="0 0 '+W+' '+H+'">';
+  for(const v of (max?[0,max/2,max]:[0])) svg+='<path stroke="#d3dfe1" d="M'+L+' '+y(v)+'H'+R+'"/><text font-size="11" x="1" y="'+(y(v)+4)+'">'+fmt(v,3)+'</text>';
+  for(const j of [0,Math.floor(n/2),n-1]) svg+='<text font-size="12" text-anchor="middle" x="'+x(j)+'" y="202">'+series[0][j].year+'</text>';
+  svg+='<path stroke="#172f39" d="M'+x(i)+' 10V'+B+'"/>';
+  for(const a of [3,0,1,2]) {
+    if(!series[a].length)continue;
+    svg+='<polyline fill="none" stroke="'+colors[a]+'" stroke-width="2" stroke-dasharray="'+['6 3','2 3','none','10 4 2 4'][a]+'" points="'+series[a].map((r,j)=>x(j)+','+y(r[k])).join(' ')+'"/><circle fill="'+colors[a]+'" r="4" cx="'+x(i)+'" cy="'+y(series[a][i][k])+'"/>';
+  }
+  $('annual').innerHTML=svg+'</svg>';
+  $('at').innerHTML='<strong>'+$('year').value+'</strong> · '+series.map((s,a)=>!s.length?'':'<span class="key" style="--k:'+colors[a]+'">'+names[a]+' '+fmt(s[i][k],5)+'</span>').join(' &nbsp; ');
+}
+$('annual').onclick=e=>{
+  const b=$('annual').getBoundingClientRect();
+  $('year').selectedIndex=Math.round(Math.max(0,Math.min(1,(e.clientX-b.left-58)/(b.width-80)))*(series[0].length-1));
+  graph();
+};
+$('year').onchange=graph;
+$('metric').onchange=pickYear;
+$('site').onchange=selectSite;
+for(const [id,d] of [['next',1],['prev',-1]])$(id).onclick=()=>{
+  $('site').selectedIndex=($('site').selectedIndex+d+sites.length)%sites.length;selectSite();
+};
+window.addEventListener('resize',graph);
+function exposed(pp,k){return 100*sum(pp,r=>r[k]*r.d0)/sum(pp,r=>+r[k]);}
+function terrain(hill){
+  const pp=planes.filter(d=>d.site===$('basin').value);
+  const ids=[...new Set(pp.map(r=>r.hill))].sort((a,b)=>a-b);
+  $('hill').replaceChildren(...ids.map(i=>new Option(i,i)));
+  if(!hill) {
+    let highest=-1;
+    for(const id of ids){
+      const h=pp.filter(r=>r.hill===id),d=Math.abs(exposed(h,'pixel_m2')-exposed(h,'plane_m2'));
+      if(d>highest){hill=id;highest=d;}
+    }
+  }
+  $('hill').value=hill;
+  drawTerrain();
+}
+function drawTerrain(){
+  const pp=planes.filter(r=>r.site===$('basin').value);
+  const hills=pp.filter(d=>d.hill===$('hill').value);
+  $('geometry').textContent='Across '+title[pp[0].site]+', exposure is '+fmt(exposed(pp,'pixel_m2'),3)+'% by raster area and '+fmt(exposed(pp,'plane_m2'),3)+'% by plane area.';
+  $('strips').innerHTML=['pixel_m2','plane_m2'].map((k,i)=>{
+    const area=sum(hills,r=>+r[k]);
+    return '<b>'+['Raster','Model'][i]+' · '+fmt(exposed(hills,k),2)+'%</b><div class="bands">'+hills.map(r=>'<span title="OFE '+r.ofe+' · '+fmt(100*r.d0,1)+'% exposed" style="width:'+100*r[k]/area+'%;--f:'+100*r.d0+'%"></span>').join('')+'</div>';
+  }).join('');
+  $('ofes').innerHTML=table(['OFE','Raster m²','Plane m²','Exposure','Land cover','Soil key','Depth mm','Survey mix by area'],
+    hills.map(d=>[d.ofe,fmt(d.pixel_m2,0),fmt(d.plane_m2,1),fmt(100*d.d0,1)+'%',uses[d.selected]||d.selected,d.mukey,fmt(d.depth_mm,0),
+      d.weights.split('|').map(x=>x.split('=')).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<button data-key="'+k+'">'+k+' · '+fmt(100*v/d.pixel_m2,1)+'%</button>').join(' ')]));
+}
+$('open').onclick=()=>{
+  const s=sites[$('site').selectedIndex];$('basin').value=s.site;terrain(s.hill);$('hill').focus();location.hash='area';
+};
+$('basin').onchange=()=>terrain();$('hill').onchange=drawTerrain;$('worst').onclick=()=>terrain();
+for(const r of units) $('key').add(new Option(title[r.basin]+' · '+r.mukey,r.mukey));
+function decision(){
+  const r=units.find(d=>d.mukey===$('key').value);
+  $('decision').textContent=fmt(r.area_m2/10000,2)+' ha in the project · '+fmt(r.bedrock_pct)+'% bedrock + half of '+fmt(r.rubble_pct)+'% rubble = '+fmt(r.d0_pct)+'% modeled exposure. '+(r.proxy_mukey?'Substitute map unit '+r.proxy_mukey:r.soil_cokey?'Selected soil component '+r.soil_cokey:'No soil component')+'. Confidence flag — '+r.confidence+'. Recorded reasons — '+(r.flags.replaceAll('_',' ').split('|').join(', ')||'none')+'.';
+}
+$('ofes').onclick=e=>{if(e.target.dataset.key){$('key').value=e.target.dataset.key;decision();$('key').focus();location.hash='soil';}};
+$('key').onchange=decision;
+for(const btn of document.querySelectorAll('[data-file]'))btn.onclick=()=>{
+  const k=btn.dataset.file;
+  const csv=data[k].map(row=>row.map(s=>'"'+s.replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='rs5-'+k+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('site').value='BL456';selectSite();terrain('549');$('key').value='61829';decision();
+</script></body></html>

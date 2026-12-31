@@ -56,22 +56,27 @@ class Subhourly(SubhourlyCase):
             self.assertEqual((out / "hourly.csv").read_bytes(), baseline)
             days = rows(out / "comparison.csv")
             self.assertEqual(len(days), 366)
-            (storm,) = [d for d in days if d["method"] == "refined"]
-            self.assertEqual((storm["year"], storm["julian_day"]), ("2000", "261"))
-            intervals = rows(out / "intervals.csv")
-            self.assertEqual([int(r["start_min"]) for r in intervals], list(range(0, 1440, minutes)))
-            rates = [float(r["rate_mm_h"]) for r in intervals]
-            peaks.append(max(rates))
-            self.assertEqual(peaks[-1], float(storm["peak_mm_h"]))
-            mass = math.fsum(float(r["export_kg_m"]) for r in intervals)
-            net = math.fsum(float(r["detachment_kg_m"]) - float(r["deposition_kg_m"])
-                            for r in intervals)
-            tolerance = len(intervals) * sys.float_info.epsilon
-            for actual, expected in [(mass, net), (mass, float(storm["export_kg_m"])),
-                                     (math.fsum(rates)*minutes/60, float(storm["runoff_mm"]))]:
-                self.assertTrue(math.isclose(actual, expected, rel_tol=tolerance))
-            if minutes == 60:
-                self.assertEqual(storm["export_kg_m"], storm["hourly_export_kg_m"])
+            storms = [d for d in days if d["method"] == "refined"]
+            self.assertEqual([(d["year"], d["julian_day"]) for d in storms],
+                             [("2000", "176"), ("2000", "261")])
+            history = rows(out / "intervals.csv")
+            self.assertEqual(len(history), len(storms) * 1440 // minutes)
+            for storm in storms:
+                intervals = [r for r in history if r["julian_day"] == storm["julian_day"]]
+                self.assertEqual([int(r["start_min"]) for r in intervals], list(range(0, 1440, minutes)))
+                rates = [float(r["rate_mm_h"]) for r in intervals]
+                if storm["julian_day"] == "261":
+                    peaks.append(max(rates))
+                self.assertEqual(max(rates), float(storm["peak_mm_h"]))
+                mass = math.fsum(float(r["export_kg_m"]) for r in intervals)
+                net = math.fsum(float(r["detachment_kg_m"]) - float(r["deposition_kg_m"])
+                                for r in intervals)
+                tolerance = len(intervals) * sys.float_info.epsilon
+                for actual, expected in [(mass, net), (mass, float(storm["export_kg_m"])),
+                                         (math.fsum(rates)*minutes/60, float(storm["runoff_mm"]))]:
+                    self.assertTrue(math.isclose(actual, expected, rel_tol=tolerance))
+                if minutes == 60:
+                    self.assertEqual(storm["export_kg_m"], storm["hourly_export_kg_m"])
         self.assertEqual(peaks, sorted(peaks))
         self.assertGreater(peaks[2], peaks[0])
 
@@ -113,8 +118,8 @@ class Subhourly(SubhourlyCase):
         # breakpoint file instead of an explicit rain_events table.
         src = ROOT / "examples/delicate-game"
         deck = self.work / "hill.toml"
-        deck.write_text((ROOT / "examples/run-files/p1.run.toml").read_text()
-                        .replace("../delicate-game/", str(src) + "/"))
+        sample = (ROOT / "examples/run-files/p1.run.toml").read_text()
+        deck.write_text('distributed_hydrology = false\n' + sample.replace("../delicate-game/", str(src) + "/"))
         header = (ROOT / "tests/fixtures/climate/midnight.cli").read_text().splitlines()[:15]
         with (self.work / "p1.cli").open("w") as f:
             print(*header, sep="\n", file=f)
@@ -181,6 +186,11 @@ class Subhourly(SubhourlyCase):
         with patch.dict(os.environ, {"WEPP_WQ_CONFIG": "missing", "WEPP_WQ_BUDGET_FILE": "unused"}):
             self.assertFalse(any(k.startswith("WEPP_WQ_") for k in subhourly.model_environment()))
             self.probe(5, "no-chemistry")
+
+    def test_distributed_routing_is_rejected_without_partial_results(self):
+        out, msg = self.probe(5, "distributed", ROOT / "examples/run-files/p1.run.toml", success=False)
+        self.assertIn("distributed_hydrology = false", msg)
+        self.assertFalse(out.exists())
 
     def test_daily_balance_is_rejected_without_partial_results(self):
         deck = subhourly.control(DECK, self.work)

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="28 Dec 2026 · D7b · Forest-RS ae3db413 D6, hourly Harder–Pomeroy and pack, WEPPpy 0ec9a204c soil rule · Blackwood 1980–2025 and Cedar 1980–2003">
+<title>What drains beneath the roots? | Blackwood and Cedar Creek</title>
+<style>
+__CSS__
+[hidden]{display:none!important}#selector{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+#selector label{flex:1 1 auto}
+.bar{height:32px;display:flex;overflow:hidden;border-radius:4px;background:#edf2f3}
+.bar span{color:white;text-align:center;font-size:13px;font-weight:600;line-height:32px}
+.split{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:16px 0 5px}
+.key b{font-size:18px}
+#headline .box small{display:block;line-height:1.5}
+#headline .box b{margin:4px 0}
+#headline .box{font-size:13px}
+#fractions{padding-bottom:10px}
+.plot{min-width:0}
+@media(max-width:640px){td,th{padding:7px 6px}.split{font-size:13px}.box{padding:13px}.metrics b{font-size:21px}}
+</style></head><body>
+<header><div class="wrap"><div class="kicker">WEPP Forest &nbsp; / &nbsp; D7b &nbsp; / &nbsp; Groundwater</div>
+<h1>What drains beneath the roots?</h1>
+<p>Blackwood and Cedar Creek test two different decisions. Blackwood tests direct survey conductivity and a 0.10 mm/h fallback. Cedar already has a bedrock map. What would we lose by taking that map away?</p>
+<p>28 December 2026 · Experimental · Forest-RS ae3db413 · WEPPpy 0ec9a204c</p>
+<a href="../package.md">Work package</a> · <a href="README.md">Findings</a> · <a href="methods.md">Reproduction</a> · <a href="../d7a1/groundwater.html">Earlier groundwater calibration</a></div></header>
+<nav class="toc" aria-label="Report sections"><div class="wrap"><a href="#balance">Watershed</a><a href="#soil">Soils</a><a href="#season">Seasons</a><a href="#gauge">Gauge</a><a href="#events">Floods</a><a href="#winter">Snow</a><a href="#checks">Checks &amp; data</a></div></nav>
+<main><p id="loading" role="status">Opening the embedded records…</p><div id="content" hidden>
+<section id="balance"><h2><span>01</span>Where the water goes</h2>
+<div class="box" id="selector"><label>Watershed<select id="basin"><option value="blackwood">Blackwood Creek · California</option><option value="cedar">Cedar Creek · Oregon</option></select></label>
+<label>Gauge record<select id="period"></select></label><label>Compare the new rule with<select id="control"></select></label></div>
+<p id="intro"></p><p class="call" id="takeaway"></p><div class="metrics" id="headline"></div>
+<div class="box"><h3 id="splitTitle"></h3>
+<div class="key"><span><b style="color:#a0420f">■</b> Surface runoff</span><span><b style="color:#496780">■</b> Lateral flow</span><span><b style="color:#00745d">■</b> Groundwater</span></div>
+<div id="fractions"></div><div id="balanceTable"></div>
+<p class="note">Each bar divides hillslope delivery into three pathways. The gauge measures total streamflow after routing. Outlet depths use the modeled hillslope area. Recharge enters groundwater storage and release draws from it, so adding recharge to delivery would count water twice.</p></div>
+<div id="interpret" class="call"></div>
+<div id="legacy" class="box">
+<h3>Similar groundwater volumes can give different shares</h3>
+<p>For January 1990 through September 2014, the new rule gives only 10.5 mm/year less baseflow than the archived model, yet delivers 269.3 mm/year more water. Most of that surplus comes from lateral flow. This comparison uses each model’s own hillslope area and initial conditions.</p>
+<div id="archive"></div>
+<p class="note"><a href="https://doi.org/10.1016/j.jhydrol.2022.127776">Dobre et al. (2022), Table 3</a> reports Blackwood’s recession rate of 0.04/day and zero deep seepage. We calculated the fractions here from 681 <a href="https://doi.org/10.4211/hs.12fce010911045f5b879730ad1f38388">archived hillslope passes</a>. The archive starts with 100 mm of groundwater. It uses the last soil horizon’s conductivity where no restriction was found. The present test starts empty in 1980, uses a different forcing history and sets that boundary to 0.10 mm/h.</p></div>
+</section>
+<section id="soil"><h2><span>02</span>Which hills supply the change?</h2>
+<p>For a newly built Forest-RS survey soil, multiply the restriction’s conductivity in µm/s by 3.6 to get mm/h. If no restriction is mapped, use 0.10 mm/h. A mapped zero remains zero. The producer keeps explicit project overrides.</p>
+<div class="box"><h3 id="classTitle"></h3>
+<p id="classText"></p><div id="classes"></div>
+<div class="row"><label>Hillslope<select id="hill"></select></label><span class="note" id="hillNote"></span></div>
+<div class="plot" id="hillPlot"></div><p class="note">The table divides each group’s volume by the entire watershed’s hillslope area. The chart divides the selected hill’s volume by its own area. Both compare the original inputs with the new rule over the fixed years shown above.</p>
+</div></section>
+<section id="season"><h2><span>03</span>Does extra recharge help during the dry season?</h2>
+<p id="seasonText"></p>
+<div class="grid"><div class="box"><h3>Mean discharge by month</h3><div class="plot" id="cycle"></div></div>
+<div class="box"><label>Monthly hillslope measure<select id="term"></select></label><div class="plot" id="pathway"></div></div></div>
+<div class="box"><h3>Seasonal outlet volume and low flow</h3><div id="seasonTable"></div>
+<p class="note">P10 is the tenth percentile of daily August–October discharge. Spring timing errors compare the April–July center of volume and first half-volume date with each year’s observed dates. </p><h3>How fast does the stream recede during dry weeks?</h3>
+<div id="dry"></div><p class="note">Compare the last flow with the flow seven days earlier during August and September. These overlapping windows have no local liquid supply in the control and no estimated readings. Only positive starting flows enter retention ratios. The outlet includes delayed lateral and channel contributions, so the observed decline cannot identify a groundwater coefficient on its own.</p></div>
+</section>
+<section id="gauge"><h2><span>04</span>Observed and routed streamflow</h2>
+<p id="coverage"></p><div class="box">
+<div class="row"><label>Gauge readings<select id="mask"><option value="all">All available</option><option value="measured">Exclude estimated</option></select></label>
+<label>Time step<select id="step"><option value="daily">Daily</option><option value="monthly">Monthly</option></select></label></div>
+<div id="fitTable"></div><p class="note">NSE emphasizes squared flow errors. KGE combines correlation, relative spread and mean flow ratio. A ratio of one means the modeled statistic matches the observed statistic. Monthly scores give each eligible monthly mean equal weight.</p><p id="interval"></p>
+</div>
+<div class="box"><div class="row"><label>Calendar year<select id="year"></select></label><label>Hydrograph window<select id="window"><option value="all">Full year</option><option value="spring">April–July</option><option value="late">August–October</option><option value="winter">November–December</option></select></label>
+<label id="nativeBox">Historical reference<select id="native"><option value="no">Hide</option><option value="yes">Show wepp_260430</option></select></label></div>
+<div class="plot" id="hydro"></div><div class="plot" id="basePlot"></div>
+<p class="note">These traces show every available gauge reading. The mask above applies to fit metrics only. Groundwater release is a modeled hillslope flux before channel routing. Select a chart and use the arrow keys, Home or End for exact readings.</p></div>
+</section>
+<section id="events"><h2><span>05</span>Flood peaks and recession</h2>
+<p id="poolText"></p>
+<div class="box"><div class="row"><label>Observed peak day<select id="event"></select></label></div>
+<div class="plot" id="flood"></div><div id="eventStats"></div>
+<p class="note">The best daily peak is the maximum within one day of the observed peak. A positive lag is late. The week spans days −3 through +3. Recession volume covers days +1 through +3.</p>
+<h3>What entered the stream on the observed peak day?</h3>
+<div id="entering"></div>
+<p class="note">Opening soil water is the preceding day’s close. Fluxes are basin depths over the modeled hillslope area. The last column shows routed discharge for the observed date even when the simulation peaks on another day.</p>
+<div id="eventFlags" class="call warn"></div>
+<h3>How strongly do flood dates affect daily NSE?</h3>
+<p id="sseNote"></p><div id="influence"></div>
+<p class="note">This follow-up omits dates only when scoring. The simulations retain the full history. Each row uses the mean of the remaining observations to recalculate NSE. The 50 storm weeks are centered on fixed observed peaks. Errors elsewhere can offset a large gain on one day.</p></div>
+<div class="box" id="subdaily"><h3>Blackwood’s five high-resolution storms</h3>
+<label>48-hour window<select id="storm"></select></label><div class="plot" id="pulse"></div><div id="stormStats"></div>
+<p class="note">The 96 half-hour discharges are interval means. The reported lag compares the first maximum in each series.</p></div></section>
+<section id="winter"><h2><span>06</span>Snow and antecedent storage</h2>
+<div class="box"><h3>Daily change in snow water and soil water</h3><p id="snowText"></p><div class="plot" id="soilPlot"></div></div>
+<div id="observedSnow" class="box"><h3>Blackwood snow surveys and station checks</h3>
+<p>Each flight compares SWE on the common ASO footprint at the close of the last survey day. Depth uses the fixed 36-hill D7a1 sample. Each sampled hill ran again with a depth observer. The same model cell can represent many survey pixels.</p>
+<div id="flights"></div><details><summary>SNOTEL annual peak and melt-out errors</summary><p>Nearest eligible proxy hills differ from station terrain. Peak errors use complete water years. Melt-out requires a date in both runs and the observation. The station and survey tables always compare D25 with the new rule.</p><div id="stations"></div></details></div>
+</section>
+<section id="checks"><h2><span>07</span>Verification and downloads</h2>
+<p id="checkText"></p><div class="box"><h3>Daily water accounting</h3><div id="ledger"></div>
+<p class="note">These are maxima of absolute daily differences. Reconstructed water budgets use fields rounded independently. Solver residuals and unmet withdrawal are reported separately in the closure file. The earlier survey run has its own <a href="../d7a1/closure.csv">audit</a>.</p>
+<h3>Review screens</h3><p id="flagText"></p><div id="flags"></div>
+<div class="row"><label>Data for this watershed<select id="dataset"></select></label><button id="download">Download CSV</button></div>
+</div><p class="note">All values come from full histories starting in January 1980. There was no refitting. The groundwater share cannot be independently measured from discharge alone. See the <a href="plan.md">protocol</a> and <a href="methods.md">methods and assumptions</a>.</p></section>
+</div></main>
+<script id="payload" type="application/octet-stream">__DATA__</script><script>__SCRIPT__</script>
+</body></html>

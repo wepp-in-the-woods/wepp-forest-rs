@@ -1,5 +1,6 @@
 //! SRC/computeSoluble*, computeSediment*, computeEnrichmentRatio.
 //! Across an OFE boundary carry kg, m3 and kg sediment, never kg/ha.
+use super::super::d6;
 use super::super::erosion::timed::{Exchange, Load as Mineral, Source};
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -101,6 +102,7 @@ struct Load {
     dissolved: f64,
     bound: Pool,
     lateral: f64,
+    lateral_kg: d6::Layers,
 }
 
 fn pass(out: f64, incoming: f64) -> f64 {
@@ -301,6 +303,10 @@ impl Routing {
                 id => Solute::Pesticide(&config.pesticides[&(id - 2)]),
             };
             f.lateral_in = load.lateral / area;
+            let received = h
+                .lateral_map
+                .as_ref()
+                .map(|map| d6::credit(std::mem::take(&mut load.lateral_kg), map, area));
             let opening_runon = runon.stock() / area;
             let mut delivery = None;
             let mut through = 0.;
@@ -426,7 +432,12 @@ impl Routing {
                 }
                 match destination {
                     None if tile => f.tile += mass,
-                    None => f.lateral += mass,
+                    None => {
+                        f.lateral += mass;
+                        if received.is_some() {
+                            load.lateral_kg[i] += mass * area;
+                        }
+                    }
                     Some(to) if to == layers.len() => f.bottom += mass,
                     Some(to) => {
                         s.soil[to].mobile += mass;
@@ -438,8 +449,15 @@ impl Routing {
             // and deposits cannot supply earlier exports. Credit these
             // donors after withdrawals for the next daily chemistry step.
             if let Some(d) = delivery {
-                s.soil[0].mobile += d.infiltrated / area + 0.5 * f.lateral_in;
-                s.soil[1].mobile += 0.5 * f.lateral_in;
+                if let Some(incoming) = received {
+                    s.soil[0].mobile += d.infiltrated / area;
+                    for (pool, amount) in s.soil.iter_mut().zip(incoming) {
+                        pool.mobile += amount;
+                    }
+                } else {
+                    s.soil[0].mobile += d.infiltrated / area + 0.5 * f.lateral_in;
+                    s.soil[1].mobile += 0.5 * f.lateral_in;
+                }
                 exchange_bound(&mut s.soil[0], &mut settled, area, 0., 0., pesticide);
                 load.packets = d.outgoing;
             } else {

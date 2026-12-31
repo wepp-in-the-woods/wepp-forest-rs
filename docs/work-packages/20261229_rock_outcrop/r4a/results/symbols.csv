@@ -1,0 +1,138 @@
+arm,category,symbol,samples
+A,Channel routines,wepp_forest_rs::channel::interval::storage::r3::<impl wepp_forest_rs::channel::interval::storage::Inventory<_>>::exchange,35256
+A,Other and shared,__log1p_sse2,29156
+A,Other and shared,__ieee754_pow_sse2,26204
+A,Memory copy and fill,__memmove_sse2_unaligned_erms,21632
+A,Other and shared,wepp_forest_rs::infiltration::ponded_depth,13147
+A,Channel routines,wepp_forest_rs::channel::interval::SedimentDay::advance,12235
+A,Channel routines,wepp_forest_rs::channel::interval::storage::History::route,12071
+A,Other and shared,__ieee754_exp_avx,11610
+A,Hashes and CRC,sha2::sha256::compress256,9937
+A,Channel routines,wepp_forest_rs::channel_capacity::TransportCapacity<_>::for_load,9578
+A,Channel routines,wepp_forest_rs::channel::Job::route,7487
+A,Other and shared,wepp_forest_rs::continuous::phase::snow_fraction,7267
+A,Inflate and Adler,miniz_oxide::inflate::core::decompress_with_limit,7189
+A,Channel routines,wepp_forest_rs::channel_capacity::TransportCapacity<_>::new,6894
+A,Channel routines,wepp_forest_rs::channel::sediment_section,5301
+A,Channel routines,wepp_forest_rs::channel::Geometry::normal_depth,5298
+A,Channel routines,wepp_forest_rs::channel::interval::storage::r3::<impl wepp_forest_rs::channel::interval::storage::Inventory<_>>::accept,4978
+A,HBP parser,wepp_forest_input_contract::parsers::hbp::recharge::annual,4858
+A,Other and shared,__expm1_sse2,4819
+A,Other and shared,core::array::drain::drain_array_with,4583
+A,Channel routines,wepp_forest_rs::channel::interval::storage::r3::<impl wepp_forest_rs::channel::interval::storage::Inventory<_>>::hydraulics,3487
+A,Memory copy and fill,__memset_sse2_unaligned_erms,3387
+A,HBP parser,wepp_forest_input_contract::parsers::hbp::cursor::Cursor::f64,3380
+A,Other and shared,hypot@@GLIBC_2.35,2629
+A,Other and shared,pow@@GLIBC_2.29,2620
+A,Other and shared,exp@@GLIBC_2.29,2583
+A,Other and shared,wepp_forest_rs::yalin_factor,2272
+A,Channel routines,wepp_forest_rs::continuous::channel_water::Water::step_on_grid,2219
+A,Allocator,_int_malloc,2097
+A,Other and shared,__ieee754_log_avx,2058
+A,Other and shared,wepp_forest_rs::continuous::solar::radcur,1699
+A,Channel routines,wepp_forest_rs::channel::interval::pipeline::Dispatch<F>::drive,1529
+A,Other and shared,__atan_avx,1353
+A,Other and shared,_ZN14wepp_forest_rs5event22solve_plane_with_runon17hb2689ee53d6f7f0aE.llvm.17073883359627488538,1320
+A,Other and shared,_ZN14wepp_forest_rs10continuous4soil6Column8transfer17haa1f7fab506801eaE.llvm.984614641664636421,1165
+A,Allocator,malloc,1161
+A,Other and shared,_ZN14wepp_forest_rs10continuous5frost5Frost36derived_frost_depths_from_fine_state17h3ebeb8ca100f201bE.llvm.984614641664636421,1107
+A,Other and shared,wepp_forest_rs::continuous::soil::Column::drain_hourly,1099
+A,Other and shared,__sin_avx,1095
+A,Allocator,_int_free,1009
+A,Other and shared,__sched_yield,978
+A,Inflate and Adler,simd_adler32::imp::sse2::imp::update,967
+A,Inflate and Adler,miniz_oxide::inflate::core::transfer,958
+A,Channel routines,wepp_forest_rs::channel::McGrid::new,860
+A,Channel routines,wepp_forest_rs::channel::interval::SedimentDay::new,845
+A,Inflate and Adler,miniz_oxide::inflate::core::apply_match,798
+A,Hashes and CRC,crc32c::hw_x86_64::crc_u64_parallel3,773
+A,Channel routines,wepp_forest_rs::channel::interval::SedimentDay::finish,765
+A,Allocator,realloc,762
+A,Other and shared,std::sys::sync::once::futex::Once::call,739
+A,Channel routines,wepp_forest_rs::continuous::channel_water::Water::prepare_planned,704
+A,Parquet and Arrow,<parquet::encodings::encoding::dict_encoder::DictEncoder<T> as parquet::encodings::encoding::Encoder<T>>::put,702
+A,Other and shared,roundf,678
+A,HBP parser,wepp_forest_input_contract::parsers::hbp::payload_validator::validate_intervals,660
+A,Allocator,_int_free_merge_chunk,647
+A,Other and shared,"alloc::collections::vec_deque::VecDeque<T,A>::push_back_mut",620
+A,HBP parser,wepp_forest_input_contract::parsers::hbp::cursor::Cursor::u32,606
+A,Channel routines,wepp_forest_rs::channel::interval::storage::r3::allocate,593
+A,Other and shared,wepp_forest_rs::continuous::frost::Frost::lower_front_heat_w_m2,567
+A,Other and shared,crossbeam_epoch::default::with_handle,544
+A,Other and shared,__w_log1p,522
+A,Other and shared,wepp_forest_rs::continuous::frost::Frost::hour,508
+A,Other and shared,_$LT$wepp_forest_rs..pass_day..HillInflow$LT$$RF$$u5b$$u5b$f64$u3b$$u20$6$u5d$$u3b$$u20$144$u5d$$C$$RF$$u5b$f32$u3b$$u20$24$u5d$$C$$RF$wepp_forest_rs..pass_day..ForestSources$GT$$u20$as$u20$wepp_forest_rs..channel..Inflow$GT$::distribute::he4de4a5103ef17ab,508
+A,Other and shared,round,462
+A,Other and shared,cfree@GLIBC_2.2.5,427
+A,Other and shared,unlink_chunk.isra.0,394
+A,Other and shared,wepp_forest_rs::groundwater::ReachDay::drain_hour,350
+A,Allocator,malloc_consolidate,326
+D0,Channel routines,wepp_forest_rs::channel::interval::storage::r3::<impl wepp_forest_rs::channel::interval::storage::Inventory<_>>::exchange,35775
+D0,Other and shared,__log1p_sse2,29343
+D0,Other and shared,__ieee754_pow_sse2,26910
+D0,Memory copy and fill,__memmove_sse2_unaligned_erms,23803
+D0,Other and shared,wepp_forest_rs::infiltration::ponded_depth,13193
+D0,Channel routines,wepp_forest_rs::channel::interval::storage::History::route,12198
+D0,Channel routines,wepp_forest_rs::channel::interval::SedimentDay::advance,12177
+D0,Other and shared,__ieee754_exp_avx,11893
+D0,Hashes and CRC,sha2::sha256::compress256,11811
+D0,Channel routines,wepp_forest_rs::channel_capacity::TransportCapacity<_>::for_load,9662
+D0,Inflate and Adler,miniz_oxide::inflate::core::decompress_with_limit,8655
+D0,HBP parser,wepp_forest_input_contract::parsers::hbp::recharge::annual,7862
+D0,Channel routines,wepp_forest_rs::channel::Job::route,7417
+D0,Other and shared,wepp_forest_rs::continuous::phase::snow_fraction,7261
+D0,Channel routines,wepp_forest_rs::channel_capacity::TransportCapacity<_>::new,7241
+D0,HBP parser,wepp_forest_input_contract::parsers::hbp::cursor::Cursor::f64,6542
+D0,Channel routines,wepp_forest_rs::channel::sediment_section,5687
+D0,Channel routines,wepp_forest_rs::channel::interval::storage::r3::<impl wepp_forest_rs::channel::interval::storage::Inventory<_>>::accept,5171
+D0,Other and shared,__expm1_sse2,5073
+D0,Other and shared,core::array::drain::drain_array_with,4794
+D0,Channel routines,wepp_forest_rs::channel::Geometry::normal_depth,4790
+D0,Memory copy and fill,__memset_sse2_unaligned_erms,4349
+D0,Channel routines,wepp_forest_rs::channel::interval::storage::r3::<impl wepp_forest_rs::channel::interval::storage::Inventory<_>>::hydraulics,3603
+D0,Other and shared,pow@@GLIBC_2.29,2767
+D0,Other and shared,exp@@GLIBC_2.29,2718
+D0,Other and shared,wepp_forest_rs::yalin_factor,2356
+D0,Allocator,_int_malloc,2343
+D0,Other and shared,hypot@@GLIBC_2.35,2320
+D0,Other and shared,__ieee754_log_avx,2243
+D0,Channel routines,wepp_forest_rs::continuous::channel_water::Water::step_on_grid,2173
+D0,Other and shared,wepp_forest_rs::continuous::solar::radcur,1827
+D0,Channel routines,wepp_forest_rs::channel::interval::pipeline::Dispatch<F>::drive,1660
+D0,Inflate and Adler,miniz_oxide::inflate::core::transfer,1570
+D0,HBP parser,wepp_forest_input_contract::parsers::hbp::payload_validator::validate_intervals,1538
+D0,Other and shared,__atan_avx,1440
+D0,Inflate and Adler,simd_adler32::imp::sse2::imp::update,1333
+D0,Allocator,malloc,1323
+D0,Other and shared,_ZN14wepp_forest_rs5event22solve_plane_with_runon17hb2689ee53d6f7f0aE.llvm.17073883359627488538,1312
+D0,Other and shared,_ZN14wepp_forest_rs10continuous4soil6Column8transfer17haa1f7fab506801eaE.llvm.984614641664636421,1292
+D0,Allocator,_int_free,1151
+D0,Other and shared,__sin_avx,1120
+D0,Other and shared,wepp_forest_rs::continuous::soil::Column::drain_hourly,1080
+D0,Hashes and CRC,crc32c::hw_x86_64::crc_u64_parallel3,1039
+D0,Other and shared,_ZN14wepp_forest_rs10continuous5frost5Frost36derived_frost_depths_from_fine_state17h3ebeb8ca100f201bE.llvm.984614641664636421,1014
+D0,Inflate and Adler,miniz_oxide::inflate::core::apply_match,1007
+D0,Other and shared,_$LT$wepp_forest_rs..pass_day..HillInflow$LT$$RF$$u5b$$u5b$f64$u3b$$u20$6$u5d$$u3b$$u20$144$u5d$$C$$RF$$u5b$f32$u3b$$u20$24$u5d$$C$$RF$wepp_forest_rs..pass_day..ForestSources$GT$$u20$as$u20$wepp_forest_rs..channel..Inflow$GT$::distribute::he4de4a5103ef17ab,984
+D0,Other and shared,__sched_yield,967
+D0,Channel routines,wepp_forest_rs::channel::interval::SedimentDay::new,870
+D0,Channel routines,wepp_forest_rs::channel::McGrid::new,806
+D0,Allocator,realloc,775
+D0,Other and shared,std::sys::sync::once::futex::Once::call,774
+D0,Channel routines,wepp_forest_rs::channel::interval::SedimentDay::finish,705
+D0,Allocator,_int_free_merge_chunk,697
+D0,Channel routines,wepp_forest_rs::continuous::channel_water::Water::prepare_planned,696
+D0,Other and shared,roundf,684
+D0,Other and shared,"alloc::collections::vec_deque::VecDeque<T,A>::push_back_mut",676
+D0,Parquet and Arrow,<parquet::encodings::encoding::dict_encoder::DictEncoder<T> as parquet::encodings::encoding::Encoder<T>>::put,645
+D0,HBP parser,wepp_forest_input_contract::parsers::hbp::cursor::Cursor::u32,627
+D0,Channel routines,wepp_forest_rs::channel::interval::storage::r3::allocate,606
+D0,Other and shared,wepp_forest_rs::continuous::frost::Frost::lower_front_heat_w_m2,593
+D0,Other and shared,crossbeam_epoch::default::with_handle,586
+D0,Other and shared,__w_log1p,579
+D0,Pass store,wepp_forest_rs::pass_store::convert,534
+D0,Other and shared,wepp_forest_rs::continuous::frost::Frost::hour,523
+D0,Other and shared,round,461
+D0,Other and shared,cfree@GLIBC_2.2.5,428
+D0,Other and shared,unlink_chunk.isra.0,427
+D0,Allocator,malloc_consolidate,345
+D0,Other and shared,wepp_forest_rs::groundwater::ReachDay::drain_hour,329

@@ -3,6 +3,7 @@ run_name = "p1"
 unit_system = "metric"
 hillslope_id = 1
 water_balance = "hourly"
+distributed_hydrology = false
 years = 3
 
 [inputs]
@@ -13,6 +14,7 @@ soil = "p1.sol"
 pmetpara = "pmetpara.txt"
 
 [inputs.snow]
+precipitation_phase = "legacy_rst"
 rst = 0.0
 newsnw = 100.0
 ssd = 250.0

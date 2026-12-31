@@ -1,0 +1,37 @@
+material,kind,components,positive,major,none_in_unit,no_complete_in_unit,example
+contact review,Family,37,37,0,0,10,28297574
+contact review,Miscellaneous area,29,29,2,0,0,28084486
+contact review,Series,870,870,0,5,5,27873337
+contact review,Taxadjunct,1,1,0,0,0,29145274
+contact review,Taxon above family,13,13,0,0,3,28297582
+contact review,Unreported,2,2,0,0,0,28491088
+name only,Miscellaneous area,21944,21714,7322,270,834,27806982
+name only,Series,48,48,1,0,11,28600340
+name only,Taxadjunct,4,4,0,0,0,28731309
+name only,Unreported,513,511,0,3,38,27853035
+no soil horizons,Family,4844,4844,31,40,222,27801900
+no soil horizons,Series,106268,104969,29,582,6920,27799708
+no soil horizons,Taxadjunct,2263,2172,3,11,137,27801401
+no soil horizons,Taxon above family,11784,11783,1563,1506,2497,27800982
+no soil horizons,Variant,249,235,0,0,16,27853030
+organic,Family,25,25,0,0,0,28128371
+organic,Series,249,249,0,7,163,27800419
+organic,Taxon above family,147,147,15,13,21,27885329
+organic,Variant,3,3,0,0,2,27998902
+other miscellaneous,Miscellaneous area,10585,10556,6416,5077,5485,27799879
+other surface contact,Miscellaneous area,120,120,98,86,89,27884479
+other surface contact,Series,1,1,0,0,0,28860015
+other surface contact,Taxon above family,1,1,0,0,1,29065247
+rubble,Miscellaneous area,3067,3057,885,85,175,27836588
+rubble,Series,7,7,0,0,0,28709225
+rubble,Taxon above family,2,2,0,0,0,28366246
+rubble,Unreported,49,49,0,0,8,28257349
+single indicator,Miscellaneous area,2396,2333,863,21,87,27802295
+single indicator,Unreported,1,1,0,0,1,29065030
+uncertain identity,Series,1,1,0,0,1,28133568
+uncertain identity,Unreported,72235,68158,111,988,6315,27825614
+urban,Miscellaneous area,7392,7392,6040,510,694,27800311
+urban,Unreported,14,11,0,1,4,28294814
+water,Miscellaneous area,6552,6529,4224,4118,4373,27799953
+water,Unreported,17,17,0,1,6,27868553
+weathered surface,Miscellaneous area,77,77,15,3,5,28033470

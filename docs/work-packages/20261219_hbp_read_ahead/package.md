@@ -29,6 +29,8 @@ batches and the 1,024 MiB default. Both large cases used 4 GiB explicitly.
 Cold storage, constrained hosts and container headroom remain follow-up
 measurements for sizing deployments. Keep launcher policy separate.
 
+The [HBP 3.0 extension](../20261228_groundwater/read_ahead/README.md) adds opt-in batching for recharge passes. The 2.x release evidence below retains its original scope.
+
 ## Why this work
 
 The [verified routing control](../20261219_extensional_routing/package.md#full-46-year-result)

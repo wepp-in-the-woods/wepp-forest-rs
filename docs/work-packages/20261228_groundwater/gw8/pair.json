@@ -1,0 +1,71 @@
+{
+  "executable": "e9b8887ee134091758bef93e820b3978f49e2913491e18277f8ecb23d016f565",
+  "explicit_hourly_pack": {
+    "closing_deep_aquifer_m3": 0.0,
+    "concentration_mg_l": 2853.1875991982824,
+    "deep_seepage_m3": 0.0,
+    "first": "0001-01-01",
+    "gauge_m3": 145451.18058311864,
+    "gauge_peak_m3_s": 15.262728691101074,
+    "last": "0003-12-31",
+    "mass_without_water": false,
+    "routed_m3": 145451.18058311864,
+    "routed_peak_m3_s": 15.262728691101074,
+    "schema": "wepppy-groundwater-summary-v2",
+    "sediment_kg": 414999.5047285041,
+    "watershed": "8a3d50f391ed7034524690cd031dd9fa620b6dd5f0dcbc611e51660918ba083a"
+  },
+  "extensions": "1b29710a35a14aee9fd415b2d12c9199f9b6815ac0ad82b48832b04d4be7ae63",
+  "gw7a_matches": [
+    "fork"
+  ],
+  "legacy_binary": "b148cfc7defb2c74573d360687cbb044a57fc1f727230af7b16ccef270c7772c",
+  "legacy_files": 82,
+  "migrated": {
+    "closing_deep_aquifer_m3": 100.65280386337193,
+    "concentration_mg_l": 2920.7857597033603,
+    "deep_seepage_m3": 100.65280386337211,
+    "first": "0001-01-01",
+    "gauge_m3": 142084.9943923598,
+    "gauge_peak_m3_s": 15.262738227844238,
+    "last": "0003-12-31",
+    "mass_without_water": false,
+    "routed_m3": 142084.9943923598,
+    "routed_peak_m3_s": 15.262738227844238,
+    "schema": "wepppy-groundwater-summary-v2",
+    "sediment_kg": 414999.82828873635,
+    "watershed": "547eb8b7651901d2622c555c186c7c16760eb647e6e89bed76a0daceb80d537e"
+  },
+  "original": "ad8987147503efb2781773a4dcf79c3af8895505469dc45fb319fe0ba327f44d",
+  "passes": {
+    "H1.hbp": "d9e2cba7fe09711c93ebe93adfbbfbcbf535c831aed314ab1cb597448fa7d86f",
+    "H2.hbp": "43a6efdaa8c1265a6c1353a03d5e37f015f5c4a26dfc160b81bc203b3cb6732c",
+    "H3.hbp": "a588ee9bcea49fc435c86b00490e72f775a02c599349862332c4d50e082af086",
+    "H4.hbp": "27d88e152be6cbdb92f468b4cc79d0b63706df3bf066746bcf30670a9271b7df",
+    "H5.hbp": "78cafabf68b08fad0bce6516b40ac462161a1611f484a86ff1dbb2bec99a0b59",
+    "H6.hbp": "9105936c3681bcb385223ddc7c0b07570d9319c123f3ebf2b0fde821de735749",
+    "H7.hbp": "d60e909eb973c0397dcbf2f26b4e04e43ab73e165cf3bdceede201f596681e8c",
+    "H8.hbp": "a46ad46817ffbc8d40fcef8cb97b36ce0fb1edb04fda1a62f171662137404fb9"
+  },
+  "reroute": {
+    "closing_deep_aquifer_m3": 477.11347554018243,
+    "concentration_mg_l": 2927.8350007719837,
+    "deep_seepage_m3": 477.1134755401831,
+    "first": "0001-01-01",
+    "gauge_m3": 141742.7061768267,
+    "gauge_peak_m3_s": 15.262722969055176,
+    "last": "0003-12-31",
+    "mass_without_water": false,
+    "routed_m3": 141742.7061768267,
+    "routed_peak_m3_s": 15.262722969055176,
+    "schema": "wepppy-groundwater-summary-v2",
+    "sediment_kg": 414999.25624865247,
+    "watershed": "a54caa9da24361cf80aa3eb04e06848d50f1943105f99d360ff4fb5ffa2f7cfd"
+  },
+  "restored": "ad8987147503efb2781773a4dcf79c3af8895505469dc45fb319fe0ba327f44d",
+  "sidecars": {
+    "wepp_forest_rs_261228.json": "24a0be5b8f4cbafa711e70f082a7b7c18af1a7b48f91ecc431852088dd969778",
+    "wepp_forest_rs_261228_hill.json": "56407df8ae0bfca08355550c41a16c05f1911d91f3ada511f6599598a8f5bd24"
+  },
+  "source_commit": "831319f345e8c61b3eded8a455f5c3ad26746e1b"
+}

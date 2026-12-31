@@ -1,0 +1,32 @@
+{
+  "calendar": {"start":"2023-01-01","end":"2024-12-31","real_days":731,"slots":732,"padding":[[2023,366]]},
+  "diameter_m":[0.000002,0.00001,0.00003,0.0001,0.001],
+  "hills": {
+    "1":{"ofes":2,"area_m2":300,"days":{
+      "2023-01-01":["EVENT",4,0.3,0,0],
+      "2023-01-02":["SUBEVENT",0,0.3,0.15,0.125],
+      "2023-12-31":["NO EVENT",0,0,0,40],
+      "2024-02-29":["EVENT",4,0.3,0,9.094947017729282e-13],
+      "2024-12-31":["NO EVENT",0,0,0,2.5]
+    }},
+    "2":{"ofes":1,"area_m2":100,"days":{}},
+    "3":{"ofes":1,"area_m2":100,"days":{"2023-01-01":["NO EVENT",0,0,0,1.25]}}
+  },
+  "columns":["kind","surface_m3","lateral_m3","tile_m3","bottom_drainage_m3"],
+  "other_days":["NO EVENT",0,0,0,0],
+  "event":{
+    "duration_s":4800,"concentration_time_h":1,"alpha":0.75,"peak_m3_s":0.0008333333333333334,
+    "detachment_kg":17,"deposition_kg":2,"class_kg":[1,2,3,4,5],
+    "hourly_m3_kg":{"0":[1,3],"23":[3,12]},
+    "interval_m3_class_kg":{"0":[1,1,2,0,0,0],"143":[3,0,0,3,4,5]}
+  },
+  "state_each_ofe":{"1":2,"2":[0.1,0.1],"3":[0.1,0.2],"4":[0.03,0.03],"5":[0.02,0.02],"6":[0.1,0.1],"7":[0.3,0.3],"100":[0.015,0.015],"900":[0.025,0.025]},
+  "state_103_m_hill1":{"2023-01-01":0.001,"2023-12-31":0.001,"2024-02-29":0.001},
+  "legacy":{"first_day_baseflow_m3":0.0625,"first_day_seepage_m3":0.03125,"state_300_m3":0.5},
+  "terminal_example":{"area_m2":[200,100],"bottom_debit_m":[0.0005,0.00025],"internal_lateral_m3":0.8,"terminal_lateral_m3":0.3,"terminal_retained_m3":0.475},
+  "restart_example":{
+    "date":"2023-12-31","opening_shallow_m3":100,"opening_spill_m3":0,"opening_aquifer_m3":3,
+    "hill_recharge_m3":40,"channel_recharge_m3":0,"spring_m3":7.613006557123234,"deep_seepage_m3":1.9032516392808085,"regional_gain_m3":1.5,
+    "next_date":"2024-01-01","next_day_index":365,"shallow_m3":[120],"pending_spill_m3":[10.483741803595962],"aquifer_m3":3.4032516392808088
+  }
+}

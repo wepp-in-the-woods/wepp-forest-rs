@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cedar Creek | Water pathways and sediment flushing</title>
+<meta name="wepp-study" content="R12a · 30 December 2026 · Cedar Creek, OR · Forest 5c7f9717 · 1980–2003 gridMET · USGS 14139700">
+<style>
+@@THEME@@
+html{scroll-padding-top:3.2rem}
+body{line-height:1.53}
+header{background:var(--mast);color:white}
+.wrap,main{max-width:1160px;margin:auto;padding:22px 24px}
+header .wrap{padding-top:28px;padding-bottom:24px}
+header p{margin:6px 0 0;color:#daeaed}
+header a{color:#a6e8db}
+h1{font-size:clamp(25px,3vw,35px);margin:8px 0;letter-spacing:-.03em}
+nav{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--rule);z-index:5}
+nav .wrap{display:flex;gap:24px;padding-block:11px;white-space:nowrap;overflow:auto}
+nav a{text-decoration:none;font-weight:650;font-size:13px}
+nav a:hover{text-decoration:underline}
+main{padding-top:12px}.intro{max-width:none;padding:0 6px;font-size:16px}main,header .wrap,nav .wrap{max-width:1160px;margin:auto}main{padding-inline:16px}
+section,.card{background:white;border:1px solid var(--rule);border-radius:9px;padding:20px;margin:14px 0;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:8px 0}
+.card{padding:15px 18px;margin:0}
+.card strong{display:block;font-size:26px;letter-spacing:-.03em;margin:3px 0;color:var(--mast)}
+small,.sub{color:var(--muted);font-size:13px}
+.upper{letter-spacing:.09em;font-size:12px;font-weight:650;text-transform:uppercase}
+h2{display:flex;gap:12px;align-items:baseline;margin:0 0 10px;font-size:21px;letter-spacing:-.02em}
+h2 span{font-size:16px;color:var(--pine);letter-spacing:.03em}
+h3{margin:14px 0 6px;font-weight:650;font-size:15px}
+p{max-width:102ch;margin:9px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid>div{min-width:0}
+.bar{display:grid;grid-template-columns:7.5em 1fr 5em;gap:7px;align-items:center;margin:5px 0}
+.bar span{display:flex;height:12px;background:#eff4f5;overflow:hidden}
+.bar i{height:100%;display:block}
+.bar b{text-align:right}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0 8px}
+label{display:grid;gap:4px;font-weight:600;font-size:13px;max-width:100%;min-width:0}
+select{min-width:0;width:100%}
+.scroll{overflow-x:auto;border-radius:5px}
+table{border-collapse:collapse;font-size:13px;width:100%;white-space:nowrap;text-align:right}
+th,td{padding:8px 10px;border-bottom:1px solid #e2ebed}
+th{font-weight:650;color:#315362;background:#f0f5f6}
+th:first-child,td:first-child{position:sticky;left:0;background:#f0f5f6;text-align:left}
+tr:last-child td{font-weight:650;background:#e8f5f1}
+summary{cursor:pointer;font-weight:650;color:var(--pine)}
+details{margin-top:12px}
+.tag{display:inline-flex;gap:6px;align-items:center;margin:6px 15px 4px 0;font-weight:650;font-size:13px}
+.tag i{border-top:3px solid;width:21px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:#334f5c;font:13px system-ui,sans-serif}
+svg .frame{stroke:#cedbde;fill:none}
+input[type=range]{width:100%;accent-color:var(--rust);margin:6px 0}
+.read{background:#f0f5f6;border-radius:5px;padding:10px 12px;margin-top:4px}
+.note{border-left:3px solid var(--rust);padding:3px 12px}
+em{color:#36525c}
+#event{max-width:470px}
+#cycle svg,#hydro svg,#storm svg,#rank svg,#annual svg{cursor:crosshair}
+.picker{display:flex;gap:7px;align-items:center}
+button{font-weight:600}
+@media(max-width:780px){.wrap,main{padding:12px}section{padding:14px 12px}.grid,.kpis{grid-template-columns:1fr;gap:8px}.card{padding:9px 12px}.card strong{font-size:22px}.card small{display:block}h2{font-size:18px;gap:8px}.upper{font-size:11px}.controls{gap:9px}.bar{font-size:12px}nav .wrap{gap:16px}th,td{padding:6px 8px}svg text{font-size:15px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="upper">WEPP Forest &nbsp; / &nbsp; R12a &nbsp; / &nbsp; Cedar Creek, Oregon &nbsp; / &nbsp; 30 December 2026</div>
+<h1>Where did the water go, and what did it carry?</h1>
+<p>864 hillslopes · 371 reaches · Archived gridMET, 1980–2003 · USGS 14139700</p>
+<p><a href="../package.md">Campaign</a> &nbsp; <a href="README.md">Study notes</a> &nbsp; <a href="methods.md">Reproduction</a> &nbsp; <a href="../r12/cedar-replay.html">Earlier soil comparison</a></p>
+</div></header>
+<nav aria-label="Report sections"><div class="wrap"><a href="#water">01 &nbsp; Water balance</a><a href="#flood">02 &nbsp; Floods</a><a href="#sediment">03 &nbsp; Sediment events</a><a href="#flushing">04 &nbsp; Flushing</a><a href="#limits">05 &nbsp; Interpretation</a></div></nav>
+<main>
+<div class="kpis" id="highlights"></div>
+<p class="intro"><b>Rubble increased pickup, but little of the extra material reached the gauge.</b> Counting half the mapped rubble as exposed rock added four sediment episodes in 22 years. Changing the hillslope erosion settings alone increased export 11.3-fold. Before adjusting channel delivery, we tested how much the soil’s lower boundary matters for the water that moves this sediment.</p>
+<section id="water">
+<h2><span>01</span> What changes when the lower boundary follows the bedrock map?</h2>
+<p>Water that crosses the bottom of the soil profile enters shallow groundwater. A more conductive boundary can drain the soil before the first autumn storms. The water can still reach the gauge later, so similar annual totals can hide different seasonal responses.</p>
+<p>Both runs use the same forest cover, mineral profiles, exposed rock and half-rubble assumption. <b>C</b> assigns 0.10 mm/h everywhere. <b>H</b> restores the archived Cedar map, with a basin mean of 0.0592 mm/h. The project assigns one value per hill. The mapped value is lower on 623 hills (79% of Cedar by area) and higher on the remaining 241.</p>
+<p class="sub"><b>Water comparison only.</b> Hill 24 stopped on a sediment mass check. H uses that hill’s earlier erosion settings. Two erosion variants produced identical daily water balances, recharge volumes and peaks. All sediment comparisons below use the independent R12 histories.</p>
+<div class="grid">
+<div><h3>Mean annual water leaving the hills · mm/year</h3><div id="pathways"></div><div class="sub">Surface and lateral water enter the channel network. Recharge enters storage first.</div></div>
+<div><h3>Seasonal storage and streamflow</h3><div id="stocks"></div></div>
+</div>
+<p id="reading" class="note"></p>
+<div class="controls"><label>Mean daily conditions<select id="season"><option value="flow">Gauge discharge · m³/s</option><option value="storage">Soil water · mm</option><option value="recharge_mm_d">Groundwater recharge · mm/day</option></select></label><button id="months">Download monthly means CSV</button></div>
+<div class="grid"><div><div id="seasonKey"></div><div id="cycle"></div><label>Month in the water year<input id="month" type="range" min="0" max="11" value="0"></label></div>
+<div><h3 id="seasonTitle"></h3><div id="monthDetail"></div>
+<p class="sub">Means use the same 7,942 days with discharge observations. Soil water and recharge are basin averages from the model. Move the slider to follow the transition from summer storage to the first autumn floods.</p></div></div>
+<details><summary>Where did the shift in water come from?</summary>
+<p>The same physical map increased drainage on some hills and reduced it on others. The table shows area-weighted changes from uniform to mapped conductivity in each group. Surface, lateral and recharge are annual depths. Storage is the mean stock on 30 September.</p><div id="groups"></div>
+<p>Every hill with a lower mapped conductivity entered October wetter. All 241 hills with higher conductivity entered October drier. These storage values are model diagnostics. No corresponding watershed soil-moisture observations were available.</p></details>
+<details><summary>Inputs, periods and case names</summary>
+<p>Candidate Forest 5c7f9717 uses distributed D6 hydrology, hourly Harder–Pomeroy, single-layer snow, frost and R3 channel sediment. The shallow store holds 100 mm, turns over in 30 days and returns all ordinary drainage locally. The reference executable for native discharge is wepp_260430. D0 in the downloads is the earlier fractional outcrop control using Forest 0d130a8b. All histories include two initialization years. Annual means and sediment totals span 1982–2003. The last observed discharge date is 29 September 2003.</p>
+<p>F uses the revised soil profiles with surveyed outcrop and the archived erosion inputs. E changes only the erosion lookup. C adds exposure on half of surveyed rubble. H restores the mapped bottom conductivity on C. The letters F, E and C follow R12. The map is a project override. It uses one quarter of the archived map value for each hill. The forcing files match. On 22 soil elements the winter routine changed which day received part of a storm. The largest daily shift over Cedar was below 0.01 mm. No runoff or sediment coefficient was fitted here.</p>
+</details>
+</section>
+<section id="flood">
+<h2><span>02</span> How well do the runs capture observed floods?</h2>
+<p>With the map, 22 of 23 autumn floods delivered more water over seven days. The number of misses fell from 13 to 8. The modeled peak day within ±1 day stayed the same in all 100 windows. On 25 November 1999 the map raised discharge from 12.51 to 15.52 m³/s. The gauge recorded 42.76 m³/s.</p>
+<div class="controls">
+<label>Observation sample<select id="sample"><option value="autumn">October and November</option><option value="autumn_no_flags">Autumn without estimates</option><option value="all">All 100 floods</option><option value="other">Other months</option></select></label>
+<label>Peak date and discharge<select id="date"></select></label>
+<button id="saveWeek">Download week CSV</button>
+</div>
+<div id="floodMetrics"></div><p class="sub" id="gauge"></p>
+<div class="grid">
+<div><h3>Daily mean discharge · m³/s</h3><div id="qKey"></div><div id="hydro"></div></div>
+<div><h3>Simulated outlet sediment · tonnes/day</h3><div id="sKey"></div><div id="storm"></div></div>
+</div>
+<label>Day of flood window<input type="range" min="0" max="6" value="3" id="day"></label>
+<div class="read" id="cursor" aria-live="polite"></div>
+<p class="sub">Choose a day with the slider or either chart. A missed flood has a simulated peak less than half the observed peak within one day of the gauge maximum. Peak bias uses the observed peak day. The right panel uses R12 simulations only. F and E have identical water histories with different erosion settings. C adds rubble exposure to E. No paired Cedar sediment observations were available.</p>
+</section>
+<section id="sediment">
+<h2><span>03</span> Does the rubble assumption create more sediment events?</h2>
+<p><strong>Read the runs from top to bottom.</strong> F uses the earlier erosion settings with the revised soils. E applies the new erosion lookup to the same water history. C keeps that lookup and adds half of mapped rubble to the exposed area. Only E and C isolate the rubble assumption.</p>
+<p>A sediment episode groups consecutive days above 1.8304 tonnes/day, the historical Cedar run’s 99th percentile. This fixed reference makes frequency comparable across simulations. It does not identify the source of the sediment.</p>
+<div id="frequency"></div><p id="overlap"></p>
+<div class="grid">
+<div><h3>Episode load by rank · tonnes, log scale</h3><div id="rankKey"></div><div id="rank"></div>
+<p class="sub">The largest load is at left. The horizontal axis counts episodes. E and C almost overlap. Select a rank to inspect its sources in section 04 for the chosen run.</p></div>
+<div><h3>How much exported sediment had been stored?</h3><div id="origin"></div><p id="attribution" class="note"></p></div>
+</div>
+<p class="sub">Changing erosion settings alone raised export 11.3-fold from F to E. In contrast, the rubble change from E to C slightly reduced total export. It changed the mineral area that can infiltrate water and supply sediment.</p>
+</section>
+<section id="flushing">
+<h2><span>04</span> How much of each load was already on the bed?</h2>
+<p>At the start of each episode, the diagnostic labels the sediment resting on all 371 channel beds. The label follows the same pickup, settling, suspension and downstream transfer as the original material. A separate set of labels starts each October to test for longer storage.</p>
+<div class="grid">
+<div><h3>How often did stored sediment reach the outlet?</h3>
+<label>Minimum opening bed mass exported per episode
+<select id="cut"><option value="1">1 kg</option><option value="10">10 kg</option><option value="100" selected>100 kg</option><option value="500">500 kg</option><option value="1000">1 tonne</option><option value="2000">2 tonnes</option></select></label>
+<p class="sub">This display filter counts episodes in each run. It does not change the model or the episode dates.</p></div>
+<div><div id="counts"></div><p class="sub">Each run uses its own episode dates. The last column counts episodes that reached the same mass with material tagged two water years earlier.</p></div></div>
+<p class="note">At 100 kg, E had 44 episodes and C had 49. At one tonne both had seven. Individual reaches lost sediment during storms, while total network bed storage grew in every episode.</p>
+<div class="controls">
+<label>Run<select id="arm"><option value="C">C · Half rubble</option><option value="E">E · Outcrop only</option><option value="F">F · Earlier erosion</option></select></label>
+<label>Sort episodes by<select id="order"><option value="outlet_t">Total load</option><option value="before_t">Mass from opening bed</option><option value="two_year_t">Long-term carryover</option><option value="share">Opening bed share</option><option value="date">Date</option></select></label>
+<label>Episode and load<select id="event"></select></label>
+<button id="saveEvent">Download episodes CSV</button>
+</div>
+<div class="grid">
+<div><h3 id="episodeTitle">Outlet sediment · tonnes</h3><div id="outlet"></div><p class="sub">First passage never entered a channel bed. Other bed contact includes pickup after settling within the episode and previously deposited sediment already in suspension when the episode began. Only the opening bed label proves the sediment was resting on the bed before this episode.</p></div>
+<div><h3>What moved within the network? · tonnes</h3><div id="ledger"></div><p class="sub">Repeated pickup can count the same grains more than once. Losses in individual reaches can coincide with a net increase across the entire bed.</p></div>
+</div>
+<div id="eventRead" class="read" aria-live="polite"></div>
+<div class="grid">
+<div><h3>Annual outlet load · tonnes</h3><label>Compare sediment pathways<select id="whichYears"><option value="stored">Bed contact and multiyear carryover</option><option value="all">First passage and any bed contact</option></select></label><div id="yearKey"></div><div id="annual"></div>
+<label>Calendar year<input id="year" type="range" min="1982" max="2003" value="1990"></label></div>
+<div><h3 id="ageTitle">Carryover at the outlet</h3><div id="age"></div>
+<p class="sub">For each export day, the three October rows trace material present on the bed at the start of the current water year, one water year earlier and two water years earlier. These are overlapping snapshots. They cannot be added. Sediment can move and settle again after labeling. The first October snapshot is in 1980. For 1982 the two-year series covers October through December only.</p></div>
+</div>
+</section>
+<section id="limits"><h2><span>05</span> Implications for calibration</h2>
+<div id="conclusion"></div>
+<p>The full 1982–2003 record in C includes 18.83 tonnes at the outlet that were already on the bed two water years earlier. Of that amount, 17.27 tonnes came from hillslopes. The model can represent multiyear storage and release, but this pathway accounts for only 0.33% of all exported mass. The passive labels describe modeled transport. They cannot establish when actual deposits formed, whether a particular channel flushed in the field, or whether the assumed rubble exposure is correct. Matching a gauge load alone could conceal an error in the incoming sediment supply.</p>
+<p><a href="methods.md">Methods and checks</a> &nbsp; <a href="README.md">Findings and next experiment</a> &nbsp; <a href="../package.md">Return to the work package</a></p>
+</section>
+</main>
+<script>
+const data=@@DATA@@;
+const el=id=>document.getElementById(id);
+const M=data.models,T=data.tracers;
+const fmt=(x,n=1)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const small=x=>x===0?'0':Math.abs(x)<.001?x.toPrecision(3):fmt(x,3);
+const signed=(x,n=1)=>(x>0?'+':'')+fmt(x,n);
+const pc=(x,y)=>fmt(100*x/y,2)+'%';
+const sum=(arr,key)=>arr.reduce((a,x)=>a+x[key],0);
+const color={obs:'#243941',wepp_260430:'#3e54a9',C:'#ab4606',H:'#00745d',F:'#566a74',E:'#11709b',long:'#813e76',old:'#813e76',contact:'#428696',first:'#8398a4'};
+const label={obs:'Gauge',wepp_260430:'wepp_260430',C:'C · Half rubble',H:'H · Map',E:'E · Outcrop only',F:'F · Earlier erosion',long:'Two years earlier',old:'Opening bed',contact:'Other bed contact',first:'First passage'};
+const dash={long:'7 4',first:'4 3',obs:'',wepp_260430:'3 4',C:'9 4',H:'',F:'2 4',E:''};
+const option=(id,items)=>el(id).replaceChildren(...items.map(([v,l])=>new Option(l,v)));
+function table(id,fields,rows){
+ el(id).innerHTML='<div class="scroll" tabindex="0"><table><thead><tr>'+fields.map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>i?'<td>'+v+'</td>':'<th scope="row">'+v+'</th>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function key(id,items){
+ el(id).innerHTML=items.map(k=>'<span class="tag" style="color:'+color[k]+'"><i style="border-top-style:'+(dash[k]?'dashed':'solid')+'"></i>'+label[k]+'</span>').join('');
+}
+function download(rows,name){
+ const cols=Object.keys(rows[0]),body=[cols,...rows.map(r=>cols.map(k=>r[k]))].map(row=>row.join(',')).join('\n')+'\n';
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([body],{type:'text/csv;charset=utf-8'}));
+ a.href=url;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+const bar=(label,v,limit,c,text)=>'<div class="bar"><strong>'+label+'</strong><span><i style="width:'+Math.min(100,100*v/limit)+'%;background:'+c+'"></i></span><b>'+text+'</b></div>';
+function frame(id,max,n,labels,series,active,aria,action,log=false){
+ const L=57,R=475,B=204,Y=20;
+ const top=log?Math.ceil(Math.log10(max)):max||1;
+ const bottom=0;
+ const x=i=>L+i*(R-L)/(n-1), y=v=>B-(B-Y)*((log?Math.log10(v):v)-bottom)/(top-bottom);
+ let svg='<svg viewBox="0 0 500 240" role="img" aria-label="'+aria+'">';
+ for(let i=0;i<=(log?top:4);i++){
+  const v=log?10**i:top*i/4;
+  svg+='<path class="frame" d="M'+L+' '+y(v)+' H'+R+'"/><text x="50" y="'+(y(v)+5)+'" text-anchor="end">'+fmt(v,log||top>=100?0:top<1?3:top<10?2:1)+'</text>';
+ }
+ for(const [i,l] of labels) svg+='<text x="'+x(i)+'" y="228" text-anchor="middle">'+l+'</text>';
+ if(active!==null)svg+='<path stroke="#738c9b" d="M'+x(active)+' 13 V204"/>';
+ for(const [k,arr] of series){
+  svg+='<polyline stroke="'+color[k]+'" stroke-dasharray="'+(dash[k]||'')+'" stroke-width="2.9" stroke-linejoin="round" fill="none" points="'+arr.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
+  if(active!==null&&active<arr.length) svg+='<circle cx="'+x(active)+'" cy="'+y(arr[active])+'" r="4.5" stroke="#fff" fill="'+color[k]+'"/>';
+ }
+ el(id).innerHTML=svg+'</svg>';
+ el(id).onclick=e=>{
+  const box=el(id).querySelector('svg').getBoundingClientRect();
+  action(Math.min(n-1,Math.max(0,Math.round(((e.clientX-box.left)*500/box.width-L)/(R-L)*(n-1)))));
+ };
+}
+const arms=['F','E','C'],pair=['C','H'],both=k=>pair.map(a=>k(M[a]));
+const sep=both(m=>m.annual.september),recharge=both(m=>m.annual.recharge);
+const cEvents=T.C.events,eEvents=T.E.events;
+const beforeShare=pc(sum(cEvents,'before_t'),sum(cEvents,'outlet_t'));
+el('highlights').innerHTML=[
+ ['Autumn volume bias',both(m=>signed(m.windows.autumn.volume_pct)+'%').join(' → '),'Uniform → mapped · 23 flood weeks'],
+ ['Sediment episodes',eEvents.length+' → '+cEvents.length,'Outcrop only → including half the rubble'],
+ ['From the opening bed',beforeShare,'Share of episode loads with half rubble']
+].map(([title,num,sub])=>'<div class="card"><b>'+title+'</b><strong>'+num+'</strong><small>'+sub+'</small></div>').join('');
+table('groups',['Map vs 0.10','Hills','Surface mm/yr','Lateral mm/yr','Recharge mm/yr','Sep soil mm'],['lower','higher','all'].map(g=>{
+ const subset=data.groups.filter(r=>r.group===g);
+ return [g,subset[0].n,...['surface','lateral','recharge','month9'].map(k=>signed(subset.find(r=>r.quantity===k).change))];
+}));
+function counts(){
+ const kg=+el('cut').value;
+ table('counts',['Run','Episodes','Opening bed ≥ '+kg+' kg','Two years earlier'],arms.map(a=>{
+  const w=T[a].events, count=k=>w.filter(r=>1000*r[k]>=kg).length;
+  return [a,w.length,count('before_t'),count('two_year_t')];
+ }));
+}
+el('cut').onchange=counts;counts();
+const flux=[['Surface','surface'],['Lateral','lateral'],['Recharge','recharge']];
+const maxPath=Math.max(...flux.flatMap(([,k])=>both(m=>m.annual[k])));
+el('pathways').innerHTML=flux.map(([s,k])=>pair.map(a=>bar(a+' · '+s,M[a].annual[k],maxPath,color[a],fmt(M[a].annual[k],0))).join('')).join('');
+table('stocks',['Measure','C · Uniform','H · Map'],[
+ ...[['30 Sep soil, mm','september'],['30 Nov soil, mm','november'],['ET, mm/year','et'],['Mean SWE, mm','mean_swe'],['Springs, mm/year','spring'],['Outlet, mm/year','gauge']].map(([s,k])=>[s,...both(m=>fmt(m.annual[k]))]),
+ ['Jul–Sep bias',...both(m=>signed(m.flow.summer_pct)+'%')],
+ ['Low week, m³/s',...both(m=>fmt(m.low,3))],
+ ['NSE / KGE',...both(m=>fmt(m.flow.nse,3)+' / '+fmt(m.flow.kge,3))]
+]);
+el('reading').textContent='Restoring the map changed annual recharge by '+signed(recharge[1]-recharge[0])+' mm, end-of-September soil water by '+signed(sep[1]-sep[0])+' mm and annual outlet flow by '+signed(M.H.annual.gauge-M.C.annual.gauge)+' mm. Mean observed discharge during each summer’s lowest seven-day period was '+fmt(data.lowObs,3)+' m³/s.';
+function sample(){
+ const k=el('sample').value,prev=el('date').value||'1999-11-25',w=M.C.windows[k];
+ table('floodMetrics',['Run','Total mm','Volume bias','Peak bias','Recession bias','MAE m³/s','Missed'],pair.map(a=>{
+  const m=M[a].windows[k];
+  return [a==='H'?'H · Map':'C · Uniform',fmt(m.delivery_mm),signed(m.volume_pct)+'%',signed(m.same_pct)+'%',signed(m.recession_pct)+'%',fmt(m.mae,2),m.misses+' / '+m.count];
+ }));
+ el('gauge').textContent='Observed volume across '+w.count+' seven-day windows was '+fmt(w.observed_mm)+' mm. Recession covers the three days after the observed peak.';
+ const rows=Object.entries(data.floods).filter(([d,r])=>{
+  const autumn=['10','11'].includes(d.slice(5,7));
+  return k==='all'||(k==='other'?!autumn:autumn&&(k!=='autumn_no_flags'||!r.some(z=>z.estimated)));
+ });
+ option('date',rows.map(([d,r])=>[d,d+' · '+fmt(r[3].obs,2)+' m³/s']));
+ if(rows.some(([d])=>d===prev))el('date').value=prev;
+ el('day').value=3;week();
+}
+const qkeys=['obs','wepp_260430','C','H'];
+const months=['Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep'];
+const climate=[...data.season.slice(9),...data.season.slice(0,9)];
+function cycle(){
+ const i=+el('month').value,k=el('season').value,g=climate[i],list=k==='flow'?qkeys:pair;
+ const tags=list.map(a=>[a,climate.map(r=>r[k==='flow'?a:a+'_'+k])]);
+ key('seasonKey',list);
+ frame('cycle',Math.max(...tags.flatMap(t=>t[1])),12,[0,2,4,6,8,10].map(j=>[j,months[j]]),tags,i,'Monthly means across the water year',j=>{el('month').value=j;cycle()});
+ el('seasonTitle').textContent=months[i]+' · '+g.n+' days across the record';
+ table('monthDetail',['Measure','C · Uniform','H · Map'],[['Flow, m³/s',fmt(g.C,3),fmt(g.H,3)],['Soil water, mm',fmt(g.C_storage),fmt(g.H_storage)],['Recharge, mm/day',fmt(g.C_recharge_mm_d,2),fmt(g.H_recharge_mm_d,2)],['Flow bias vs gauge',signed(100*(g.C/g.obs-1))+'%',signed(100*(g.H/g.obs-1))+'%']]);
+ el('seasonTitle').textContent+=' · observed '+fmt(g.obs,3)+' m³/s';
+}
+el('season').onchange=cycle;el('month').oninput=cycle;el('months').onclick=()=>download(climate,'cedar-months');cycle();
+key('qKey',qkeys);key('sKey',arms);
+function week(){
+ const r=data.floods[el('date').value],j=+el('day').value,p=r[j];
+ for(const [id,list] of [['hydro',qkeys],['storm',arms]]){
+  const tags=list.map(k=>[k,r.map(v=>v[k+(id==='storm'?'_t':'')])]);
+  frame(id,Math.max(...tags.flatMap(t=>t[1])),7,r.map((z,i)=>[i,z.date.slice(5).replace('-','/')]),tags,j,(id==='storm'?'Sediment':'Discharge')+' around '+r[3].date,i=>{el('day').value=i;week()});
+ }
+ el('cursor').textContent=p.date+' · Gauge '+fmt(p.obs,2)+(p.estimated?' (estimated)':'')+' · wepp_260430 '+fmt(p.wepp_260430,2)+' · C '+fmt(p.C,2)+' · H '+fmt(p.H,2)+' m³/s. Simulated loads were '+small(p.F_t)+' t in F, '+small(p.E_t)+' t in E and '+small(p.C_t)+' t in C.';
+}
+el('saveWeek').onclick=()=>download(data.floods[el('date').value],'cedar-week-'+el('date').value);
+el('sample').onchange=sample;el('day').oninput=week;el('date').onchange=()=>{el('day').value=3;week()};sample();
+table('frequency',['Run','Episodes','Days','Median t','Largest t','Peak day t','Total t, all days'],arms.map(a=>{
+ const m=M[a].mass;
+ return [label[a],m.episodes,m.days,fmt(m.median_episode_t,2),fmt(m.largest_episode_t,2),fmt(m.largest_t,2),fmt(m.total_t)];
+}));
+const P=data.paired;
+el('overlap').textContent='E and C shared '+P.common+' days above the threshold. C added '+P.extra+' days and lost '+P.lost+'. Grouping adjacent days from either run yields '+P.both+' shared episodes, '+P.nNew+' unique to C and '+P.nLost+' unique to E. Among '+P.exact+' episodes with identical dates, C exported more opening bed material in '+P.more+' and less in '+P.less+'.';
+const maxRank=Math.max(...arms.map(a=>T[a].events.length));
+key('rankKey',arms);
+function ranks(){
+ const sets=arms.map(a=>[a,T[a].events.map(v=>v.outlet_t)]);
+ frame('rank',Math.max(...sets.map(z=>z[1][0])),maxRank,[0,49,99,149,199,249,299].map(i=>[i,i+1]),sets,+el('event').value-1,'Ranked episode loads on a logarithmic scale',i=>{
+  el('event').value=Math.min(i+1,T[el('arm').value].events.length);episode();el('arm').scrollIntoView({block:'start'});
+ },true);
+}
+table('origin',['Run','Export t','Via any bed t','Opening bed t','Opening share'],arms.map(a=>{
+ const w=T[a].events;
+ return [a,fmt(sum(w,'outlet_t')),fmt(sum(w,'via_bed_t')),fmt(sum(w,'before_t'),2),pc(sum(w,'before_t'),sum(w,'outlet_t'))];
+}));
+el('attribution').textContent='E → C changed gross pickup by '+signed(T.C.all.released-T.E.all.released)+' tonnes and outlet export by '+signed(T.C.all.outlet-T.E.all.outlet)+' tonnes over 22 years. The “via any bed” column includes settling and pickup within the same storm.';
+function roster(){
+ const k=el('order').value,w=[...T[el('arm').value].events];
+ const value=r=>k==='share'?r.before_t/r.outlet_t:r[k];
+ w.sort((a,b)=>k==='date'?a.first.localeCompare(b.first):value(b)-value(a));
+ option('event',w.map(e=>[e.rank,e.first+' · '+small(e.outlet_t)+' t · '+pc(e.before_t,e.outlet_t)+' opening']));
+ episode();
+}
+function episode(){
+ const a=el('arm').value,w=T[a],r=w.events[+el('event').value-1];
+ el('episodeTitle').textContent=r.first+(r.first===r.last?'':' – '+r.last)+' · outlet load';
+ const parts=[['First passage',r.outlet_t-r.via_bed_t,'first'],['Other contact',r.via_bed_t-r.before_t,'contact'],['Opening bed',r.before_t,'old']];
+ el('outlet').innerHTML=parts.map(([name,v,c])=>bar(name,Math.max(0,v),r.outlet_t,color[c],pc(Math.max(0,v),r.outlet_t))).join('');
+ table('ledger',['Process','Tonnes'],[['Incoming from hills',small(r.incoming_t)],['New channel detachment',small(r.fresh_t)],['Gross pickup',small(r.pickup_t)],['Gross deposition',small(r.deposit_t)],['Loss in depleted reaches',small(r.drawn_t)],['Net bed change',signed(r.net_bed_t,3)]]);
+ el('eventRead').textContent='Rank '+r.rank+' of '+w.events.length+'. Of '+small(r.outlet_t)+' t exported over '+r.days+(r.days===1?' day':' days')+', '+small(r.before_t)+' t came from the opening bed, including '+small(r.before_hill_t)+' t of hillslope origin. Separately, '+small(r.two_year_t)+' t had been on the bed at least two water years earlier.';
+ el('year').value=+r.peak.slice(0,4);
+ ranks();annual();
+}
+function annual(){
+ const a=el('arm').value, year=+el('year').value,w=T[a].annual,p=w[year];
+ const stored=el('whichYears').value==='stored';
+ const any=['contact',Object.values(w).map(v=>v.via_hill+v.via_channel)];
+ const s=stored?[any,['long',Object.values(w).map(v=>v.two_hill+v.two_channel)]]:[['first',Object.values(w).map(v=>v.first_hill+v.first_channel)],any];
+ key('yearKey',s.map(t=>t[0]));
+ el('yearKey').innerHTML=el('yearKey').innerHTML.replace('Other bed contact','Any bed contact');
+ frame('annual',Math.max(...s.flatMap(t=>t[1])),22,[0,4,8,12,16,21].map(i=>[i,i+1982]),s,year-1982,'Annual sediment by pathway in tonnes',i=>{el('year').value=1982+i;annual()});
+ el('ageTitle').textContent=year+' · sediment at the outlet';
+ table('age',['Resting on bed','Hillslope t','Channel t','Share'],[
+ ...[['Any earlier contact','via'],['Water year start','oct'],['One year earlier','one'],['Two years earlier','two']].map(([n,k])=>[n,small(p[k+'_hill']),small(p[k+'_channel']),pc(p[k+'_hill']+p[k+'_channel'],p.outlet)]),
+ ['All origins',small(p.first_hill+p.via_hill),small(p.first_channel+p.via_channel),'100%']
+ ]);
+}
+el('whichYears').onchange=annual;
+el('saveEvent').onclick=()=>download(T[el('arm').value].events,'cedar-episodes-'+el('arm').value);
+el('arm').onchange=roster;el('event').onchange=episode;el('order').onchange=roster;el('year').oninput=annual;roster();
+el('conclusion').innerHTML='<p><b>Retain the mapped case as the Cedar water reference for the next test.</b> Summer discharge bias fell from +50.9% to +29.7%, yet the simulated low week still averaged 0.434 m³/s against 0.238 observed. Compare a uniform 0.0592 mm/h boundary with H to separate the effect of the mean conductivity from its spatial distribution. Then freeze the water histories and check incoming hillslope sediment before adjusting the channel.</p><p>Test the channel against measured storm loads, intervening loads and bed changes where available. Compare event frequency and magnitude across years, including the largest storms and the quieter periods between them. The cumulative outlet mass alone cannot separate fresh erosion, retention and later release.</p>';
+</script>
+</body>
+</html>

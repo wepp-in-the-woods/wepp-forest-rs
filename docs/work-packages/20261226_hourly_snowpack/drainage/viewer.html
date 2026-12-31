@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="27 December 2026 UTC · Rust 69ba651b with experimental soil and snow changes · Cedar 1980–2003 Kcb 0.80 and Blackwood 1980–2025 Kcb 0.95 · Layer drainage">
+<title>What gets out of the soil? · Forest drainage investigation</title>
+<style>
+/*THEME*/
+main,.wrap{max-width:1180px;margin:auto;padding:0 18px}
+header{background:var(--mast);color:white;padding:18px 0}h1{margin:6px 0}header a{color:#def2f2}
+p{margin:7px 0}small,.meta,footer{color:var(--muted);font-size:13px}
+section,.card{border:1px solid var(--rule);background:white;border-radius:9px;padding:16px;margin:15px 0}
+.card{margin:0;min-width:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+h2{margin:0 0 6px;font-size:18px}.controls{display:flex;align-items:end;gap:10px 18px;flex-wrap:wrap}
+label{font-weight:600}select{display:block;margin-top:4px;max-width:100%}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
+td,th{border-bottom:1px solid var(--rule);padding:7px 10px}th{font-weight:600}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:white}
+tr.active td,tr.active th{background:#e4f6ef}tr.base th{border-left:4px solid var(--amber)}
+svg{width:100%;display:block}svg text{font:12px system-ui;fill:var(--muted)}
+input{width:100%;accent-color:var(--rust)}footer{margin:20px 0 36px}
+strong{font-variant-numeric:tabular-nums}#method{margin-top:14px}
+@media(max-width:760px){main,.wrap{padding:0 10px}.grid{grid-template-columns:1fr}section,.card{padding:12px}.controls>*{max-width:100%}h1{font-size:22px}}
+</style></head>
+<body>
+<header><div class="wrap">FOREST HYDROLOGY · 27 DEC 2026 UTC
+<h1>What gets out of the soil?</h1>
+<p>How the timing and depth of drainage change stormflow and summer water use</p>
+<a href="../package.md">Hourly snowpack</a> · <a href="README.md">Findings and methods</a> · <a href="../kcb/kcb.html">Kcb investigation</a></div></header>
+<main>
+<section>
+<div class="controls">
+<label>Storm<select id="event"><option value="1994-10-26">Cedar · 26–27 Oct 1994</option><option value="1999-11-25">Cedar · 25 Nov 1999</option><option value="1997-01-01">Blackwood · 1 Jan 1997</option></select></label>
+<label>Hydrology<select id="mode"><option value="D">Distributed</option><option value="S">Standard</option></select></label>
+<label>Drainage trial<select id="arm"></select></label>
+<button id="save">Export comparison CSV</button>
+</div>
+<p id="method"></p>
+<p id="sample" class="meta"></p>
+</section>
+<div class="grid">
+<div class="card"><h2>Observed discharge · m³/s</h2><div class="meta">Whole basin · Daily gauge mean ●</div><div id="obs"></div></div>
+<div class="card"><h2>Simulated delivery · mm/day</h2><div class="meta" id="legend"></div><div id="sim"></div></div>
+</div>
+<section>
+<label for="date">Inspect a day in both panels</label><input type="range" id="date" min="0" step="1">
+<p id="readout" aria-live="polite"></p>
+<div class="meta">These panels have different units and spatial coverage. Gauge dates provide timing context. Delivery sums terminal surface flow, lateral flow and groundwater across the sample before channel routing.</div>
+</section>
+<section>
+<h2>What changes over the storm?</h2>
+<p id="result"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Storm comparison"><table id="storm"></table></div>
+<p class="meta">All depths in mm. Opening water is the 600–1,400 mm stock above the wilting reserve, including ice where present. Soil change covers the whole profile. Select a trial in either table.</p>
+</section>
+<section>
+<h2>How does drainage affect seasonal water use?</h2>
+<p id="period"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Seasonal comparison"><table id="annual"></table></div>
+<p class="meta">Summer uptake covers July–September. September water is the end-of-month deep stock. Annual delivery includes all terminal pathways. All depths in mm.</p>
+</section>
+<section id="diagnostic">
+<h2>What if every hour began with the same soil water?</h2>
+<p id="fixed"></p>
+<p class="meta">Each hour restarts at the distributed control stock with its recorded inputs. These isolated withdrawals do not carry forward. The full histories above retain the effects on subsequent hours and years.</p>
+</section>
+<footer>Experimental Rust 69ba651b with partial-depth source hydraulics, same-layer transfer, frost, hourly Harder–Pomeroy and single-layer snow. Cedar 1980–2003 · Blackwood 1980–2025. The comparison holds precipitation and vegetation fixed. No production changes.</footer>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id),num=n=>n.toFixed(2);
+const names={control:'Control',local:'Local',open:'Open',joint:'Joint',power:'Power',room:'Room'};
+const detail={control:'Supported layers pool their demand. The uppermost eligible layers supply it first.',local:'Each supported layer pays its own lateral demand after vertical drainage.',open:'Every layer can drain laterally above its existing threshold, even if the layer below is unsaturated.',joint:'Each layer shares its mobile water between vertical and lateral requests at the start of drainage.',power:'Joint drainage uses a power of relative wetness for lateral conductivity and field capacity as the liquid reserve.',room:'Each layer shares mobile water between lateral and vertical drainage. Downward flow is limited to the space available below.'};
+el('arm').innerHTML=Object.entries(names).slice(1).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+el('arm').value='room';
+let rows,base,pick,days,ref,trial,limit;
+const columns={opening_deep:'Opening water',change_storage:'Soil change',surface:'Surface',lateral:'Lateral',base:'Groundwater',delivery:'Delivery'};
+const annual={jas_uptake:'Summer uptake',m9:'September water',annual_et:'Annual ET',annual_delivery:'Annual delivery'};
+function table(id,cols){
+ el(id).innerHTML='<thead><tr><th scope="col">Drainage</th>'+Object.values(cols).map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr class="'+(r===pick?'active':r===base?'base':'')+'"><th scope="row">'+(r===base?names.control:'<button data-arm="'+r.arm+'" aria-pressed="'+(r===pick)+'">'+names[r.arm]+'</button>')+'</th>'+Object.keys(cols).map(c=>'<td>'+num(r[c])+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+function plot(id,lines,max,j){
+ const w=el(id).clientWidth,h=195,x=i=>42+(w-58)*i/(days.length-1),y=v=>163-145*v/max;
+ let s='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+(id==='obs'?'Observed discharge':'Daily delivery')+' by day">';
+ for(let k=0;k<=4;k++){
+  const v=k*max/4;
+  s+='<path stroke="var(--rule)" d="M42 '+y(v)+'H'+(w-16)+'"/><text x="35" y="'+(y(v)+4)+'" text-anchor="end">'+Number(v.toFixed(2))+'</text>';
+ }
+ days.forEach((day,i)=>{if(w>430||i%2===0)s+='<text text-anchor="middle" x="'+x(i)+'" y="184">'+day.slice(5).replace('-','/')+'</text>'});
+ s+='<path stroke="var(--ink)" stroke-dasharray="2 3" d="M'+x(j)+' 12V163"/>';
+ lines.forEach(([a,color,dash])=>{
+  s+='<polyline fill="none" stroke="'+color+'" stroke-width="2.5" stroke-dasharray="'+dash+'" points="'+a.map((v,i)=>[x(i),y(v)].join(',')).join(' ')+'"/>';
+  a.forEach((v,i)=>{s+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===j?5:3)+'" fill="'+(dash?'white':color)+'" stroke="'+color+'" stroke-width="2"/>'});
+ });
+ el(id).innerHTML=s+'</svg>';
+}
+function show(){
+ const j=Number(el('date').value),g=days.map(d=>data.observed[d]);
+ plot('obs',[[g,'#263439','']],Math.ceil(Math.max(...g)),j);
+ plot('sim',[[ref,'var(--amber)','6 4'],[trial,'var(--rust)','']],limit,j);
+ el('date').setAttribute('aria-valuetext',days[j]);
+ el('readout').textContent=days[j]+' · Gauge '+num(g[j])+' m³/s · Control '+num(ref[j])+' mm/day · '+names[pick.arm]+' '+num(trial[j])+' mm/day';
+}
+function update(reset=false){
+ const start=el('event').value,m=el('mode').value,y=start.slice(0,4),cedar=y!=='1997';
+ rows=data.events.filter(r=>r.start===start&&r.mode===m);
+ base=rows.find(r=>r.arm==='control');pick=rows.find(r=>r.arm===el('arm').value);
+ const flow=data.daily.filter(r=>r.mode===m&&r.basin===base.basin&&(!cedar||r.date.startsWith(y)));
+ const series=k=>flow.filter(r=>r.arm===k).map(r=>r.delivery);
+ days=flow.filter(r=>r.arm==='control').map(r=>r.date);ref=series('control');trial=series(pick.arm);
+ limit=Math.ceil(Math.max(...data.daily.filter(r=>days.includes(r.date)).map(r=>r.delivery)));
+ el('date').max=days.length-1;
+ if(reset)el('date').value=days.indexOf(start)+base.days-1;
+ el('sample').textContent=(cedar?'Cedar · 44 hills · 4.27% of basin · Kcb 0.80':'Blackwood · 31 hills · 4.59% of basin · Kcb 0.95 · Precipitation ×1.20')+' · Source soil hydraulics';
+ el('method').textContent=names[pick.arm]+' — '+detail[pick.arm]+' Control — '+detail.control;
+ el('legend').textContent='Sample · Control ○ dashed · '+names[pick.arm]+' ● solid';
+ el('result').textContent='Over '+base.days+(base.days===1?' day':' days')+', terminal lateral flow changes from '+num(base.lateral)+' to '+num(pick.lateral)+' mm and total delivery from '+num(base.delivery)+' to '+num(pick.delivery)+' mm.';
+ el('period').textContent='Calendar-year means for '+(cedar?'1982–2002':'1982–2025')+' after the first two years.';
+ table('storm',columns);table('annual',annual);
+ el('diagnostic').hidden=m!=='D';
+ const f=data.matched.find(r=>r.year===Number(y));
+ el('fixed').textContent='With fixed hourly stocks, terminal lateral flow totals '+num(f.control)+' mm for Control and '+num(f[pick.arm])+' mm for '+names[pick.arm]+'. The saturated conductivity and slope would allow at most '+num(f.ceiling)+' mm if every layer remained full throughout the storm.';
+ show();
+}
+el('event').onchange=()=>update(true);el('mode').onchange=el('arm').onchange=()=>update();
+el('date').oninput=show;window.addEventListener('resize',show);
+for(const id of ['storm','annual'])el(id).onclick=e=>{const k=e.target.dataset.arm;if(k){el('arm').value=k;update();el(id).querySelector('[data-arm="'+k+'"]').focus({preventScroll:true})}};
+el('save').onclick=()=>{
+ const keys=['basin','start','days','mode','arm',...Object.keys(columns),...Object.keys(annual)];
+ const csv=[keys.join(','),...rows.map(r=>keys.map(k=>r[k]).join(','))].join('\n')+'\n';
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ const a=document.createElement('a');a.href=url;a.download='drainage-'+base.start+'-'+base.mode+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+update(true);
+</script>
+</body></html>

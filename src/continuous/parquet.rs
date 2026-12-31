@@ -13,6 +13,7 @@ use std::{error::Error, path::Path};
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 mod batch;
+mod projection;
 pub use batch::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
 
 // Buffer at most one row group's worth of observations across *all* tables
@@ -39,27 +40,30 @@ macro_rules! reports {
     ($($name:ident : $row:ident),+) => {
         struct Tables {
             $($name: Table<$row>,)+
+            pass: Option<Table<Pass>>,
             quality: Option<Table<Wq>>,
             pollutants: Option<Table<HillPollutant>>,
         }
         #[derive(serde::Serialize, serde::Deserialize)]
-        enum Observation { $($row($row),)+ Wq(Wq), Pollutant(HillPollutant) }
+        enum Observation { Pass(Pass), $($row($row),)+ Wq(Wq), Pollutant(HillPollutant) }
         $(impl From<$row> for Observation {
             fn from(row: $row) -> Self { Self::$row(row) }
         })+
         impl Tables {
-            fn new(dataset: &Dataset, plan: &mut super::wq::report::Plan) -> Result<Self> {
-                Ok(Self { $($name: Table::new(dataset)?,)+ pollutants: None, quality: plan.table(dataset)? })
+            fn new(dataset: &Dataset, plan: &mut super::wq::report::Plan, recharge: bool) -> Result<Self> {
+                Ok(Self { pass: if recharge { None } else { Some(Table::new(dataset)?) }, $($name: Table::new(dataset)?,)+ pollutants: None, quality: plan.table(dataset)? })
             }
             fn push(&mut self, row: Observation) -> Result<()> {
                 match row {
                     $(Observation::$row(r) => self.$name.push(r),)+
+                    Observation::Pass(r) => self.pass.as_mut().ok_or("unexpected withdrawal table")?.push(r),
                     Observation::Pollutant(r) => self.pollutants.as_mut().ok_or("missing pollutant table")?.push(r),
                     Observation::Wq(r) => self.quality.as_mut().ok_or("missing WQ table")?.push(r),
                 }
             }
             fn finish(self, mut done: impl FnMut(&str) -> Result<()>) -> Result<()> {
                 $(self.$name.finish()?; done($row::FILE)?;)+
+                if let Some(table) = self.pass { table.finish()?; done(Pass::FILE)?; }
                 if let Some(table) = self.pollutants {
                     table.finish()?;
                     done(HillPollutant::FILE)?;
@@ -73,7 +77,7 @@ macro_rules! reports {
         }
     };
 }
-reports!(wat: Wat, soil: Soil, element: Element, events: Event, pass: Pass, peak: Peak, loss: Loss, annual: Annual);
+reports!(wat: Wat, soil: Soil, element: Element, events: Event, peak: Peak, loss: Loss, annual: Annual);
 
 #[derive(Default)]
 struct Supply {
@@ -89,6 +93,7 @@ pub(super) struct Hill<'a> {
     id: i32,
     annual: Option<AnnualBalance>,
     source: Option<reporting::HillSource>,
+    projection: Option<projection::Projection>,
     rows: Buffer<'a>,
     quality: Option<super::wq::report::Report<'a>>,
     progress: &'a mut dyn FnMut(usize, bool) -> Result<()>,
@@ -104,18 +109,20 @@ impl Hill<'_> {
         &mut self,
         planes: &[SlopeOfe],
         days: usize,
-        config: &openwepp_input_contract::parsers::gwcoeff::GwcoeffFile,
+        config: Option<&openwepp_input_contract::parsers::gwcoeff::GwcoeffFile>,
     ) -> Result<()> {
         self.annual = Some(AnnualBalance::new(
             self.id,
             planes.iter().map(|p| p.fwidth * p.slplen).collect(),
         )?);
-        self.source = Some(reporting::HillSource::new(
-            self.id,
-            planes.len(),
-            days,
-            config,
-        )?);
+        if let Some(config) = config {
+            self.source = Some(reporting::HillSource::new(
+                self.id,
+                planes.len(),
+                days,
+                config,
+            )?);
+        }
         Ok(())
     }
 
@@ -263,7 +270,7 @@ impl Hill<'_> {
         self.rows.push(wat)?;
         let top = &d.top;
         let adj = erosion::factors(d, soil)?;
-        let keff = f64::from(d.ks) * 3.6e6;
+        let keff = f64::from(d.ks) * d.mineral * 3.6e6;
         self.rows.push(Soil {
             wepp_id,
             ofe_id: ofe,
@@ -276,7 +283,7 @@ impl Hill<'_> {
             ofe,
             poros: f64::from(top.por) * 100.,
             keff,
-            suct: mm(d.suction),
+            suct: mm(d.suction) * d.mineral,
             fc: top.theta_fc.into(),
             wp: top.wp.into(),
             rough: mm(d.surface.roughness_m),
@@ -324,8 +331,8 @@ impl Hill<'_> {
             livbio: d.live_biomass.into(),
             deadbio: d.dead_biomass.into(),
             // SEDOUT unit scaling is part of the native ELEMENT contract.
-            ki: soil.ki * adj.kiadjf / 1e6,
-            kr: soil.kr * adj.kradjf * 1000.,
+            ki: soil.ki * d.mineral * adj.kiadjf / 1e6,
+            kr: soil.kr * d.mineral * adj.kradjf * 1000.,
             tcrit: soil.shcrit * adj.tcadjf,
             rilwid: width.into(),
             sedleave: sediment,
@@ -411,6 +418,9 @@ impl Hill<'_> {
     }
 
     pub(super) fn pass(&mut self, date: Date, record: &hbp::Record, timed: bool) -> Result<()> {
+        if let Some(projection) = &mut self.projection {
+            return projection.push(date, record);
+        }
         let Date {
             year,
             sim_day_index,
@@ -466,7 +476,7 @@ impl Hill<'_> {
                 *t = Supply::default();
             }
         }
-        self.rows.push(Pass {
+        self.rows.push(Observation::Pass(Pass {
             wepp_id: self.id,
             event,
             year,
@@ -501,7 +511,7 @@ impl Hill<'_> {
             sdot,
             gwbfv: f.base.into(),
             gwdsv: record.seep.into(),
-        })
+        }))
     }
 }
 
@@ -587,6 +597,7 @@ impl EventProfile {
     }
 }
 
+#[derive(Default)]
 pub(super) struct Profile {
     pub liquid: f64,
     pub frozen: f64,
@@ -602,7 +613,9 @@ pub(super) struct Profile {
 
 impl Profile {
     pub(super) fn new(layers: &[super::soil::Layer], frost: Option<&super::PassFrost>) -> Self {
-        let top = &layers[0];
+        let Some(top) = layers.first() else {
+            return Self::default();
+        };
         let mut liquid = 0.;
         let mut frozen = 0.;
         let mut depth = 0.;
@@ -622,7 +635,22 @@ impl Profile {
         let total = liquid + frozen;
         // WATBAL's TSW and saturation refer to the upper 10 cm.
         const SURFACE_M: f32 = 0.1;
-        let tsw = mm(top.st + top.wp * SURFACE_M);
+        let (tsw, pores) = if top.dz < SURFACE_M {
+            // A surveyed profile shallower than 200 mm has two shorter
+            // surface cells. Only count the material present in the top 100 mm.
+            let mut left = SURFACE_M;
+            let mut water = 0.;
+            let mut capacity = 0.;
+            for layer in layers.iter().take(2) {
+                let dz = left.min(layer.dz);
+                water += mm(layer.st * (dz / layer.dz) + layer.wp * dz);
+                capacity += mm(layer.por * dz);
+                left -= dz;
+            }
+            (water, capacity)
+        } else {
+            (mm(top.st + top.wp * SURFACE_M), mm(top.por * SURFACE_M))
+        };
         let fraction = |stock: f64, capacity: f64| {
             if capacity > 0. {
                 (stock / capacity).clamp(0., 1.)
@@ -639,7 +667,7 @@ impl Profile {
             porosity,
             fc,
             wp,
-            saturation: fraction(tsw, mm(top.por * SURFACE_M)),
+            saturation: fraction(tsw, pores),
             tsw,
             tsmf: fraction(total, porosity),
         }

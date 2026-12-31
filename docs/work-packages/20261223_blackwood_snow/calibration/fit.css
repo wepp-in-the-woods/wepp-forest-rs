@@ -1,0 +1,57 @@
+.fit{border-top:4px solid currentColor}
+.fit h2,.fit h3{color:var(--ink)}
+.fit .big{margin:10px 0 5px}
+.fit svg{display:block;height:240px;width:100%;cursor:crosshair;touch-action:pan-y}
+.fit svg text{fill:var(--muted);font:11px system-ui}
+.fit .read{margin-bottom:0;min-height:38px}
+.fit strong{color:var(--ink)}
+.fit .row{align-items:baseline}
+.fit .row .big{font-size:24px}
+.fit .muted{font-size:12px}
+#content .legend button{padding:6px 0}
+#content .grid {grid-template-columns:minmax(0,1.8fr) minmax(355px,1fr)}
+#content .grid table :is(td,th){padding-inline:6px}
+#content .note{font-size:12px}
+#content .scores{margin-bottom:13px}
+#content .scores>div{min-width:0}
+#content .scores span{font-size:19px}
+#content .body-note{margin-bottom:14px}
+#content .siteplot .plot{height:290px}
+#content .scroll{max-height:440px}
+#content table thead{position:sticky;top:0}
+@media(max-width:1050px){#content .grid{grid-template-columns:1fr}}
+@media(max-width:680px){.fit .row .big{font-size:21px}.fit svg{height:190px}#content .scores span{font-size:16px}}
+
+.locator{display:grid;grid-template-columns:1.14fr 1fr;gap:16px;align-items:start}
+.locator>section{margin-top:0}
+.mapFrame{position:relative;isolation:isolate;overflow:hidden;margin-top:13px;border-radius:6px;border:1px solid #afc6c2;container-type:inline-size}
+.mapFrame svg{width:100%;display:block}
+.mapFrame svg text{fill:#203a40;stroke:white;stroke-width:3.5;paint-order:stroke;stroke-linejoin:round;font-size:13px;font-weight:650}
+.mapFrame svg text.lake{fill:#225b6f;stroke:none;letter-spacing:1.5px;font-weight:650}
+.mapFrame svg text.basinName{fill:#005c51;letter-spacing:.5px}
+.mapFrame svg .leader{fill:none;stroke:#29444a;stroke-width:1.35}
+.mapFrame .pin{position:absolute;line-height:1.2;transform:translate(-12px,-50%);border:none;display:flex;gap:0;background:transparent;padding:0;white-space:nowrap;border-radius:4px;min-height:30px;color:var(--obs)}
+.mapFrame .pin.west{transform:translate(calc(-100% + 12px),-50%);flex-direction:row-reverse}
+.mapFrame .pin i{box-sizing:border-box;flex:none;display:block;width:15px;height:15px;background:var(--obs);border:2px solid white;box-shadow:0 0 0 1px var(--obs);border-radius:50%;margin:0 4.5px}
+.mapFrame .pin.regional i{border-radius:1px;transform:rotate(45deg);width:13px;height:13px;margin:0 5.5px}
+.mapFrame .pin span{font-size:clamp(10px,2.45cqw,14px);font-weight:650;padding:5px 7px;background:rgba(255,255,255,.94);border-radius:4px;box-shadow:0 1px 3px #24474a30}
+.mapFrame .pin:hover span{outline:2px solid var(--pine)}
+.mapFrame .pin[aria-pressed=true] span{background:var(--pine);color:white}
+.mapFrame .pin[aria-pressed=true] i{background:var(--pine);box-shadow:0 0 0 2px var(--pine),0 0 0 6px #ffffff89}
+.mapFrame .pin:focus-visible{outline:3px solid #112d35;outline-offset:1px}
+.locator .tools{margin-top:12px}
+.locator .scores{margin:12px 0}
+.locator .mapLegend{display:flex;gap:8px 16px;flex-wrap:wrap;font-size:12px;margin-top:10px}
+.mapLegend span::before{content:"";display:inline-block;background:var(--obs);height:9px;width:9px;margin-right:7px;border-radius:50%}
+.mapLegend span:nth-child(2)::before{border-radius:0;transform:rotate(45deg)}
+.mapLegend span:last-child::before{border-radius:1px;background:#b3e2d4;border:2px solid #006a5b;width:14px;height:8px}
+.locator .tools select{max-width:100%;width:100%}
+.locator .tools label{min-width:0}
+.locator .mapLink{background:var(--pine);color:white;border-color:var(--pine)}
+.locator .mapLink:hover{background:#143d40}
+.locator .mapLink:focus-visible{outline:3px solid var(--obs);outline-offset:2px}
+.locationTable button{border:none;background:none;padding:1px 0;text-decoration:underline;color:var(--pine)}
+.locationTable tr:has(button[aria-pressed=true]){background:var(--soft)}
+@media(max-width:930px){.locator{grid-template-columns:1fr}.locator .mapFrame{max-width:590px;margin-inline:auto}}
+@container(max-width:400px){.mapFrame .pin span{padding:4px 5px}.mapFrame svg text{font-size:15px}}
+@container(max-width:330px){.mapFrame .pin[data-station="809"] span{white-space:normal;width:65px}}

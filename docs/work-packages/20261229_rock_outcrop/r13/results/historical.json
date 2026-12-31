@@ -1,0 +1,41 @@
+{
+  "inputs_sha256": "e4df831afdd8007140c975c51497f95a314a73a98204b9e98457315c838738ad",
+  "hills": 601,
+  "days": 10098002,
+  "ofes": 2335,
+  "area_m2": 26579114.487000003,
+  "snow_hours": 523010520,
+  "max_snow_mass_m": 4.440892098500626e-16,
+  "max_snow_energy_as_m": 5.551115123125783e-17,
+  "max_abs_m3": {
+    "surface_max_m3": 4.511093720793724e-10,
+    "soil_max_m3": 2.609112925711088e-11,
+    "link_max_m3": 4.614126580815281e-10,
+    "lateral_max_m3": 7.275957614183426e-12,
+    "hill_max_m3": 7.234959298330068e-10
+  },
+  "signed_drift_m3": {
+    "surface_drift_m3": 1.1537410160366754e-08,
+    "soil_drift_m3": 7.066213965151689e-09,
+    "link_drift_m3": 8.389400805959348e-10,
+    "lateral_drift_m3": -3.534735016878679e-09,
+    "hill_drift_m3": -4.486881315470905e-07
+  },
+  "negative_m3": {
+    "Ep_negative_m3": -1111.1752375296007,
+    "Es_negative_m3": -379.65432751452016,
+    "Er_negative_m3": 0.0
+  },
+  "et_counts": {
+    "Ep_negative": 2303,
+    "Es_negative": 3807,
+    "Er_negative": 0
+  },
+  "A_sha256": "94ab0c24deaa77a8e17f0f8d508a5f7a21e9a0082ce8a133f104b8d297ca1caf",
+  "A_controls_sha256": "6f1ec21b0b57a989511c3512abfe7cf917a008fd5f8d4b38ee6ce1412ae8cfb4",
+  "C_sha256": "a5b658085112d6c21c7025d20c88da4e705aba2cf7c9cbc2db0b97d2f5e4d618",
+  "C_controls_sha256": "172a65f3cb12c79b6f345b5ac05c6df222441065bc5f6e867cfc5484af5be0eb",
+  "F_sha256": "226d41171d8e287226a188af5a21919f00ebe383e135bf1ee74431679871db97",
+  "F_controls_sha256": "172a65f3cb12c79b6f345b5ac05c6df222441065bc5f6e867cfc5484af5be0eb",
+  "HBP_sha256": "2f1d0861ab06f1075ce873c9b4e7d52369c2575b3c941ae21aec28be55ecfc2a"
+}

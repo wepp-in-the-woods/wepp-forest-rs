@@ -2,6 +2,13 @@
 
 Run the [hillslopes](hillslope.md) first. Each pass supplies one hillslope's water and sediment history. The structure file defines the receiving channels and tributary connections. Start with the [editable example](../../../examples/run-files/pw0.run.toml). See [shared fields, migration and commands](README.md).
 
+Channel planes default to hourly Harder–Pomeroy with the single-layer hourly pack.
+Set the [snowpack model](README.md#select-a-snowpack) and [precipitation phase](README.md#snow-and-precipitation-phase)
+in `[inputs.snow]` to control local channel snow. To change hillslope snow,
+edit each participating hillslope run file and regenerate its pass before routing.
+
+See [hourly air temperature](README.md#hourly-air-temperature) for the smoothed default and historical HRTMP replay. For [v3](README.md#climate-parquet-v3), omit the selector to use embedded air.
+
 ```toml
 schema = "wepp-forest-watershed-runfile-v1"
 run_name = "Two hillslopes"
@@ -166,6 +173,11 @@ Each optional key under `[outputs.channel_sediment]` names one CSV directly unde
 To inspect incoming fluxes without routing, run `wepp-forest-rs pass-boundary runs/pw0.run.toml > boundary.csv`. That diagnostic reads the structure and pass histories. Full climate and channel checks occur during routing.
 
 ### Pass memory
+
+V1 controls retain automatic HBP 2.x read-ahead. The new
+`--pass-read-ahead` switch has no additional effect on those passes.
+See [HBP 3.0](../recharge.md#reading-passes-on-network-storage) for the
+opt-in behavior on recharge projects.
 
 To change the nominal target for stored HBP data and one decoded year,
 append `--pass-memory-mib N` once after the two paths. It can precede or

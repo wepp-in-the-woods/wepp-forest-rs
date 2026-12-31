@@ -1,0 +1,9 @@
+{
+  "model": "U",
+  "run": "main",
+  "digest": "5534c676762cc00aa0e82dd764417948e9531e7801953be165e986b7ea679f6c",
+  "receipt": "66b86c1b7421d357b7f81c8cdac3d37aff2fb3a5e25adf55d6838f993c3bc529",
+  "cost": "244.28,1747.44,24.70,771604",
+  "binary": "a9e5ed647868f877718c19e492cdf8089488d4fc834abfe7d63c8bd1020883cc",
+  "revision": "5c7f9717a4fdecc20868b7834fbc45b3a9066078"
+}

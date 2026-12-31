@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="28 December 2026 · GW7 a800d3e4 plus GW5–7 patches · Blackwood Rule · Daymet ×1.20 · 1980–92 histories, 1982–92 USGS comparison">
+<title>Blackwood Creek | Where should groundwater be stored?</title>
+<style>
+__THEME__
+.wrap,main{max-width:1140px;margin:auto;padding:0 16px}
+header{background:var(--mast);color:white;padding:24px 0}
+header a{color:#a3e6dd}
+header p{color:#d7e8ec;margin-bottom:0}
+h1{font-size:clamp(24px,4vw,34px);margin:16px 0 7px}
+h2{font-size:21px;margin:0 0 8px}h3{font-size:16px;margin:14px 0 8px}
+p{max-width:96ch}.note{font-size:13px;color:var(--muted)}
+section{background:white;padding:20px;border:1px solid var(--rule);border-radius:10px;margin:14px 0}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cards,.pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.cards div,#read{background:var(--bg);padding:10px;border-radius:7px}
+.cards b{display:block;font-size:22px;color:var(--pine)}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.scroll{overflow:auto;max-height:435px}
+table{border-collapse:collapse;min-width:100%;font-size:13px;text-align:right;white-space:nowrap}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule)}
+th{position:sticky;top:0;background:var(--bg)}
+td:first-child,th:first-child{text-align:left}
+tr.selected{background:#dff2ef}button{cursor:pointer;font-weight:600}
+#matrix button{display:block;width:100%;padding:12px;border:1px solid transparent;font-size:16px}
+#matrix button[aria-pressed=true]{border:2px solid #c55a0c}
+#matrix td{padding:4px}#matrix th{text-align:center}
+svg,input{width:100%;display:block}svg text{font-size:11px;fill:var(--muted)}
+select{max-width:100%}label{max-width:100%}
+#read{margin:9px 0}
+@media(max-width:720px){.cards{grid-template-columns:1fr 1fr}.pair{grid-template-columns:minmax(0,1fr);gap:3px}.wrap,main{padding:0 9px}section{padding:12px}#matrix button{padding:8px;font-size:14px}#matrix td,#matrix th{padding:3px}}
+</style></head>
+<body><header><div class="wrap">
+<a href="../package.md">Sediment study</a> · <a href="README.md">Methods and findings</a> · 28 December 2026
+<h1>Blackwood Creek · Where should groundwater be stored?</h1>
+<p>Experimental GW7 · 601 hillslopes · 315 channels · USGS 10336660 · January 1982 – September 1992</p>
+</div></header>
+<main>
+<section>
+<h2>More storage reduces overflow and changes flood delivery</h2>
+<p>Water reaching a full shallow store spills back into its channel the next day. The original capacity holds just 1.66 mm spread over the basin. Increasing it improves daily discharge scores in the twelve local-area trials, while less water and sediment arrive during observed storms. The highest-scoring grid case overestimates July–September flow by 37%.</p>
+<div class="controls"><label>Run <select id="run"></select></label><button id="reset">50 mm · 10 days</button><a href="#channels">Channel tests</a> <a href="#flow">Daily charts</a></div>
+<p id="description"></p>
+<div id="cards" class="cards" aria-live="polite"></div>
+<div class="pair"><div>
+<h3>Allocate added storage by direct hill area</h3>
+<label>Compare <select id="metric"><option value="joint">Mean of NSE and KGE</option><option value="nse">Daily flow NSE</option><option value="kge">Daily flow KGE</option><option value="spill_pct">Overflow (%)</option><option value="low7">Seven-day minimum (m³/s)</option><option value="summer_bias_pct">July–September flow bias (%)</option><option value="storm_Mm3">Storm water (million m³)</option><option value="sim_events_t">Storm load (t)</option><option value="sim_outside_t">Other load (t)</option></select></label>
+<div class="scroll"><table id="matrix"></table></div>
+<p class="note">Rows show total storage in basin-equivalent mm. Columns show turnover in days. Select a value to inspect the run. Darker cells mean larger values. Ordinary spring return is zero throughout this grid.</p></div>
+<div><h3>Selected run against observations</h3><div class="scroll" tabindex="0" role="region" aria-label="Selected run and reference"><table id="compare"></table></div>
+<p class="note">Summer decline compares early July with late September, using the median across years. The control uses 1.66 mm, ten days and zero spring return. The regional contribution enters below the channels. Overflow is a fraction of gross shallow recharge over all 13 years.</p></div></div>
+</section>
+<section id="flow"><h2>Daily outlet discharge and sediment</h2>
+<div class="controls"><label>View <select id="window"></select></label><button id="prev">Previous</button><button id="next">Next</button></div>
+<p><b>● USGS</b> &nbsp; <b style="color:#ab4606">▴ Original control</b> &nbsp; <b id="label" style="color:#00745d"></b></p>
+<div class="pair"><div><h3>Mean discharge (m³/s)</h3><div id="waterPlot"></div></div><div><h3>Load (metric t/day)</h3><div id="loadPlot"></div></div></div>
+<label for="day">Select a day on either chart or use the slider</label>
+<input type="range" id="day" min="0" step="1" value="0">
+<p id="read" aria-live="polite"></p>
+<p class="note">Each axis covers all three series for this window. USGS reports suspended sediment. Model loads include total export. Flood peaks here are daily means. A day outside the 36 windows can still be wet.</p>
+</section>
+<section><h2>Storage location and return pathway</h2>
+<p>Direct area counts the hills that recharge each reach. Upstream area includes the entire contributing network. The footprint uses reach length × reference width. Each 50 mm case retains the original channel storage and redistributes only the added volume.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Water comparisons"><table id="water"></table></div>
+<p class="note">Spring is the local share of ordinary shallow withdrawal. Regional is the share of gauge volume supplied below the terminal reach during scoring. The overflow percentage uses the full history and a different denominator.</p>
+</section>
+<section id="channels"><h2>Do larger channels need different erosion parameters?</h2>
+<p>The corrected widths already depend on drainage area. In each sensitivity test, one parameter doubles or halves from the smallest to the largest catchment while its footprint-weighted mean stays fixed. K changes erodibility. C changes critical shear. The last two rows transfer earlier uniform fits. Every row has the same water history.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Sediment treatments"><table id="sed"></table></div>
+<p class="note">Loads and bed changes are metric tonnes. The score gives equal weight to individual storm log errors, combined storm mass error and the error on other days. Lower is better. A hit means 50–150% of measured storm mass.</p>
+<h3>How frequently does shear exceed 19 Pa?</h3>
+<div class="controls"><label>Period <select id="segment"><option value="storm">36 storm windows</option><option value="other">All other days</option><option value="floods">Two 1986 floods</option></select></label></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Reach stress"><table id="stress"></table></div>
+<p class="note">Only the two original-sediment controls were instrumented. Wet time counts positive flow at a reach over a 600 s interval. The fraction above threshold pools all wet reach intervals in the group. Fresh erosion excludes pickup of deposited grains.</p>
+<h3>Compare the field budget for water years 1984–87</h3>
+<p><a href="https://doi.org/10.3133/wri914054">Nolan and Hill (1991), Table 12</a> estimated 1,190 tonnes per year from Blackwood’s main-channel banks. R3 has no explicit bank failure mechanism. The budget distinguishes net bed change from bank erosion, while the model tracks fresh detachment, deposition and remobilization.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Water year totals"><table id="field"></table></div>
+<p class="note">The table uses October–September water years. Model net channel contribution equals export minus hill input, including release from opening stocks. Field and modeled source categories differ.</p>
+<button id="download">Download all scores (CSV)</button>
+</section>
+<section><h2>Study boundaries</h2>
+<p>GW7 uses Forest-RS a800d3e4 with GW5–7 patches, distributed D6, survey restrictions, anisotropy 25, Daymet ×1.20, hourly Harder–Pomeroy, single-layer snow and frost. Each route starts in January 1980. All 3,925 load dates enter the comparison. No holdout or area correction. The modeled hills cover 8.12% less area than the gauge basin. These are sensitivity studies with assumed capacities and timescales.</p>
+<a href="../outlet/outlet.html">Earlier calibration</a> · <a href="plan.md">Protocol</a> · <a href="README.md">Results and reproduction</a></section></main>
+<script>
+const D=__DATA__;
+const $=id=>document.getElementById(id),F=(v,n=2)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n}),S=k=>D.scores.find(r=>r.run===k),B=(k,p)=>D.budgets.find(r=>r.run===k&&r.period===p);
+const ctrl=S('local0'),fixed='L50T10',name=()=>$('run').value,current=()=>S(name()),Y=D.day;
+const treatments=['K_up','K_down','C_up','C_down','K2settle','K2power4'],area={foot:'channel footprint',up:'cumulative area',local:'direct hill area'};
+const button=k=>'<button data-key="'+k+'">'+k+'</button>';
+function table(id,headers,rows){$(id).innerHTML='<thead><tr>'+headers.map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>'}
+for(const r of D.scores)$('run').add(new Option(r.run,r.run));
+function matrix(){
+ const k=$('metric').value,values=D.scores.filter(r=>/^L/.test(r.run)).map(r=>+r[k]),lo=Math.min(...values),hi=Math.max(...values);
+ table('matrix',['mm','3 d','10 d','30 d'],[10,25,50,100].map(m=>[m,...[3,10,30].map(t=>{
+ const id='L'+m+'T'+t,v=+S(id)[k],z=(v-lo)/(hi-lo||1);
+ return '<button data-key="'+id+'" aria-pressed="'+(id===name())+'" style="background:rgba(12,135,110,'+(.05+.48*z)+');color:#122f39" aria-label="'+m+' mm, '+t+' days, '+v+'">'+F(v,['low7','nse','kge','joint'].includes(k)?3:1)+'</button>'})]));
+}
+function select(k){
+ $('run').value=k;
+ const r=current(),isTrial=treatments.includes(k);
+ $('description').textContent=F(r.depth_mm,2)+' mm · '+area[r.weight]+' · '+r.turnover+' days · '+F(100*r.f,0)+'% spring return · '+(isTrial?'channel test '+k:'original channel parameters');
+ $('cards').innerHTML=[['Daily NSE',F(r.nse,3)],['Daily KGE',F(r.kge,3)],['Overflow',F(r.spill_pct,1)+'%'],['Storm mass',F(100*r.sim_events_t/r.obs_events_t,1)+'% of USGS']].map(v=>'<div>'+v[0]+'<b>'+v[1]+'</b></div>').join('');
+ table('compare',['Measure','USGS','Control',k],[['7-day min (m³/s)','obs_low7','low7',3],['Summer decline (m³/s)','obs_decline','decline',3],['Storm water (Mm³)','obs_storm_Mm3','storm_Mm3',1],['Storm load (t)','obs_events_t','sim_events_t',0],['Other days (t)','obs_outside_t','sim_outside_t',0],['1986 floods (t)','floods_obs_t','floods_t',0]].map(([label,o,m,n])=>[label,F(r[o],n),F(ctrl[m],n),F(r[m],n)]));
+ matrix();plot();
+ for(const b of document.querySelectorAll('#water button,#sed button'))b.closest('tr').classList.toggle('selected',b.dataset.key===k)
+}
+table('water',['Run','mm','Days','Allocation','Spring','Overflow','Regional','NSE','KGE','July–Sept bias','Storm Mm³','Storm t'],D.scores.filter(r=>!treatments.includes(r.run)).map(r=>[button(r.run),F(r.depth_mm),r.turnover,area[r.weight],F(100*r.f,0)+'%',F(r.spill_pct,1)+'%',F(r.regional_pct,1)+'%',F(r.nse,3),F(r.kge,3),F(r.summer_bias_pct,1)+'%',F(r.storm_Mm3,1),F(r.sim_events_t,0)]));
+table('sed',['Run','Score','Hits / 36','Storms','Other days','1986 floods','All days','Fresh','Δ bed'],[fixed,...treatments].map(k=>{const r=S(k),b=B(k,'all');return [button(k),F(r.objective,3),r.hit,...[r.sim_events_t,r.sim_outside_t,r.floods_t,r.sim_t,b.detached_t,b.bed_change_t].map(v=>F(v,1))]}).concat([['USGS','—','—',F(ctrl.obs_events_t,1),F(ctrl.obs_outside_t,1),F(ctrl.floods_obs_t,1),F(ctrl.obs_t,1),'—','—']]));
+function exposure(){
+ table('stress',['Run','Upstream ha','Reaches','Median width (m)','Median grade','Wet time >19 Pa','Fresh (t)'],D.exposure.filter(r=>r.period===$('segment').value).map(r=>[r.run,['<10','10–100','100–1,000','≥1,000'][r.group],r.count,F(r.median_width_m),F(100*r.median_slope)+'%',F(r.pct_wet_above)+'%',F(r.fresh_t)]))
+}
+exposure();$('segment').onchange=exposure;
+table('field',['Run','Export (t/yr)','Hill input (t/yr)','Net channels (t/yr)','1986 share'],[['USGS',F(B('local0','WY84-87').obs_t/4,1),'—','—',F(ctrl.wy86_obs_pct,1)+'%'],...['local0',fixed,...treatments].map(k=>{const b=B(k,'WY84-87');return [k,F(b.outlet_t/4,1),F(b.hills_t/4,1),F((b.outlet_t-b.hills_t)/4,1),F(S(k).wy86_pct,1)+'%']})]);
+const index=Y.date.map((d,i)=>i),windows=[];
+for(let i=1;i<=36;i++){const a=index.filter(j=>Y.event[j]===i);windows.push(a);$('window').add(new Option('Storm '+i+' · '+Y.date[a[0]],i-1))}
+for(let y=1982;y<=1992;y++){windows.push(index.filter(i=>Y.date[i].startsWith(y+'-')&&+Y.date[i].slice(5,7)>=7&&+Y.date[i].slice(5,7)<=9));$('window').add(new Option('July–September '+y,windows.length-1))}
+$('window').value=22;
+const range=()=>windows[+$('window').value];
+function changeWindow(){
+ const a=range();$('day').max=a.length-1;$('day').value=a.indexOf(a.reduce((p,j)=>Y.observed[p]>=Y.observed[j]?p:j));
+ $('prev').disabled=$('window').selectedIndex===0;$('next').disabled=$('window').selectedIndex===windows.length-1;plot()
+}
+function plot(){
+ const a=range(),k=name(),p=+$('day').value,i=a[p];$('label').textContent='◆ '+k;
+ for(const [id,unit,scale] of [['waterPlot','',1],['loadPlot','_kg',1000]]){
+ const w=$(id).clientWidth,l=54,r=w-13,keys=['observed','local0',k].map(t=>t+unit);
+ const mx=Math.max(...keys.flatMap(u=>a.map(j=>Y[u][j])))*1.08||1,x=j=>l+(r-l)*j/(a.length-1),y=v=>178-159*v/mx;
+ let s='<svg role="img" aria-label="'+(unit?'Daily sediment':'Daily flow')+'" viewBox="0 0 '+w+' 208">';
+ for(let j=0;j<=4;j++){const v=j*mx/4;s+='<path stroke="#d3dfe1" d="M'+l+' '+y(v)+'H'+r+'"/><text x="'+(l-5)+'" y="'+(y(v)+4)+'" text-anchor="end">'+F(v/scale,mx/scale<2?2:mx/scale<40?1:0)+'</text>'}
+ s+='<path stroke="#739493" d="M'+x(p)+' 12V178"/>';
+ keys.forEach((u,n)=>{const color=['#172f39','#ab4606','#00745d'][n];
+ s+='<path d="M'+a.map((j,t)=>x(t)+' '+y(Y[u][j])).join('L')+'" stroke="'+color+'" fill="none" stroke-width="2" stroke-dasharray="'+['none','2 3','8 3'][n]+'"/><path fill="'+color+'" transform="translate('+x(p)+' '+y(Y[u][i])+')" d="'+['M-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0','M0 -5L5 4H-5Z','M0 -5L5 0L0 5L-5 0Z'][n]+'"/>'});
+ $(id).innerHTML=s+'<text x="'+l+'" y="199">'+Y.date[a[0]]+'</text><text text-anchor="end" x="'+r+'" y="199">'+Y.date[a.at(-1)]+'</text></svg>';
+ $(id).onclick=e=>{$('day').value=Math.round((e.clientX-$(id).getBoundingClientRect().left-l)*(a.length-1)/(r-l));plot()}
+ }
+ $('read').textContent=Y.date[i]+' · '+['observed','local0',k].map(t=>t+' '+F(Y[t][i],3)+' m³/s, '+F(Y[t+'_kg'][i]/1000)+' t').join(' · ')
+}
+$('prev').onclick=()=>{$('window').selectedIndex--;changeWindow()};
+$('next').onclick=()=>{$('window').selectedIndex++;changeWindow()};
+$('window').onchange=changeWindow;$('day').oninput=plot;$('run').onchange=()=>select(name());
+$('metric').onchange=matrix;$('reset').onclick=()=>select(fixed);
+document.addEventListener('click',e=>{const k=e.target.dataset.key;if(k){select(k);if(e.target.closest('#matrix'))document.querySelector('#matrix [aria-pressed=true]').focus();else $('run').focus()}});
+$('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([D.csv],{type:'text/csv'}));a.download='blackwood-storage.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+window.addEventListener('resize',plot);$('run').value=fixed;changeWindow();select(fixed);
+</script></body></html>

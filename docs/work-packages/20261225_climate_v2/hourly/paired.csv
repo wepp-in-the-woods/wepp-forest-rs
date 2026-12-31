@@ -1,0 +1,7 @@
+split,metric,control,candidate,n,difference,lower,upper
+all,air_mae_c,daily,embedded,237336,0.0439250035,0.0216316429,0.0657328864
+all,transition_mae_c,daily,embedded,4748,-0.267828791,-0.382442121,-0.171478887
+all,phase_pp,daily,embedded,3969,1.7132779,0.297533676,3.11258638
+without_BTV,air_mae_c,daily,embedded,199392,0.0810698303,0.0594508034,0.102534836
+without_BTV,transition_mae_c,daily,embedded,3759,-0.221416776,-0.35626462,-0.113142131
+without_BTV,phase_pp,daily,embedded,3150,0.507936508,-0.797538119,1.85061967

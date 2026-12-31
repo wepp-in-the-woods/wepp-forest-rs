@@ -1,0 +1,14 @@
+{
+  "daily": {
+    "days": 731,
+    "gauge_m3": 29313.197227936627,
+    "sediment_kg": 0.007801598508841413,
+    "max_abs_daily_basin_residual_m3": 4.527262623810202e-05
+  },
+  "hourly": {
+    "days": 731,
+    "gauge_m3": 28484.971043385565,
+    "sediment_kg": 0.0,
+    "max_abs_daily_basin_residual_m3": 4.615847250022398e-05
+  }
+}

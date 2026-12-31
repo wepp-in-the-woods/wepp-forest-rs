@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R0 · 29 Dec 2026 · Cedar Map 1980–2003 · GW8 babcf255 / 831319f3 · D7b A · Forest 260430">
+<title>Where Cedar Creek meets bedrock · R0</title>
+<style>@@STYLE@@
+.wrap,main{width:min(1120px,94%);margin:auto}
+header{background:var(--mast);color:white;padding:20px 0 28px}
+header a{color:#beede2}header p{max-width:82ch;color:#d9e7e9}
+header h1{font-size:clamp(26px,4vw,40px);max-width:35ch;margin:22px 0 6px}
+.links,.controls,.legend,.stats{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.links{font-size:13px}.links a:hover{color:white}
+.stats{margin-top:20px;gap:16px 32px}.stats strong{display:block;font-size:24px;color:#a2ebd6}
+section{border:1px solid var(--rule);background:white;border-radius:10px;margin:18px auto;padding:clamp(12px,2.5vw,26px);scroll-margin-top:16px}
+h2{font-size:21px;margin:0 0 9px}h3{font-size:16px}p{max-width:90ch}h2 span{color:var(--pine);margin-right:10px}
+small,.note,.legend{color:var(--muted);font-size:13px}
+.cols{display:grid;grid-template-columns:1.13fr 1fr;gap:20px}.cols>*{min-width:0}
+.controls{margin:15px 0}label{font-size:13px;font-weight:600}
+select,button{max-width:100%;padding:7px;font:inherit}select{margin:4px 0}button{color:var(--pine);font-weight:600}
+.box{overflow:auto;max-height:360px}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;text-align:right}
+th,td{padding:7px;border-bottom:1px solid #e4ebec}th{background:#edf4f3;position:sticky;top:0;z-index:1;white-space:normal}
+td:first-child,th:first-child{text-align:left}
+tr.active,tbody tr:hover{background:#dcf3ec}
+.bar{display:block;height:6px;background:var(--rust);border-radius:5px}
+canvas{width:100%;display:block;background:#f2f6f7;cursor:crosshair}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:4px}
+figure{margin:0}figcaption{font-size:13px;color:var(--muted);margin:8px 0}
+.callout{padding:12px 16px;border-left:4px solid var(--pine);background:#eff8f5}
+#chart svg{width:100%;display:block}#chart text{font:14px system-ui;fill:var(--muted)}
+#chart svg g:focus{outline:none}#chart svg g:focus rect,#chart svg g:hover rect{fill:#07776115}
+#chart svg g{cursor:pointer}
+#unit{width:100%}#unitLabel{max-width:100%}.mono{font-variant-numeric:tabular-nums}
+@media(max-width:820px){.cols{grid-template-columns:1fr;gap:10px}.stats>div{width:42%}.controls{gap:5px 10px}.stats{font-size:12px}th,td{padding:6px}#chart text{font-size:17px}}
+</style></head>
+<body>
+<header><div class="wrap">
+<nav class="links"><b>WEPP FOREST &nbsp; / &nbsp; R0</b><a href="../package.md">Rock outcrop campaign</a><a href="README.md">Methods &amp; evidence</a><a href="#map">Terrain</a><a href="#survey">Survey</a><a href="#capacity">Storage</a><a href="#events">Floods</a></nav>
+<h1>Where Cedar Creek meets bedrock</h1>
+<p>Cedar Creek, Oregon · 29 December 2026 · Archived experiment</p>
+<p>Every simulated hillslope uses one soil map unit from ridge to stream. The survey crosses those boundaries. How much of the missing autumn runoff could come from rain and melt falling directly on rock?</p>
+<div class="stats"><div><strong>8.0%</strong>estimated rock area</div><div><strong>80.2 mm</strong>pore capacity over inferred rock</div><div><strong>−44.6%</strong>autumn volume bias</div><div><strong>11.1%</strong>of deficit from direct runoff scenario</div></div>
+</div></header>
+<main>
+<section id="map">
+<h2><span>01</span>Follow the hillslope toward the stream</h2>
+<p>Each overland flow element (OFE) is one segment of the modeled slope. Select a hill on the map or use the controls. Colors show survey composition or model assignments. The black marker locates the selected hill.</p>
+<div class="controls"><label>Layer <select id="layer"><option value="0">Survey rock share</option><option value="1">Historical soil unit’s rock share</option><option value="2">Transition hills</option></select></label>
+<label>WEPP hill <select id="hill"></select></label>
+<button id="terminal">149 · terminal</button><button id="interior">793 · interior</button><button id="shared">790 · both units</button></div>
+<div class="cols"><figure>
+<canvas id="terrain" role="img" aria-label="Cedar hillslope grid, north up. The hill selector and downstream table offer equivalent navigation."></canvas>
+<div id="legend" class="legend"></div><figcaption>North up · 10 m pixels · 8.23 km across · channels and exterior excluded. Rock percentages are component shares within map units. Individual rock patches have no mapped position.</figcaption>
+</figure><div>
+<h3 id="selected"></h3><div id="profile" class="box"></div>
+<p class="note" id="detail"></p>
+<p class="note">D8 is mean distance along raster flow paths to a channel. “Leader” is the most frequent map unit. “Rock” combines every unit in the OFE. The historical soil file has no separate exposed area.</p></div></div>
+<h3>Which transitions should we carry forward?</h3>
+<p>A transition requires a change in the unique leading soil map unit. The majority screen also requires more than half the receiving pixels to belong to the target unit. A majority of 61859 pixels can still correspond to a modest rock fraction.</p>
+<div class="controls"><label>Upstream and receiver <select id="filter"><option value="majority">Majority receiver</option><option value="all_forest_origin">All upstream pixels forest + majority</option><option value="all">Include plurality receivers</option></select></label>
+<label>Into <select id="target"><option value="0">Both units</option><option>61829</option><option>61859</option></select></label><button id="exportHills">Download transitions</button></div>
+<p id="count" aria-live="polite"></p><div id="contacts" class="box"></div>
+<p class="callout">The two majority groups share hill 790. Requiring all upstream pixels to be forest recovers the earlier counts of 7 and 54 hills, with 60 unique hills. The original filter is unknown. Keep hills 525, 553, 556 and 725 with mixed upstream cover, and track four more cases with weaker receiver evidence separately.</p>
+</section>
+<section id="survey">
+<h2><span>02</span>What happened to the rock horizon?</h2>
+<div class="cols"><div>
+<label id="unitLabel">October 2026 SSURGO map unit <select id="unit"></select></label>
+<p id="unitInfo"></p><div class="box" id="components"></div>
+<p class="note">The September project cache records a subset. Matching uses map unit, name and share because component identifiers changed. A dash means the comparison lacks a matching row or a reported value.</p>
+<button id="exportSurvey">Download components</button>
+</div><div>
+<h3>Inspect the survey record</h3>
+<label>Component <select id="component"></select></label>
+<p id="restriction"></p><div id="layers" class="box"></div>
+<p id="source" class="note"></p>
+</div></div>
+<p><b>61859</b> covers 21.48% of modeled area. The producer chose 55% Zygore for the whole unit. That removed the distinction between deep soil and the 25% rock component.</p>
+<p><b>61829</b> took a different path. The builder selected outcrop, filled in missing texture and estimated mineral-soil properties with Rosetta2. The GW8 deck consequently gives the unit 1,520 mm of profile, 21.30 mm/h conductivity and about 632 mm of pore space. The survey records lithic bedrock at the surface. Fracture flow remains unknown.</p>
+</section>
+<section id="capacity">
+<h2><span>03</span>How much storage is assigned to potential outcrops?</h2>
+<p>Set mineral storage to zero on just the estimated rock share and leave every other part of each profile unchanged. The result is a capacity contrast. The water available during any storm depends on how full the profile was.</p>
+<label>Area weighting <select id="basis"><option value="overlay">Raster mixture × modeled OFE area</option><option value="assigned">Historical assignment × modeled OFE area</option><option value="pixels">Raster mixture × pixel area</option></select></label>
+<p id="area"></p><div class="box" id="stores"></div>
+<p class="note">Values are basin-equivalent mm. Drainable storage is saturation minus field capacity. Available water is field capacity minus wilting point. These quantities overlap. Do not sum the rows.</p>
+</section>
+<section id="events">
+<h2><span>04</span>Could direct runoff close the flood deficit?</h2>
+<p>USGS 14139700 · Daily mean discharge · 100 nonoverlapping seven-day windows centered on observed peaks. The default view includes the 23 peaks in October and November.</p>
+<div class="controls"><label>Windows <select id="season"><option value="autumn">October–November</option><option value="all">All 100 floods</option></select></label>
+<label>Observed peak <select id="date"></select></label><button id="oct">Oct 1994</button><button id="nov">Nov 1999</button><button id="exportEvents">Download windows</button></div>
+<div class="cols"><div><div class="legend" id="curves"></div>
+<div id="chart"></div><p class="note" id="hover" aria-live="polite"></p>
+<div id="rates" class="box"></div></div>
+<div><label>Rock estimate <select id="exposure"><option value="overlay">Raster mixture</option><option value="assigned">Historical assignment</option></select></label>
+<h3>Seven-day water in basin mm</h3>
+<div id="budget" class="box"></div>
+<p class="note">Gross supply assumes all local rain and melt on estimated outcrop becomes immediate runoff. Net subtracts the same area share of existing terminal surface and lateral export. Signed deficit is observed minus GW8. The calculation neither routes that increment nor changes simulated discharge.</p>
+<p class="callout" id="outcome"></p></div></div>
+<p>Rapid surfacing of water from upslope could increase delivery. Water crossing more soil could also infiltrate again. The current inputs cannot locate these pathways. One terminal receiver on hill 149 received 60.9 mm of lateral inflow in the November 1999 window. The interior receiver on hill 793 received 53.8 mm. Both depths refer to the receiving OFE.</p>
+</section>
+<section>
+<h2><span>05</span>Control and decision</h2>
+<p>Forest-RS GW8 Cedar Map · hills <b>babcf255</b> · routing <b>831319f3</b> · 1980–2003 full histories. The comparison uses 7,942 days from 1 January 1982 through 29 September 2003, including 304 estimated observations. Estimates are marked * in the daily table.</p>
+<div class="box" id="scores"></div>
+<p>D7b A (ae3db413) and prior Rust (e9065ccf) coincide on the archived daily series. The historical wepp_260430 project has its own inputs. Each line uses a complete history. These comparisons do not isolate one code change.</p>
+<p>Across the 23 autumn windows GW8 missed 12 peaks and wepp_260430 missed nine. A miss means that even the highest daily mean within one day of the observed peak was less than half the observed value. GW8 had a smaller aggregate volume deficit (44.6% versus 49.6%).</p>
+<p>GW8 uses gridMET ×1.00, hourly Harder–Pomeroy and single-layer snowpack, frost, distributed D6, Kcb 0.80, mapped basal conductivity, HBP 3.0, 100 mm groundwater capacity, 30-day turnover, full local return and the original channel sediment settings. The maximum daily basin residual was 0.062 m³.</p>
+<p class="callout"><b>Carry the inventory into R1.</b> Start with all 64 majority hills, retain the four additional candidates as a separate group and preserve vegetation. Test geological contacts and connectivity before assigning a flood response to mapped rock. No soil, cover, solver or calibration changes were made in R0.</p>
+<a href="README.md">Methods, caveats and reproducible tables</a> · <a href="../package.md">Campaign decisions</a>
+</section></main>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), D=JSON.parse($('data').textContent);
+const set=(id,s)=>$(id).textContent=s, pick=id=>$(id).value;
+const num=(v,n=1)=>v==null?'—':v.toFixed(n), pct=v=>num(100*v)+'%';
+function options(id,rows){$(id).replaceChildren(...rows.map(([v,text])=>new Option(text,v)))}
+function table(id,headers,rows){$(id).innerHTML='<table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function download(name,rows){
+ const keys=Object.keys(rows[0]),quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+ const csv=[keys.join(','),...rows.map(r=>keys.map(k=>quote(r[k])).join(','))].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='cedar-'+name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+const [height,width,runs]=D.grid,canvas=$('terrain'),ctx=canvas.getContext('2d');
+canvas.width=width;canvas.height=height;
+const grid=new Int32Array(height*width), centers=new Map();
+for(let i=0,j=0;i<runs.length;i+=2){grid.fill(runs[i],j,j+runs[i+1]);j+=runs[i+1]}
+const at=v=>D.ofes[Math.floor((v-1)/D.units.length)];
+grid.forEach((v,i)=>{if(v){const h=at(v).hill,c=centers.get(h)||[0,0,0];c[0]+=i%width;c[1]+=Math.floor(i/width);c[2]++;centers.set(h,c)}});
+const colors=['#dee9e8','#9dc8c5','#61a7a3','#087568','#aa4910'];
+let contacts=[];
+function draw(){
+ const id=+pick('hill'),layer=+pick('layer'),img=ctx.createImageData(width,height),included=new Map();
+ contacts.forEach(t=>included.set(t.hill,(included.get(t.hill)||0)|(t.mode===61829?1:2)));
+ const pal=layer===2?['#d8e4e4','#aa4910','#087568','#3e54a9']:colors;
+ const labels=layer===2?['Other','61829','61859','Both']:['0%','2%','6%','25%','55%'];
+ const rgb=pal.map(hex=>[1,3,5].map(k=>parseInt(hex.slice(k,k+2),16)));
+ $('legend').innerHTML=labels.map((l,k)=>'<span><i style="background:'+pal[k]+'"></i>'+l+'</span>').join('');
+ grid.forEach((v,i)=>{
+  if(!v)return;
+  const o=at(v),f=layer===0?D.units[(v-1)%D.units.length].rock:o.assigned_rock;
+  const c=layer===2?(included.get(o.hill)||0):[0,.02,.06,.25,.55].indexOf(f);
+  const a=o.hill===id?[19,35,48]:rgb[c];img.data.set(a,i*4);img.data[4*i+3]=255
+ });
+ ctx.putImageData(img,0,0);
+ const [x,y,n]=centers.get(id);ctx.beginPath();ctx.arc(x/n,y/n,12,0,2*Math.PI);
+ ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#132330';ctx.stroke();
+ ctx.fillStyle='#102d3a';ctx.fillRect(18,height-20,100,3);ctx.font='bold 15px system-ui';ctx.fillText('1 km',18,height-26)
+}
+function showHill(h){
+ $('hill').value=h;const list=D.ofes.filter(r=>r.hill===h),o=list[0];
+ set('selected','Hill '+h+' · TOPAZ '+o.topaz+' · assigned '+o.assigned);
+ table('profile',['OFE','D8 m','Leader','Share','Rock','Area m²'],list.map(r=>[r.ofe,num(r.mean_d8_m,0),r.leading_keys,pct(r.share),pct(r.mapped_rock),num(r.area_m2,0)]));
+ const t=D.transitions.filter(r=>r.hill===h);
+ set('detail','Modeled area shown. '+list.reduce((sum,r)=>sum+r.pixels,0)+' pixels · '+[...new Set(list.map(r=>r.specialization))].join(', ')+'. '+(t.length?t.map(r=>'OFE '+r.from_ofe+' → '+r.ofe+' enters '+r.mode+(r.majority?' (majority).':' (plurality only).')).join(' '):'No qualifying entry.'));
+ document.querySelectorAll('#contacts tbody tr').forEach((tr,i)=>tr.classList.toggle('active',contacts[i].hill===h));
+ draw()
+}
+options('hill',Array.from({length:864},(_,i)=>[i+1,i+1]));
+$('hill').onchange=()=>showHill(+pick('hill'));$('layer').onchange=draw;
+canvas.onclick=e=>{const b=canvas.getBoundingClientRect(),v=grid[Math.floor((e.clientY-b.top)*height/b.height)*width+Math.floor((e.clientX-b.left)*width/b.width)];if(v)showHill(at(v).hill)};
+for(const [key,h] of [['terminal',149],['interior',793],['shared',790]])$(key).onclick=()=>showHill(h);
+function transitions(){
+ const k=pick('filter'),u=+pick('target');
+ contacts=D.transitions.filter(t=>(k==='all'||t[k])&&(!u||t.mode===u));
+ set('count',new Set(contacts.map(t=>t.hill)).size+' hills · '+contacts.length+' contacts · '+contacts.filter(t=>t.both_exposed).length+' with estimated rock on both sides');
+ table('contacts',['Hill','TOPAZ','OFE','Map units','Receiver share','Receiver rock','Upstream forest'],contacts.map(t=>['<button data-id="'+t.hill+'">'+t.hill+'</button>',t.topaz,t.from_ofe+' → '+t.ofe,t.from_mode+' → '+t.mode,pct(t.share),pct(t.mapped_rock),pct(t.from_forest_pixels_fraction)]));
+ showHill(+pick('hill'))
+}
+$('contacts').onclick=e=>{if(e.target.dataset.id){showHill(+e.target.dataset.id);$('hill').focus();$('map').scrollIntoView()}};
+$('filter').onchange=$('target').onchange=transitions;
+$('exportHills').onclick=()=>download('contacts',contacts);
+$('hill').value=793;transitions();
+function component(){
+ const id=+pick('component'),contact=D.restrictions.filter(r=>r.cokey===id),hz=D.horizons.filter(r=>r.cokey===id);
+ set('restriction',contact.map(r=>r.reskind+' · '+(r.resdept_r??'unknown')+' cm to contact').join(' / ')||'No restriction row for this component in the October extract.');
+ table('layers',['Layer','Top cm','Bottom cm','K µm/s','Sand %','Clay %'],hz.map(r=>[r.hzname??'—',r.hzdept_r??'—',r.hzdepb_r??'—',r.ksat_r??'—',r.sandtotal_r??'—',r.claytotal_r??'—']));
+ set('source','Component '+id+' · '+hz.length+' reported horizons. K is the representative survey value. Missing K leaves transmission unresolved.')
+}
+function survey(){
+ const k=+pick('unit'),u=D.units.find(r=>r.mukey===k),c=D.components.filter(r=>r.mukey===k);
+ set('unitInfo',num(u.pixels/100,2)+' ha mapped · '+num(u.mapped_rock_ha,2)+' ha estimated rock · '+u.assigned_ofes+' assigned OFEs. Forest covers '+pct(u.forest_pixels/u.pixels)+' of mapped pixels. Cache covers '+u.cache_pct+'% of component share.');
+ table('components',['Component','Share','Group','Cached','Selected'],c.map(r=>[r.compname,r.comppct_r+'%',r.hydgrp??'—',r.match==='both'?'Yes':'—',r.cache_cokey&&r.cache_cokey===u.selected_cache_cokey?'Yes':'—']));
+ options('component',c.map(r=>[r.cokey,r.compname]));$('component').value=(c.find(r=>r.outcrop)||c[0]).cokey;component()
+}
+options('unit',D.units.map(u=>[u.mukey,u.mukey+' · '+u.muname]));$('unit').value=61829;
+$('unit').onchange=survey;$('component').onchange=component;survey();
+$('exportSurvey').onclick=()=>download('components',D.components);
+function stores(){
+ const rows=D.storage.filter(r=>r.method===pick('basis')),s=rows[0];
+ set('area',num(s.rock_ha,2)+' ha · '+num(s.rock_pct,3)+'% of hillslope area · '+num(s.removed_m3/1e6,3)+' million m³ of assigned pore space.');
+ table('stores',['Capacity','Original mm','Removed mm','Remaining mm'],rows.map((r,i)=>[['Saturation','Field capacity','Wilting point','Plant available','Drainable'][i],num(r.original_mm),num(r.removed_mm)+'<span class="bar" style="width:'+100*r.removed_mm/s.removed_mm+'%"></span>',num(r.remaining_mm)]))
+}
+$('basis').onchange=stores;stores();
+const models=[['obs','USGS','#172f39',''],['GW8','GW8','#00745d',''],['prior','Prior Rust = D7b A','#ab4606','8 4'],['wepp_260430','260430','#3e54a9','3 4']];
+$('curves').innerHTML=models.map(m=>'<span><i style="background:'+m[2]+'"></i>'+m[1]+'</span>').join('');
+let events=[];
+function changeDays(date){
+ events=D.events.filter(e=>pick('season')==='all'||e.autumn);
+ options('date',events.map(e=>[e.date,e.date+(e.estimated?' *':'')]));
+ $('date').value=date;plot()
+}
+function plot(){
+ const e=events.find(r=>r.date===pick('date')),days=D.daily.filter(d=>d.date>=e.first&&d.date<=e.last);
+ const top=Math.ceil(Math.max(...days.flatMap(d=>models.map(m=>d[m[0]])))/4)*4;
+ const X=i=>48+68*i,Y=v=>217-190*v/top;
+ let svg='<svg role="group" aria-label="Daily mean discharge, cubic meters per second" viewBox="0 0 502 258"><text x="5" y="15">m³/s</text>';
+ for(let i=0;i<=4;i++){let v=top*i/4,y=Y(v);svg+='<path stroke="#dae3e5" d="M44 '+y+' H476"/><text text-anchor="end" x="36" y="'+(y+5)+'">'+v+'</text>'}
+ for(const [k,label,color,dash] of models){
+  svg+='<polyline points="'+days.map((d,i)=>X(i)+','+Y(d[k])).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-dasharray="'+dash+'"/>';
+  if(k==='obs'||k==='GW8')days.forEach((d,i)=>{svg+=k==='obs'?'<circle fill="'+color+'" cx="'+X(i)+'" cy="'+Y(d[k])+'" r="4"/>':'<rect fill="'+color+'" x="'+(X(i)-3)+'" y="'+(Y(d[k])-3)+'" width="6" height="6"/>'})
+ }
+ const describe=d=>d.date+(d.estimated?' (estimated)':'')+' · '+models.map(m=>m[1]+' '+num(d[m[0]],2)).join(' · ')+' m³/s';
+ days.forEach((d,i)=>{svg+='<g tabindex="0" aria-label="'+describe(d)+'"><rect x="'+(X(i)-32)+'" y="20" width="64" height="201" fill="transparent"/><text text-anchor="middle" x="'+X(i)+'" y="241">'+d.date.slice(5)+'</text></g>'});
+ $('chart').innerHTML=svg+'</svg>';
+ document.querySelectorAll('#chart g').forEach((g,i)=>{g.onfocus=g.onmouseenter=g.onclick=()=>set('hover',describe(days[i]))});set('hover',describe(days[3]));
+ table('rates',['Date','USGS','GW8','Prior / A','260430'],days.map(d=>[d.date+(d.estimated?' *':''),...models.map(m=>num(d[m[0]],2))]));
+ const f=pick('exposure')+'_',sum=k=>events.reduce((s,a)=>s+a[k],0);
+ const terms=[['Observed','obs_mm'],['GW8','gw8_mm'],['Signed deficit','deficit_mm'],['Gross on rock',f+'gross_mm'],['Existing surface',f+'surface_mm'],['Existing lateral',f+'lateral_mm'],['Net screen',f+'net_mm']];
+ table('budget',['Quantity','This event',events.length+' windows'],terms.map(([name,k])=>[name,num(e[k]),num(sum(k))]));
+ set('outcome','Gross supply falls short in '+events.filter(d=>d[f+'gross_mm']<d.deficit_mm).length+' of '+events.length+' windows. The summed net screen equals '+pct(sum(f+'net_mm')/sum('deficit_mm'))+' of the signed deficit. '+e.estimated+' estimated days in the selected week.')
+}
+$('date').onchange=$('exposure').onchange=plot;
+$('season').onchange=()=>changeDays('1999-11-25');
+$('oct').onclick=()=>changeDays('1994-10-27');$('nov').onclick=()=>changeDays('1999-11-25');
+$('exportEvents').onclick=()=>download('events',events);changeDays('1999-11-25');
+table('scores',['Series','NSE','KGE','Bias','Mean m³/s'],D.scores.map(s=>[s.model,num(s.nse,3),num(s.kge,3),num(s.bias_pct,2)+'%',num(s.q_sim,3)]));
+</script></body></html>

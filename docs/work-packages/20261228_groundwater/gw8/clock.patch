@@ -1,0 +1,46 @@
+--- a/src/continuous/mod.rs
++++ b/src/continuous/mod.rs
+@@ -164,6 +164,7 @@
+     lateral_volume: f32,
+     tile_volume: f64,
+     recharge_volume: f64,
++    gw_clock: [f64;24],
+
+     length: f32,
+     conductivity: f32,
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -1283,6 +1283,7 @@
+             let mut timed_day = None;
+             let mut drainage = Drainage::default();
+             let mut deep = 0.;
++            let mut gw_clock=[0.;24];
+             let mut entered = 0.;
+             let (rows, mut storm, mut q) = if let Some(line) = line {
+                 *routing_spacing = spacing;
+@@ -1302,6 +1303,7 @@
+                     let b = &mut batches[index];
+                     column.settle_batch(b);
+                     deep += b.deep as Depth;
++                    gw_clock[h]+=b.deep*f64::from(area);
+                     // The last hour keeps evaporation before redistribution.
+                     if h == 23 {
+                         return Ok(Some(0.));
+@@ -1760,6 +1762,7 @@
+             };
+             transfer.tile_volume = f64::from(transfer.tile_volume as Depth + tile_m3);
+             transfer.lateral_volume = (lateral * area as Depth) as f32;
++            for h in 0..24 {transfer.gw_clock[h]+=gw_clock[h];}
+             transfer.recharge_volume = f64::from(transfer.recharge_volume as Depth + recharge_m3);
+             let prior_cover = plant.cover;
+             let prior_roots = perennial
+@@ -2604,6 +2607,9 @@
+                             0.
+                         };
+                         let fractions = boundary.as_ref().map_or([0.; 5], |b| b.fractions);
++                        if transfer.recharge_volume>0. {
++                            eprintln!("clock {} {} {:?}",day_index,transfer.recharge_volume,transfer.gw_clock);
++                        }
+                         let mut r = hbp::Record {
+                             bottom_drainage_m3: transfer.recharge_volume,
+                             hourly: day

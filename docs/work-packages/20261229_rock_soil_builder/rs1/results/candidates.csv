@@ -1,0 +1,402 @@
+mukey,cokey,compname,comppct_r,outcome,horizons,lithic_cm,r_cm,weathered_cm,start_cm,end_cm,depth_mm,hydraulic_cm,clipped,pore_mm,fc_mm,wp_mm,paw_mm,k_mm_h,top_kf,local_key,external_match
+49315,28165493,Aquic Eutrocryepts,46,no mineral interval,3,,,,,,,,,,,,,,,,False
+49315,28165492,Tanacross,44,no mineral interval,4,,,,,,,,,,,,,,,,True
+49315,28165491,Typic Cryaquents,10,no mineral interval,2,,,,,,,,,,,,,,,,False
+49334,28165587,Mosquito,90,no mineral interval,3,,,,,,,,,,,,,,,,False
+49334,28165588,Histosols,5,organic,2,,,,,,,,,,,,,,,,False
+49334,28165589,Water,5,water,,,,,,,,,,,,,,,,,False
+49335,28165590,Riverwash,95,other miscellaneous,,,,,,,,,,,,,,,,,False
+49335,28165591,Water,3,water,,,,,,,,,,,,,,,,,False
+49335,28165592,Chena,2,no mineral interval,2,,,,,,,,,,,,,,,,True
+49342,28165515,Typic Eutrocryepts,100,no mineral interval,3,127,,,,,,,,,,,,,,,False
+49348,28210938,Beales,85,incomplete texture or CEC,4,,,,0,183,1830,,False,1001.320755,188.2,62.5,125.7,300.9639344,0.49,,False
+49348,28210933,Dotlake,3,incomplete texture or CEC,5,,,,7,183,1760,81,False,,,,,86.50411364,0.37,,False
+49348,28210936,Nenana,3,soil without mapped contact,4,,,,4,200,1960,,False,780,179.34,47.3,132.04,1071.55102,0.43,,
+49348,28210939,Tanacross,3,soil without mapped contact,5,,,,35,200,1650,,False,756.4150943,149.7,30.3,119.4,28.8,0.64,,
+49348,28210934,Toklat,2,incomplete texture or CEC,5,,,,5,183,1780,43,False,584.1509434,138,32.2,105.8,85.90975281,0.37,,False
+49348,28210935,Teklanika,2,soil without mapped contact,3,,,,5,183,1780,,False,940.3773585,142.4,53.4,89,330.264,0.2,,
+49348,28210937,Volkmar,2,soil without mapped contact,4,,,,6,200,1940,,False,798.6415094,275.11,86.3,188.81,828.4453608,0.43,,
+49384,28233738,Chuit,31,soil without mapped contact,4,,,,91,152,610,,False,172.6415094,183,36.6,146.4,10.152,0.49,,
+49384,28233739,Nakochna,29,no mineral interval,4,48,,,,,,,,,,,,,,,False
+49384,28233737,Rubble land,25,rubble,,,,,,,,,,,,,,,,,False
+49384,28233735,Histosols,8,organic,2,,,,,,,,,,,,,,,,False
+49384,28233736,Rock outcrop,7,name only,,,,,,,,,,,,,,,,,False
+49454,28434642,Ulloa,85,depth review,5,127,,,0,122,1220,,False,,,,,,0.32,,True
+49454,28434640,Mitkof,10,soil without mapped contact,3,,,,0,152,1520,,False,509.6622642,533.5,153.5,380,33.012,0.37,,
+49454,28434641,Kwatahein,5,soil without mapped contact,3,,,,0,152,1520,,False,650.2528302,532,152,380,33.012,0.37,,
+49455,28434645,Ulloa,55,depth review,5,127,,,0,122,1220,,False,,,,,,0.32,,True
+49455,28434646,Sarkar,35,soil to hard contact,5,36,,,0,36,360,,True,152.2396226,127,37,90,33.012,0.37,,
+49455,28434647,Kwatahein,4,soil without mapped contact,3,,,,0,152,1520,,False,650.2528302,532,152,380,33.012,0.37,,
+49455,28434643,Mitkof,3,soil without mapped contact,3,,,,0,152,1520,,False,509.6622642,533.5,153.5,380,33.012,0.37,,
+49455,28434644,McGilvery,3,contact review,3,31,,,,,,,,,,,,,,,False
+49482,28434749,Lithic Humicryods,85,incomplete texture or CEC,3,33,,,0,33,330,,True,,,,,,0.37,,False
+49482,28434750,Typic Humicryods,10,soil without mapped contact,4,,,,0,152,1520,,False,463.7471698,401.5,61.1,340.4,101.628,0.28,,
+49482,28434751,Aquepts,5,incomplete texture or CEC,1,,,,0,152,1520,,False,,,,,101.628,,,False
+49624,28429678,Remedios,85,soil to hard contact,5,71,71,,5,71,660,,False,252.3773585,241,76,165,70.43890909,0.37,,
+49624,28429679,Karta,5,soil without mapped contact,6,,,,25,152,1270,68,False,268.0754717,384.5,100,284.5,12.03959055,0.49,,
+49624,28429680,Maybeso,5,organic,3,,,,,,,,,,,,,,,,False
+49624,28429681,Wadleigh,5,soil without mapped contact,4,,,,13,152,1390,38,False,158.9245283,324,79.1,244.9,6.557438849,0.55,,
+49776,28430410,Typic Humicryods,46,soil to hard contact,5,114,114,,10,114,1040,,False,468.2264151,372.5,112.5,260,101.628,0.28,,
+49776,28430411,Lithic Humicryods,44,contact review,5,61,69,,,,,,,,,,,,,,False
+49776,28430408,Meares,5,soil without mapped contact,5,,,,10,152,1420,45,False,163.6603774,390.5,81.9,308.6,8.706422535,0.37,,
+49776,28430409,McGilvery,5,organic,3,38,38,,,,,,,,,,,,,,False
+50115,28477322,Kina,55,organic,3,,,,,,,,,,,,,,,,False
+50115,28477320,Chichagof,25,soil without mapped contact,4,,,,33,152,1190,,False,281.8581132,79.96,36.83,43.13,1260,0.02,,
+50115,28477323,Baranof,10,soil without mapped contact,5,,,,10,152,1420,,False,246.5698113,81,34.53,46.47,1348.453521,0.49,,
+50115,28477321,Kushneahin,5,organic,2,,,,,,,,,,,,,,,,False
+50161,28477447,Histic Cryaquepts,31,soil without mapped contact,4,,,,20,152,1320,,False,471.4867925,122.4,41.32,81.08,933.4909091,0.43,,
+50161,28477448,Lithic Haplocryods,30,soil to hard contact,4,18,18,,3,18,150,,False,48.81509434,17.52,4.8,12.72,28.8,0.55,,
+50161,28477449,Rock outcrop,29,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+50161,28477450,McGilvery,10,organic,3,38,38,,,,,,,,,,,,,,False
+50258,28144467,Disappoint,90,no mineral interval,4,,,,,,,,,,,,,,,,False
+50258,28144468,Histosol soils in depressions,4,organic,2,,,,,,,,,,,,,,,,False
+50258,28144469,Steeper soils,4,no mineral interval,4,,,,,,,,,,,,,,,,False
+50258,28144466,Well drained soils,2,soil without mapped contact,4,,,,10,152,1420,,False,334.6777358,437.5,142,295.5,28.40070423,0.37,,
+50602,28239249,Cobblank,70,soil to hard contact,5,49,,,3,49,460,,False,127.0113208,70.5,46,24.5,33.012,0.37,,
+50602,28239250,Rock outcrop,20,single indicator,1,,0,,,,,,,,,,,,,,False
+50602,28239251,Cryaquepts,5,soil without mapped contact,3,,,,10,152,1420,,False,560.4603774,497,284,213,33.012,0.49,,
+50602,28239252,Steeper soils,5,soil to hard contact,5,49,,,3,49,460,,False,127.0113208,70.5,46,24.5,33.012,0.37,,
+50958,28240982,Alpine-dwarf scrub gravelly diorite colluvial slopes,40,soil without mapped contact,4,,,,3,150,1470,,False,292.6381132,84.28,24.96,59.32,90,0.28,,
+50958,28240983,Alpine-dwarf scrub gravelly diorite fans,25,soil without mapped contact,4,,,,3,150,1470,,False,298.4943396,76.36,20.19,56.17,87.79591837,0.37,,
+50958,28240984,Alpine-scrub gravelly diorite till slopes,15,soil without mapped contact,4,,,,18,150,1320,,False,300.6290566,86.86,26.85,60.01,87.81818182,0.37,,
+50958,28240880,Interior-nonvegetated rock outcrop,10,other surface contact,1,0,0,,,,,,,,,,,,,,False
+50958,28240881,Subalpine-scrub-meadow mosaic gravelly till swales,5,soil without mapped contact,4,,,,8,150,1420,,False,512.0037736,174.77,59.63,115.14,77.07042254,0.37,,
+50958,28240882,Alpine-scrub-meadow mosaic gravelly diorite swales,5,soil without mapped contact,4,,,,6,150,1440,,False,416.9811321,145.12,43.76,101.36,83,0.37,,
+50977,28240820,Boreal-taiga/tussock silty terraces,70,soil without mapped contact,3,,,,48,150,1020,64,False,431.8490566,197.48,90.7,106.78,4.669411765,,,
+50977,28240819,Boreal-taiga peat plateaus,15,no mineral interval,2,,,,,,,,,,,,,,,,False
+50977,28240818,Boreal-taiga loamy terraces,10,soil without mapped contact,5,,,,37,150,1130,44,False,306.74,80.03,29.88,50.15,35.53168142,0.43,,
+50977,28240817,Boreal-loamy wet meadows,3,soil without mapped contact,3,,,,8,150,1420,,False,571.874717,211.36,73,138.36,19.52112676,0.37,,
+50977,28240816,Boreal-bog organic depressions,2,organic,3,,,,,,,,,,,,,,,,False
+52232,28056185,Berzatic family,50,soil to hard contact,3,15,,,0,15,150,,False,13.98113208,5.4,1.65,3.75,32.4,0.55,,
+52232,28056188,Rock outcrop,30,single indicator,,0,,,,,,,,,,,,,,,False
+52232,28056186,Unnamed soils,10,uncertain identity,,,,,,,,,,,,,,,,,False
+52232,28056187,Goblin,10,soil to weathered contact,3,,,25,0,25,250,,False,118.0856604,40.41,17.61,22.8,100.8,0.32,,
+53441,28520193,Dumps,51,other miscellaneous,,,,,,,,,,,,,,,,,False
+53441,28520194,Pits,49,other surface contact,,0,,,,,,,,,,,,,,,False
+55337,29170786,Cahona,70,soil without mapped contact,3,,,,0,152,1520,,False,705.6603774,390.18,189.64,200.54,28.35094737,0.24,,
+55337,29170785,Begay,10,no soil horizons,,,,,,,,,,,,,,,,29170709,True
+55337,29170787,Shalako,10,no soil horizons,,,,,,,,,,,,,,,,29171076,False
+55337,29170788,Hagerman,10,no soil horizons,,,,,,,,,,,,,,,,29170848,True
+55370,29170935,Meredith,70,incomplete texture or CEC,3,,,,0,152,1520,,False,,,,,366.3722368,0.2,,True
+55370,29170937,Rubble land,15,rubble,,,,,,,,,,,,,,,,,False
+55370,29170936,Leighcan,10,no soil horizons,,,,,,,,,,,,,,,,29170917,True
+55370,29170938,Broad Canyon,5,no soil horizons,,,,,,,,,,,,,,,,29170776,True
+55629,28897819,Badland,85,other surface contact,1,,0,0,,,,,,,,,,,,,False
+55629,28897817,Kim,8,soil without mapped contact,2,,,,0,152,1520,,False,607.0188679,418.28,216.57,201.71,12.40792105,0.32,,
+55629,28897818,Shingle,7,soil to weathered contact,3,,,31,0,31,310,,True,142.5358491,86.36,43.75,42.61,10.152,0.32,,
+55760,28798853,Agustin,90,soil without mapped contact,2,,,,0,152,1520,,False,456.090566,210.4,96.8,113.6,101.628,0.24,,
+55760,28798852,Tres Hermanos,4,incomplete texture or CEC,3,,,,0,152,1520,,False,554.7641509,,,,26.09384211,0.28,28799108,True
+55760,28798850,Pajarito,3,incomplete texture or CEC,3,,,,0,152,1520,,False,631.4792453,,,,101.628,0.24,28799045,True
+55760,28798851,Adelino,3,incomplete texture or CEC,3,,,,0,152,1520,,False,715.0943396,,,,33.012,0.37,28798815,True
+56182,28897208,Stout,40,soil to hard contact,3,36,36,,0,36,360,,False,145.4490566,86.36,37.48,48.88,86.38,0.28,,
+56182,28897206,Rock outcrop,20,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+56182,28897207,Carjo,20,soil to hard contact,4,97,97,,0,97,970,25,False,405.3169811,309.07,209.22,99.85,8.138597938,0.32,,
+56182,28897204,Hogg,10,soil without mapped contact,2,,,,0,152,1520,8,False,594.7833962,465.12,318.32,146.8,4.875157895,0.37,,
+56182,28897205,Topetaul,10,soil without mapped contact,4,,,,0,152,1520,33,False,341.9320755,226.31,133.7,92.61,9.760026316,0.43,,
+57502,28898220,Water,85,water,,,,,,,,,,,,,,,,,False
+57502,28898219,Embankments,,other miscellaneous,,,,,,,,,,,,,,,,,False
+61718,28155813,Rubble land,100,rubble,1,,,,,,,,,,,,,,,,False
+61768,28066435,Cryofibrists,95,organic,1,165,,,,,,,,,,,,,,,False
+61768,28066430,Kinzel,1,incomplete texture or CEC,2,,,,0,152,1520,,False,521.5,,,,100.8,0.28,28066525,True
+61768,28066431,Divers,1,incomplete texture or CEC,2,,,,0,152,1520,,False,554.1886792,,,,84.6,0.2,28066523,True
+61768,28066432,Talapus,1,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,28066819,True
+61768,28066433,Lastance,1,incomplete texture or CEC,2,,,,0,152,1520,,False,513.2332075,,,,100.8,0.24,28066539,True
+61768,28066434,Cryofibrists,1,organic,,,,38,,,,,,,,,,,,,False
+61784,28066525,Kinzel,40,soil without mapped contact,3,,,,8,160,1520,,False,521.5,197.04,77.76,119.28,100.8,0.28,,
+61784,28066523,Divers,20,soil without mapped contact,4,,,,5,157,1520,,False,457.9056604,234.04,96.28,137.76,84.6,0.32,,
+61784,28066524,Goodlow,20,soil without mapped contact,4,,,,3,155,1520,,False,528.2169811,198.32,75.37,122.95,32.4,0.28,,
+61784,28066517,Talapus,6,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,28066819,True
+61784,28066518,Zygore,4,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,28066930,True
+61784,28066519,Lastance,4,incomplete texture or CEC,2,,,,0,152,1520,,False,513.2332075,,,,100.8,0.24,28066539,True
+61784,28066520,Cryofibrists,3,organic,,165,,,,,,,,,,,,,,,False
+61784,28066521,Rubble land,2,rubble,1,102,,,,,,,,,,,,,,,False
+61784,28066522,"Zygore 20-60"" deep",1,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,,False
+61786,28066538,Kinzel,40,soil without mapped contact,3,,,,8,160,1520,,False,521.5,197.04,77.76,119.28,100.8,0.28,,
+61786,28066539,Lastance,20,soil without mapped contact,5,,,,4,156,1520,,False,394.6766038,98.02,35.93,62.09,100.8,0.28,,
+61786,28066540,Rubble land,20,rubble,1,,,,,,,,,,,,,,,,False
+61786,28066535,Talapus,10,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,28066819,True
+61786,28066536,Divers,6,incomplete texture or CEC,2,,,,0,152,1520,,False,554.1886792,,,,84.6,0.2,28066523,True
+61786,28066537,"20-60"" deep soils",4,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,,False
+61787,28066546,Lastance,80,soil without mapped contact,5,,,,4,156,1520,,False,394.6766038,98.02,35.93,62.09,100.8,0.28,,
+61787,28066541,Kinzel,6,incomplete texture or CEC,2,,,,0,152,1520,,False,521.5,,,,100.8,0.28,28066525,True
+61787,28066542,Talapus,5,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,28066819,True
+61787,28066543,Lastance >30%,4,incomplete texture or CEC,2,,,,0,152,1520,,False,513.2332075,,,,100.8,0.24,,False
+61787,28066544,Rubble land,3,rubble,1,102,,,,,,,,,,,,,,,False
+61787,28066545,"Lastance 20-40"" deep",2,incomplete texture or CEC,2,,,,0,152,1520,,False,513.2332075,,,,100.8,0.24,,False
+61788,28066552,Lastance,80,soil without mapped contact,5,,,,4,156,1520,,False,394.6766038,98.02,35.93,62.09,100.8,0.28,,
+61788,28066547,Kinzel,6,incomplete texture or CEC,2,,,,0,152,1520,,False,521.5,,,,100.8,0.28,28066525,True
+61788,28066548,Talapus,5,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,28066819,True
+61788,28066549,Lastance <30%,4,incomplete texture or CEC,2,,,,0,152,1520,,False,513.2332075,,,,100.8,0.24,,False
+61788,28066550,Rubble land,3,rubble,1,102,,,,,,,,,,,,,,,False
+61788,28066551,"Lastance 20-40"" deep",2,incomplete texture or CEC,2,,,,0,152,1520,,False,513.2332075,,,,100.8,0.24,,False
+61825,28066755,Aschoff,80,soil without mapped contact,4,,,,10,162,1520,,False,569.6415094,229.48,82.5,146.98,32.4,0.43,,
+61825,28066748,"Aschoff20-60"" deep",5,incomplete texture or CEC,3,76,,,0,76,760,,True,226.0075472,,,,100.8,0.24,,False
+61825,28066749,Bull Run,4,incomplete texture or CEC,2,,,,0,152,1520,,False,1041.283774,,,,32.4,0.32,28066945,True
+61825,28066750,Wahkeena,4,incomplete texture or CEC,2,,,,0,152,1520,,False,386.7113208,,,,100.8,0.24,28066833,False
+61825,28066751,Zygore,3,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,28066930,True
+61825,28066752,Rock outcrop,2,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+61825,28066753,Aschoff <30%,1,incomplete texture or CEC,2,,,,0,152,1520,,False,569.6415094,,,,32.4,0.24,,False
+61825,28066754,Aschoff >60%,1,incomplete texture or CEC,2,,,,0,152,1520,,False,569.6415094,,,,32.4,0.24,,False
+61829,28066776,Rock outcrop,55,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+61829,28066777,Rubble land,30,rubble,1,,,,,,,,,,,,,,,,False
+61829,28066775,Aschoff,4,incomplete texture or CEC,2,,,,0,152,1520,,False,569.6415094,,,,32.4,0.24,28066747,True
+61829,28066770,Divers,3,incomplete texture or CEC,2,,,,0,152,1520,,False,554.1886792,,,,84.6,0.2,28066523,True
+61829,28066771,Kinzel,3,incomplete texture or CEC,2,,,,0,152,1520,,False,521.5,,,,100.8,0.28,28066525,True
+61829,28066772,Lastance,2,incomplete texture or CEC,2,,,,0,152,1520,,False,513.2332075,,,,100.8,0.24,28066539,True
+61829,28066773,Talapus,2,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,28066819,True
+61829,28066774,Wahkeena,1,incomplete texture or CEC,2,,,,0,152,1520,,False,386.7113208,,,,100.8,0.24,28066833,False
+61837,28066819,Talapus,60,soil without mapped contact,3,,,,8,160,1520,,False,497.9245283,174.24,60.65,113.59,32.4,0.37,,
+61837,28066818,Lastance,20,soil without mapped contact,5,,,,4,156,1520,,False,394.6766038,98.02,35.93,62.09,100.8,0.28,,
+61837,28066812,Divers,6,incomplete texture or CEC,2,,,,0,152,1520,,False,554.1886792,,,,84.6,0.2,28066523,True
+61837,28066813,Kinzel,5,incomplete texture or CEC,2,,,,0,152,1520,,False,521.5,,,,100.8,0.28,28066525,True
+61837,28066814,Talapus >30%,4,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,,False
+61837,28066815,Rubble land,3,rubble,1,102,,,,,,,,,,,,,,,False
+61837,28066816,"Lastance 20-40"" deep",1,incomplete texture or CEC,2,,,,0,152,1520,,False,513.2332075,,,,100.8,0.24,,False
+61837,28066817,"Talapus 20-40"" deep",1,incomplete texture or CEC,2,,,,0,152,1520,,False,497.9245283,,,,32.4,0.24,,False
+61857,28066930,Zygore,80,soil without mapped contact,4,,,,8,160,1520,,False,572.6132075,232.15,88.98,143.17,32.4,0.32,,
+61857,28066926,Aschoff,8,incomplete texture or CEC,2,,,,0,152,1520,,False,569.6415094,,,,32.4,0.24,28066747,True
+61857,28066927,Rock outcrop,6,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+61857,28066928,Zygore 30-60%,4,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,,False
+61857,28066929,"Zygore 20-60"" deep",2,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,,False
+61858,28066935,Zygore,80,soil without mapped contact,4,,,,8,160,1520,,False,572.6132075,232.15,88.98,143.17,32.4,0.32,,
+61858,28066931,Aschoff,8,incomplete texture or CEC,2,,,,0,152,1520,,False,569.6415094,,,,32.4,0.24,28066747,True
+61858,28066932,Rock outcrop,6,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+61858,28066933,Zygore 5-30%,4,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,,False
+61858,28066934,"Zygore 20-60"" deep",2,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,,False
+61859,28066940,Zygore,55,soil without mapped contact,4,,,,8,160,1520,,False,572.6132075,232.15,88.98,143.17,32.4,0.32,,
+61859,28066941,Rock outcrop,25,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+61859,28066936,Aschoff,8,incomplete texture or CEC,2,,,,0,152,1520,,False,569.6415094,,,,32.4,0.24,28066747,True
+61859,28066937,Rubble land,6,rubble,1,102,,,,,,,,,,,,,,,False
+61859,28066938,Zygore 30-60%,4,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,,False
+61859,28066939,"Zygore 20-60"" deep",2,incomplete texture or CEC,3,,,,0,152,1520,,False,572.6132075,,,,32.4,0.24,,False
+61862,28066955,Bull Run,85,soil without mapped contact,3,,,,5,157,1520,,False,1041.283774,349.27,113.4,235.87,32.4,0.37,,
+61862,28066951,Aschoff,6,incomplete texture or CEC,2,,,,0,152,1520,,False,569.6415094,,,,32.4,0.24,28066747,True
+61862,28066952,Mershon,5,incomplete texture or CEC,3,,,,0,152,1520,,False,792.0641509,,,,16.2,0.32,28066595,False
+61862,28066953,Bull Run >30%,2,incomplete texture or CEC,2,,,,0,152,1520,,False,1041.283774,,,,32.4,0.32,,False
+61862,28066954,Bull Run <15%,2,incomplete texture or CEC,2,,,,0,152,1520,,False,1041.283774,,,,32.4,0.32,,False
+61880,28067032,Water,100,water,,,,,,,,,,,,,,,,,False
+75961,29064859,Vitrandic Dystrocryepts,85,contact review,5,78,79,,,,,,,,,,,,,,False
+75961,29064856,Rock outcrop,5,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+75961,29064857,Andic Dystrocryepts,5,contact review,5,,114,,,,,,,,,,,,,,False
+75961,29064858,Lithic Dystrocryepts,5,no soil horizons,,,,,,,,,,,,,,,,,False
+111081,28012086,Edneyville,58,soil without mapped contact,3,,,,0,203,2030,,False,752.3033962,333.85,157.8,176.05,77.2137931,0.2,,
+111081,28012087,Chestnut,31,soil to weathered contact,3,,,60,0,60,600,,False,236.2943396,136.84,57.16,79.68,100.8,0.15,,
+111081,28012084,Cleveland,6,soil to hard contact,3,43,43,,0,43,430,,False,148.7373585,70.37,37.53,32.84,100.8,0.15,,
+111081,28012085,Greenlee,5,soil without mapped contact,3,,,,0,203,2030,,False,492.4313208,227.5,126.29,101.21,100.8,0.15,,
+111081,28012083,Rock outcrop,0,single indicator,,0,,,,,,,,,,,,,,,False
+166412,28151018,Rarden,100,soil to weathered contact,3,,,97,0,97,970,8,False,340.2528302,268.19,194.21,73.98,5.761484536,0.37,,
+166412,28151019,well drained soils with sandstone bedrock at 20 to 40 inches,,uncertain identity,,,,,,,,,,,,,,,,,False
+166412,28151020,shale bedrock within a depth of 20 inches,,uncertain identity,,,,,,,,,,,,,,,,,False
+166412,28151021,better drained soils,,uncertain identity,,,,,,,,,,,,,,,,,False
+276559,28679541,Water,100,interval review,1,,,,,,,,,,,,,,,,False
+286244,29230941,Lippitt,85,contact review,5,66,183,,,,,,,,,,,,,29230813,False
+286244,29230939,Rock outcrop,7,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+286244,29230935,Canton,2,soil without mapped contact,6,,,,3,153,1500,,False,479.090566,162.19,38.23,123.96,216.912,0.24,,
+286244,29230937,Gloucester,2,soil without mapped contact,5,,,,0,152,1520,,False,349.6226415,87.8,22.77,65.03,404.3131579,0.17,,
+286244,29230940,Sutton,2,soil without mapped contact,6,,,,0,165,1650,,False,596.5867925,198.42,75.27,123.15,94.69090909,0.2,,
+286244,29230936,Charlton,1,soil without mapped contact,5,,,,0,165,1650,,False,577.4754717,157.17,47.58,109.59,79.96363636,0.24,,
+286244,29230938,Narragansett,1,soil without mapped contact,5,,,,0,152,1520,,False,455.3811321,168.32,43.41,124.91,164.7710526,0.43,,
+349503,29012380,Rothican,50,soil without mapped contact,2,,,,0,152,1520,,False,598.1886792,333.56,146.48,187.08,33.012,0.32,,
+464745,28257095,Meiss,70,soil to hard contact,3,48,,,0,48,480,,False,221.1984906,67.31,29.16,38.15,100.8,0.2,,
+464745,28257096,Rock outcrop,15,single indicator,1,0,,,,,,,,,,,,,,,False
+464749,28257103,Meiss,55,soil to hard contact,3,28,,,0,28,280,,False,129.0324528,38.17,16,22.17,100.8,0.2,,
+464749,28257104,Waca,30,soil to weathered contact,3,,,53,0,53,530,,False,215.9962264,71.32,36.07,35.25,100.8,0.1,,
+464752,28257111,Meiss,50,soil to hard contact,3,48,,,0,48,480,,False,221.1984906,67.31,29.16,38.15,100.8,0.2,,
+464752,28257112,Waca,20,soil to weathered contact,3,,,81,0,81,810,,False,326.5698113,106.32,53.22,53.1,100.8,0.1,,
+464752,28257113,Cryumbrepts,15,no soil horizons,,,,,,,,,,,,,,,,,False
+464804,28256906,Rubble land,60,rubble,,,,,,,,,,,,,,,,,False
+464804,28256907,Rock outcrop,30,name only,,,,,,,,,,,,,,,,,False
+471792,28361556,Water,100,water,,,,,,,,,,,,,,,,,False
+500960,28306532,Dune land,90,other miscellaneous,,,,,,,,,,,,,,,,,False
+500960,28306533,Entisols,10,no soil horizons,,,,,,,,,,,,,,,,,False
+1395353,27800454,Houghton,2,no soil horizons,,,,,,,,,,,,,,,,,False
+1652062,28361776,Ellispeak,45,soil to hard contact,4,30,30,,0,30,300,,False,86.98113208,23.7,11.7,12,510,0.28,,
+1652062,28361777,Rock outcrop,40,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+1652062,28361773,Waca,10,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652062,28361774,Kneeridge,2,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652062,28361775,Paige,2,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652062,28361772,Tahoe,1,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652063,28361781,Ellispeak,45,soil to hard contact,4,30,30,,0,30,300,,False,86.98113208,23.7,11.7,12,510,0.28,,
+1652063,28361783,Rock outcrop,40,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+1652063,28361778,Waca,10,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652063,28361779,Kneeridge,3,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652063,28361780,Paige,1,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652063,28361782,Aquic Xerorthents,1,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1652064,28361787,Ellispeak,45,soil to hard contact,4,30,30,,0,30,300,,False,86.98113208,23.7,11.7,12,510,0.28,,
+1652064,28361789,Rock outcrop,40,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+1652064,28361785,Waca,10,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652064,28361786,Kneeridge,3,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652064,28361784,Paige,1,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652064,28361788,Aquic Xerorthents,1,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1652070,28361812,Tahoe,55,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652070,28361810,Tahoe,25,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652070,28361811,Riverwash,5,other miscellaneous,,,,,,,,,,,,,,,,,False
+1652070,28361813,Marla,5,soil without mapped contact,5,,,,8,173,1650,,False,690.8679245,303.49,139.02,164.47,80.55272727,0.17,,
+1652070,28361814,Watah,5,incomplete texture or CEC,4,,,,20,160,1400,,False,378.3018868,108.62,45.42,63.2,180,0.15,,False
+1652070,28361815,Tahoe,5,soil without mapped contact,7,,,,8,150,1420,,False,701.6207547,324.41,143.97,180.44,168.2112676,0.37,,
+1652095,28361939,Kneeridge,80,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652095,28361940,Jorge,9,soil without mapped contact,5,,,,4,213,2090,,False,759.4320755,246.17,113.02,133.15,109.2746411,0.17,,
+1652095,28361941,Waca,5,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652095,28361942,Paige,5,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652095,28361943,Tahoe,1,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652096,28361948,Kneeridge,80,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652096,28361947,Jorge,9,soil without mapped contact,5,,,,4,213,2090,,False,759.4320755,246.17,113.02,133.15,109.2746411,0.17,,
+1652096,28361945,Paige,5,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652096,28361946,Waca,5,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652096,28361944,Tahoe,1,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652098,28361958,Kneeridge,80,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652098,28361954,Jorge,9,soil without mapped contact,5,,,,4,213,2090,,False,759.4320755,246.17,113.02,133.15,109.2746411,0.17,,
+1652098,28361955,Waca,5,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652098,28361956,Paige,5,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652098,28361957,Tahoe,1,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652099,28361962,Ellispeak,45,soil to hard contact,4,30,30,,0,30,300,,False,86.98113208,23.7,11.7,12,510,0.28,,
+1652099,28361960,Waca,40,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652099,28361961,Rock outcrop,10,name only,,,,,,,,,,,,,,,,,False
+1652099,28361959,Windy,4,soil to weathered contact,6,,,125,5,125,1200,,False,428.0607547,112.56,54.79,57.77,100.8,0.17,,
+1652099,28361963,Aquic Xerorthents,1,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1652100,28361967,Ellispeak,45,soil to hard contact,4,30,30,,0,30,300,,False,86.98113208,23.7,11.7,12,510,0.28,,
+1652100,28361964,Waca,40,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652100,28361965,Rock outcrop,10,name only,,,,,,,,,,,,,,,,,False
+1652100,28361966,Windy,4,soil to weathered contact,6,,,125,5,125,1200,,False,428.0607547,112.56,54.79,57.77,100.8,0.17,,
+1652100,28361968,Aquic Xerorthents,1,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1652105,28361995,Melody,55,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652105,28361998,Rock outcrop,25,name only,,,,,,,,,,,,,,,,,False
+1652105,28361992,Sky,10,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652105,28361997,Mountrose,5,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652105,28361996,Wardcreek,2,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652105,28361991,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652105,28361993,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652105,28361994,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652106,28362003,Melody,55,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652106,28362006,Rock outcrop,25,name only,,,,,,,,,,,,,,,,,False
+1652106,28361999,Sky,10,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652106,28362005,Mountrose,5,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652106,28362004,Wardcreek,2,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652106,28362000,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652106,28362001,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652106,28362002,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652107,28362011,Melody,55,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652107,28362014,Rock outcrop,25,name only,,,,,,,,,,,,,,,,,False
+1652107,28362007,Sky,10,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652107,28362013,Mountrose,5,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652107,28362012,Wardcreek,2,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652107,28362008,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652107,28362009,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652107,28362010,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652108,28362018,Watah,75,incomplete texture or CEC,4,,,,20,160,1400,,False,378.3018868,108.62,45.42,63.2,180,0.15,,False
+1652108,28362016,Tahoe,9,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652108,28362017,Tahoe,8,soil without mapped contact,4,,,,0,117,1170,,False,625.8490566,267.12,138.66,128.46,292.2769231,0.24,,
+1652108,28362015,Marla,3,soil without mapped contact,5,,,,8,173,1650,,False,690.8679245,303.49,139.02,164.47,80.55272727,0.17,,
+1652108,28362020,Bidart,2,soil without mapped contact,6,,,,7,150,1430,,False,720.7833962,303.32,160.22,143.1,146.6433566,0.37,,
+1652108,28362021,Water,2,water,,,,,,,,,,,,,,,,,False
+1652108,28362019,Hellhole,1,organic,3,,,,,,,,,,,,,,,,False
+1652121,28362107,Paige,80,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652121,28362104,Kneeridge,7,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652121,28362105,Jorge,6,soil without mapped contact,5,,,,4,213,2090,,False,759.4320755,246.17,113.02,133.15,109.2746411,0.17,,
+1652121,28362103,Tahoe,5,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652121,28362106,Waca,2,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652122,28362108,Paige,80,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652122,28362111,Jorge,5,soil without mapped contact,5,,,,4,213,2090,,False,759.4320755,246.17,113.02,133.15,109.2746411,0.17,,
+1652122,28362112,Waca,5,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652122,28362113,Tahoma,5,soil to hard contact,7,180,180,,8,180,1720,,False,740.9811321,332.64,167.23,165.41,61.84883721,0.15,,
+1652122,28362110,Kneeridge,4,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652122,28362109,Tahoe,1,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652123,28362118,Paige,84,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652123,28362114,Tahoma,5,soil to hard contact,7,180,180,,8,180,1720,,False,740.9811321,332.64,167.23,165.41,61.84883721,0.15,,
+1652123,28362115,Jorge,5,soil without mapped contact,5,,,,4,213,2090,,False,759.4320755,246.17,113.02,133.15,109.2746411,0.17,,
+1652123,28362116,Waca,5,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652123,28362117,Tahoe,1,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652124,28362121,Pits,50,other miscellaneous,1,,,,,,,,,,,,,,,,False
+1652124,28362122,Dumps,40,other miscellaneous,1,,,,,,,,,,,,,,,,False
+1652124,28362119,Arents,5,no soil horizons,,,,,,,,,,,,,,,,,False
+1652124,28362120,Xerorthents,5,no soil horizons,,,,,,,,,,,,,,,,,False
+1652129,28362155,Oxyaquic Cryorthents,30,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652129,28362161,Aquic Xerorthents,28,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1652129,28362159,Tahoe,15,soil without mapped contact,4,,,,0,117,1170,,False,531.9716981,227.18,118.01,109.17,292.2769231,0.24,,
+1652129,28362157,Watah,10,incomplete texture or CEC,4,,,,20,160,1400,,False,378.3018868,108.62,45.42,63.2,180,0.15,,False
+1652129,28362158,Bidart,10,soil without mapped contact,6,,,,7,150,1430,,False,720.7833962,303.32,160.22,143.1,146.6433566,0.37,,
+1652129,28362156,Marla,5,soil without mapped contact,5,,,,8,173,1650,,False,690.8679245,303.49,139.02,164.47,80.55272727,0.17,,
+1652129,28362160,Riverwash,2,other miscellaneous,,,,,,,,,,,,,,,,,False
+1652133,28362172,Mountrose,35,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652133,28362171,Wardcreek,25,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652133,28362170,Melody,20,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652133,28362166,Rubble land,5,rubble,,,,,,,,,,,,,,,,,False
+1652133,28362167,Rock outcrop,5,name only,,,,,,,,,,,,,,,,,False
+1652133,28362168,Sky,5,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652133,28362169,Meiss,5,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652136,28362193,Rock outcrop,90,paired outcrop,1,0,0,,,,,,,,,,,,,,False
+1652136,28362188,Rubble land,2,rubble,,,,,,,,,,,,,,,,,False
+1652136,28362189,Lithnip,2,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652136,28362190,Meiss,2,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652136,28362191,Melody,2,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652136,28362192,Glenalpine,2,soil without mapped contact,4,,,,0,150,1500,128,False,233.0754717,110.82,60.18,50.64,460.8264,0.1,,
+1652139,28362212,Sky,80,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652139,28362216,Melody,10,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652139,28362218,Mountrose,4,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652139,28362217,Wardcreek,3,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652139,28362213,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652139,28362214,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652139,28362215,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652140,28362220,Sky,80,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652140,28362223,Melody,10,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652140,28362225,Mountrose,4,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652140,28362224,Wardcreek,3,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652140,28362219,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652140,28362221,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652140,28362222,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652141,28362227,Sky,80,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652141,28362230,Melody,10,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652141,28362232,Mountrose,4,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652141,28362231,Wardcreek,3,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652141,28362226,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652141,28362228,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652141,28362229,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652142,28362233,Sky,50,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652142,28362237,Melody,40,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652142,28362239,Mountrose,4,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652142,28362238,Wardcreek,3,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652142,28362234,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652142,28362235,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652142,28362236,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652143,28362240,Sky,50,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652143,28362244,Melody,40,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652143,28362246,Mountrose,4,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652143,28362245,Wardcreek,3,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652143,28362241,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652143,28362242,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652143,28362243,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652144,28362247,Sky,50,soil to weathered contact,6,,,61,5,61,560,,False,198.1698113,35.07,13.45,21.62,100.8,0.24,,
+1652144,28362251,Melody,40,soil to hard contact,5,38,38,,2,38,360,,False,62.28679245,34.23,22.17,12.06,270,0.24,,
+1652144,28362253,Mountrose,4,soil without mapped contact,4,,,,0,150,1500,,False,373.445283,137.15,68.93,68.22,36.744,0.1,,
+1652144,28362252,Wardcreek,3,soil to hard contact,5,64,64,,0,64,640,,False,211.4339623,52.34,20.32,32.02,180,0.24,,
+1652144,28362248,Oxyaquic Cryorthents,1,soil without mapped contact,9,,,,1,284,2830,,False,820.7867925,159.77,41.25,118.52,244.5583039,0.05,,
+1652144,28362249,Lithnip,1,soil to hard contact,3,13,,,0,13,130,,False,25.31886792,9.52,4.68,4.84,100.8,0.32,,
+1652144,28362250,Meiss,1,soil to hard contact,3,33,33,,0,33,330,,False,155.7735849,69.33,35.49,33.84,100.8,0.32,,
+1652212,28362370,Waca,80,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652212,28362367,Windy,5,soil to weathered contact,6,,,125,5,125,1200,,False,428.0607547,112.56,54.79,57.77,100.8,0.17,,
+1652212,28362371,Rock outcrop,5,name only,,,,,,,,,,,,,,,,,False
+1652212,28362372,Ellispeak,5,soil to hard contact,4,30,30,,0,30,300,,False,86.98113208,23.7,11.7,12,510,0.28,,
+1652212,28362368,Kneeridge,2,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652212,28362369,Paige,2,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652212,28362373,Aquic Xerorthents,1,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1652213,28362375,Waca,80,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652213,28362374,Rock outcrop,5,name only,,,,,,,,,,,,,,,,,False
+1652213,28362379,Ellispeak,5,soil to hard contact,4,30,30,,0,30,300,,False,86.98113208,23.7,11.7,12,510,0.28,,
+1652213,28362378,Windy,4,soil to weathered contact,6,,,125,5,125,1200,,False,428.0607547,112.56,54.79,57.77,100.8,0.17,,
+1652213,28362376,Paige,2,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652213,28362377,Kneeridge,2,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652213,28362380,Typic Epiaquents,1,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1652213,28362381,Aquic Xerorthents,1,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1652214,28362382,Waca,80,soil to weathered contact,6,,,97,5,97,920,,False,336.854717,92.68,48.07,44.61,100.8,0.17,,
+1652214,28362383,Rock outcrop,5,name only,,,,,,,,,,,,,,,,,False
+1652214,28362386,Windy,5,soil to weathered contact,6,,,125,5,125,1200,,False,428.0607547,112.56,54.79,57.77,100.8,0.17,,
+1652214,28362387,Ellispeak,5,soil to hard contact,4,30,30,,0,30,300,,False,86.98113208,23.7,11.7,12,510,0.28,,
+1652214,28362384,Kneeridge,2,soil without mapped contact,4,,,,6,200,1940,,False,909.3962264,256.2,110.72,145.48,108,0.15,,
+1652214,28362385,Paige,2,soil without mapped contact,5,,,,8,204,1960,157,False,677.1415094,281.06,124.94,156.12,64.45744898,0.24,,
+1652214,28362388,Aquic Xerorthents,1,soil without mapped contact,9,,,,3,150,1470,,False,585.2298113,251,126.1,124.9,180,0.1,,
+1689919,28373016,Lithic Haploxerolls,50,soil to hard contact,3,28,28,,0,28,280,,False,49.4245283,15.09,7.02,8.07,79.2,0.37,,
+1689919,28373017,Lava flows,45,other surface contact,1,0,0,,,,,,,,,,,,,,False
+1689919,28373018,Rock outcrop,5,single indicator,,0,,,,,,,,,,,,,,,False
+2378575,27799708,Rushville,2,no soil horizons,,,,,,,,,,,,,,,,27799703,True
+2378577,27799717,Piasa,2,no soil horizons,,,,,,,,,,,,,,,,,True
+3439346,28140894,E29-boreal scrub-silty frozen drainageways,8,no soil horizons,,,,,,,,,,,,,,,,,False

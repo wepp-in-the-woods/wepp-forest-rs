@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="28 December 2026 · GW7a Forest-RS a800d3e4 plus GW5–7a patches · wepp_260430 · Blackwood Rule, Daymet ×1.20 · 1980–92 histories, 1982–92 calibration">
+<title>Blackwood Creek | Calibrating streamflow and sediment with one-way deep seepage</title>
+<style>
+__THEME__
+header{background:var(--mast);color:white;padding:22px 0}header a{color:#a3e6dd}header p{color:#cee5ea}
+main,.wrap{max-width:1120px;margin:auto;padding:0 16px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:18px 0 8px}
+h2{font-size:22px;line-height:1.25;margin:5px 0 10px}h3{font-size:16px;margin:14px 0 4px}
+section{background:white;border:1px solid var(--rule);padding:21px;border-radius:10px;margin:16px 0}
+p{max-width:94ch;margin:8px 0 12px}.note{color:var(--muted);font-size:13px}
+.tag{color:var(--pine);font-weight:750;letter-spacing:.09em;font-size:12px;text-transform:uppercase}
+.controls,nav{display:flex;gap:15px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.cards,.pair{display:grid;gap:15px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cards div,.read{border-radius:6px;background:var(--bg);padding:12px}
+.cards b{color:var(--pine);display:block;font-size:23px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;text-align:right}
+td,th{border-bottom:1px solid var(--rule);padding:7px 9px}th{background:var(--bg)}
+td:first-child,th:first-child{text-align:left}tr.selected{background:#def4ee}
+button{cursor:pointer}input,svg{width:100%;display:block}label,select{max-width:100%}
+svg text{font:12px system-ui;fill:var(--muted)}.chart svg{cursor:crosshair}
+.key{display:flex;gap:5px 12px;flex-wrap:wrap;font-size:13px}.key span:before{content:"";display:inline-block;width:20px;border-top:3px var(--d) var(--c);vertical-align:middle;margin-right:5px}
+@media(max-width:730px){.pair,.cards{grid-template-columns:minmax(0,1fr);gap:6px}main,.wrap{padding:0 9px}section{padding:12px}.controls{gap:8px}h2{font-size:19px}}
+.cards div{background:white;border:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:650;margin:12px 0}td button{padding:2px 7px}
+.scroll{max-height:420px}th{position:sticky;top:0}select{max-width:min(100%,310px)}
+.grid button{width:100%;text-align:center;padding:6px 12px;border:2px solid transparent}
+.grid button[aria-pressed=true]{border-color:var(--amber)}.grid td{padding:3px}
+summary:hover{color:var(--pine)}input[type=checkbox]{display:inline;width:auto}
+</style></head><body>
+<header><div class="wrap"><a href="../package.md">Sediment study</a> · <a href="README.md">Methods and findings</a> · <a href="plan.md">Protocol</a>
+<h1>Blackwood Creek · Streamflow and sediment calibration</h1>
+<p>28 December 2026 · Experimental GW7a · 601 hillslopes · 315 reaches · USGS 10336660</p>
+</div></header>
+<main><nav><a href="#water">01 Streamflow</a><a href="#sediment">02 Sediment</a><a href="#events">03 Hydrographs and loads</a><a href="#check">04 Balances</a></nav>
+<div class="cards" id="cards"></div>
+<section><div class="tag">Water first, sediment second</div><h2>Only shallow groundwater returns to the stream</h2>
+<p>Shallow storage releases baseflow locally. Excess water spills into the reach the following day. Deep seepage stays in the deep aquifer. The gauge measures routed discharge alone. The earlier <a href="../recession/recession.html">GW7 analysis</a> included return from depth.</p>
+<p id="finding"></p>
+<p><strong>Keep the fitted channel settings experimental.</strong> Doubling erodibility at 19 Pa with a settling factor of 0.06 brought 15 of 36 storms into the comparison band. The model delivered only 32% of the observed storm load and 4.19 times the observed load outside those windows.</p>
+<p class="note">Every trial starts in 1980. All 3,925 observed days from 1 January 1982 through 29 September 1992 enter the fit. The 36 event windows cover 282 days. No holdout. The historical wepp_260430 run used different inputs and physics.</p>
+<button id="reset">Show selected fits</button></section>
+<section id="water"><div class="tag">01 / Water calibration</div><h2>When does storage improve streamflow?</h2>
+<p>The first grid varies basin-equivalent capacity and turnover with full local return. The color scale shows the mean of daily NSE and KGE. Higher is better. Select a cell or a trial below to compare it with the observed low weeks.</p>
+<div id="matrix" class="grid scroll"></div>
+<div class="controls"><label>Water trial <select id="run"></select></label><button id="low">Closest low weeks</button><button id="best">Highest daily score</button></div>
+<p class="read" id="waterRead"></p>
+<div class="pair"><div><h3>Monthly mean discharge · m³/s</h3><div id="monthly"></div></div>
+<div><h3>Lowest observed summer week · m³/s</h3><div id="summer"></div></div></div>
+<p class="note">Use the earliest seven-day minimum measured between July 1 and September 29 each year. Compare simulations on exactly those days. The second chart uses its own scale to expose low-flow errors.</p>
+<details><summary>All streamflow trials and the historical reference</summary><div class="scroll" id="waterTable"></div></details>
+<button data-csv="water">Water scores ↓</button> <button data-csv="weeks">Low weeks ↓</button>
+</section>
+<section id="sediment"><div class="tag">02 / Sediment calibration</div><h2>Does the model move sediment during the right storms?</h2>
+<p id="fixed"></p>
+<p>Minimize the average of three absolute log errors. Give equal weight to individual storm ratios averaged over all 36 windows, total storm delivery and total delivery outside those windows. Zero is ideal. A small total-load bias can conceal large errors in timing.</p>
+<div class="controls"><label>Channel trial <select id="sed"></select></label><button id="original">Original R3</button><button id="optimum">Lowest error</button></div>
+<p class="read" id="sedRead"></p>
+<div id="mass" class="scroll"></div><p class="note">Metric tonnes. USGS reports suspended load. The model reports total export. The two February–March 1986 windows are included in the storm total.</p>
+<details><summary>Could a few days of lag explain the error?</summary><p>Widen both sides of every observed window. Overlaps count once. This check leaves calibration scores unchanged.</p><div class="scroll" id="timing"></div></details>
+<h3>Storm loads · model divided by USGS</h3>
+<div id="ratios"></div><p class="note">Each dot is a storm. The band spans 50–150% of measured mass. Select a dot to inspect the event below.</p>
+<div class="scroll" id="sedTable"></div>
+<button data-csv="sediment">Sediment scores ↓</button> <button data-csv="events">Event loads ↓</button>
+</section>
+<section id="events"><div class="tag">03 / Daily observations and simulation</div><h2>Inspect a storm or a calendar year</h2>
+<div class="controls"><button id="prev" aria-label="Previous period">←</button><select id="window" aria-label="Plot period"></select><button id="next" aria-label="Next period">→</button><label><input type="checkbox" id="native"> Include wepp_260430</label></div>
+<p id="windowRead"></p>
+<div class="pair"><div><h3>Mean daily discharge · m³/s</h3><div class="chart" id="hydro"></div></div><div><h3>Daily load · t</h3><div class="chart" id="load"></div></div></div>
+<label>Inspect a day <input type="range" id="day" min="0"></label><p id="read" class="read" aria-live="polite"></p>
+<p class="note">Event plots include seven days on either side. Blue shading marks the scoring window. The water trial can change independently. Sediment always uses the selected calibration hydrograph.</p></section>
+<section id="check"><div class="tag">04 / Source and storage checks</div><h2>Where did the water and sediment go?</h2>
+<p id="budget"></p><div id="source" class="scroll"></div>
+<p class="note">Stock includes loose and suspended material. Gross pickup and deposition can count the same particles multiple times. Fresh erosion is a withdrawal from the substrate. Data cover the scoring period.</p>
+<p id="closure"></p>
+<p class="note">Forest-RS a800d3e4 with GW5–7a patches · Blackwood Rule · D6 · anisotropy 25 · frost · Harder–Pomeroy with pack · Daymet ×1.20 · 1980–92 histories. The model drains 8.12% less area than the gauge. No area or bedload correction. No production adoption.</p></section>
+</main><script>
+const data=__DATA__
+const el=id=>document.getElementById(id),colors=['#172f39','#00745d','#ab4606','#3e54a9']
+const fmt=(v,n=3)=>v.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n})
+const opts=(id,list,sel)=>{el(id).innerHTML=list.map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('');el(id).value=sel}
+function table(id,head,rows,active=-1){
+ el(id).innerHTML='<table><thead><tr>'+head.map(s=>'<th scope="col">'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(i===active?'selected':'')+'">'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+function key(labels){
+ return '<div class="key">'+labels.map((label,j)=>{const i=label==="wepp_260430"?3:j;return '<span style="--c:'+colors[i]+';--d:'+['solid','dashed','dotted','dashed'][i]+'">'+label+'</span>'}).join('')+'</div>'
+}
+function plot(id,rows,lines,range,band){
+ const host=el(id), width=Math.max(270,host.clientWidth), left=53,right=width-12
+ const input=el(range),idx=input?+input.value:0
+ const max=Math.max(0.001,...lines.flatMap(([k])=>rows.map(d=>d[k])))*1.05
+ const x=i=>left+(right-left)*i/(rows.length-1), y=v=>191-v/max*175
+ let s='<svg viewBox="0 0 '+width+' 220" role="img" aria-label="'+host.previousElementSibling.textContent+'">'
+ if(band)s+='<rect x="'+x(band[0])+'" width="'+(x(band[1])-x(band[0]))+'" y="16" height="175" fill="#dcedf8"/>'
+ for(let i=0;i<=4;i++){
+  const v=max*i/4
+  s+='<path stroke="#d3dfe1" d="M'+left+' '+y(v)+'H'+right+'"/><text x="46" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v,max<1?3:max<10?2:max<100?1:0)+'</text>'
+ }
+ for(const i of [0,Math.floor(rows.length/2),rows.length-1])s+='<text x="'+x(i)+'" y="212" text-anchor="'+(i===0?'start':i===rows.length-1?'end':'middle')+'">'+(rows[i].label||rows[i].date.slice(5))+'</text>'
+ if(input)s+='<path stroke="#64777d" d="M'+x(idx)+' 16V191"/>'
+ lines.forEach(([k,label],j)=>{ const i=label==="wepp_260430"?3:j
+  s+='<polyline fill="none" stroke-width="2.2" stroke="'+colors[i]+'" stroke-dasharray="'+['none','7 3','2 3','10 3 2 3'][i]+'" points="'+rows.map((d,j)=>x(j)+','+y(d[k])).join(' ')+'"/><circle r="3.5" fill="'+colors[i]+'" cx="'+x(idx)+'" cy="'+y(rows[idx][k])+'"/>'
+ })
+ host.innerHTML=s+'</svg>'+key(lines.map(l=>l[1]))
+ if(!input)return
+ host.querySelector('svg').onclick=e=>{
+  const box=e.currentTarget.getBoundingClientRect()
+  input.value=Math.round(((e.clientX-box.left)*width/box.width-left)/(right-left)*(rows.length-1))
+  input.oninput()
+ }
+}
+const water=data.water.filter(d=>d.run!=='F').sort((a,b)=>b.joint-a.joint)
+const sediment=data.sediment.filter(d=>d.run!=='F').sort((a,b)=>a.objective-b.objective)
+const best=water[0],low=water.slice().sort((a,b)=>a.low_mae-b.low_mae)[0],fit=sediment[0]
+const pct=v=>fmt(v,1)+'%', num=(v,n=2)=>v==null?'—':fmt(v,n)
+const name=d=>d.storage_mm+' mm · '+d.turnover_days+' d · '+pct(d.local_fraction*100)
+const selectButton=(k,id)=>'<button data-field="'+id+'" data-run="'+k+'">'+k+'</button>'
+const flow=data.flow, loads=data.loads
+const panel=(d,key)=>d.map(r=>r[key])
+const windows=data.events.filter(r=>r.run==='control')
+opts('run',water.map(r=>[r.run,name(r)]),best.run)
+opts('sed',sediment.map(r=>[r.run,r.run]),fit.run)
+opts('window',[...windows.map(d=>[d.event,'Storm '+d.event+' · '+d.start]),...Array.from({length:11},(_,i)=>[1982+i,'Calendar '+(1982+i)+(i===10?' to Sep 29':'')])],23)
+el('cards').innerHTML='<div>Highest daily fit · '+best.run+'<b>'+name(best)+'</b>Local return · NSE '+fmt(best.nse)+' · KGE '+fmt(best.kge)+' · Volume bias '+pct(best.bias_pct)+'</div><div>Lowest sediment error · '+fit.run+'<b>'+fmt(fit.sim_events_t,0)+' / '+fmt(fit.obs_events_t,0)+' t during storms</b>Outside windows '+fmt(fit.sim_outside_t,0)+' / '+fmt(fit.obs_outside_t,0)+' t · '+fit.hit+' of 36 within the band</div>'
+el('fixed').textContent='All channel settings use '+data.selected+' ('+name(best)+' local return). Changing the water selection above only changes the discharge comparisons.'
+function waterPanel(){
+ const k=el('run').value,w=water.find(d=>d.run===k)
+ const grid=water.filter(d=>d.stage==='grid')
+ const domain=f=>Array.from(new Set(panel(grid,f))).sort((a,b)=>a-b)
+ const scores=panel(grid,'joint'),min=Math.min(...scores),max=Math.max(...scores)
+ table('matrix',['Capacity / turnover',...domain('turnover_days').map(t=>t+' days')],domain('storage_mm').map(d=>[d+' mm',...domain('turnover_days').map(t=>{
+  const m=grid.find(r=>r.turnover_days===t&&r.storage_mm===d)
+  return '<button data-field="run" data-run="'+m.run+'" aria-label="'+name(m)+' · '+fmt(m.joint,4)+'" aria-pressed="'+(m.run===k)+'" style="background:hsl(169 52% '+(97-34*(m.joint-min)/(max-min))+'%)">'+fmt(m.joint,4)+'</button>'
+ })]))
+ el('waterRead').textContent=k+' · Score '+fmt(w.joint,4)+' · NSE '+fmt(w.nse)+' · KGE '+fmt(w.kge)+' · Total bias '+pct(w.bias_pct)+' · Low weeks '+fmt(w.low_sim)+' vs '+fmt(w.low_obs)+' m³/s · Storm bias '+pct(w.storm_pct)+' · Deep seepage '+fmt(w.deep_mm_yr,1)+' mm/year'
+ const months=Array.from({length:12},(_,j)=>{
+  const idx=flow.date.flatMap((d,i)=>Number(d.slice(5,7))===j+1?[i]:[])
+  const avg=id=>idx.reduce((s,i)=>s+flow[id][i],0)/idx.length
+  return {label:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][j],obs:avg('observed'),q:avg(k)}
+ })
+ const weeks=data.weeks.filter(r=>r.run===k).map(r=>({label:r.start.slice(0,4),q:r.model,obs:r.observed}))
+ for(const [p,rows] of [['monthly',months],['summer',weeks]])plot(p,rows,[['obs','USGS'],['q',k]])
+ table('waterTable',['Trial','Capacity mm','Days','Local %','Score ↑','NSE','KGE','Bias','May–Jun','Jul–Sep','Storms','Low m³/s','Low MAE','Peak day matches'],[...water,data.water[0]].map(r=>[r.run==='F'?'wepp_260430':selectButton(r.run,'run'),num(r.storage_mm,0),num(r.turnover_days,0),r.local_fraction==null?'—':pct(100*r.local_fraction),fmt(r.joint,4),fmt(r.nse),fmt(r.kge),pct(r.bias_pct),pct(r.may_june_pct),pct(r.summer_pct),pct(r.storm_pct),fmt(r.low_sim),fmt(r.low_mae),r.peak_same]),water.indexOf(w))
+ const check=data.water_checks.find(a=>a.run===k)
+ el('budget').textContent='Water trial '+k+' · Gross shallow inputs over 1980–92 were '+fmt(check.gross_m3/1e6,1)+' million m³. Of this volume '+pct(check.spring_pct)+' returned as baseflow, '+pct(check.spill_pct)+' spilled and '+pct(check.deep_pct)+' went to depth. Closing shallow and queued storage was '+fmt(check.ending_shallow_and_pending_m3/1e6,2)+' million m³. Channel recharge can recycle water.'
+}
+function sedPanel(){
+ const k=el('sed').value,s=sediment.find(d=>d.run===k)
+ el('sedRead').textContent=k+' · Error '+fmt(s.objective)+' · K ×'+s.k+' · Critical stress '+s.critical_pa+' Pa · Settling factor '+s.settling+' · Onset '+s.onset_pa+' Pa · Exponent '+s.power+' · '+s.hit+' / 36 within 50–150%'
+ table('mass',['Mass (t)','Observed','Trial','Original R3','wepp_260430','Trial bias'],[['All days','t'],['Storms','events_t'],['Outside','outside_t'],['1986 floods','floods']].map(([l,f])=>{
+  const a=f==='floods'?'floods_obs_t':'obs_'+f,b=f==='floods'?'floods_t':'sim_'+f
+  return [l,...[s[a],s[b],sediment.find(r=>r.run==='control')[b],data.sediment[0][b]].map(n=>fmt(n,1)),pct((s[b]/s[a]-1)*100)]
+ }))
+ table("timing",["Extra days each side","Days in union","USGS inside t","Trial inside t","USGS outside t","Trial outside t","USGS share","Trial share"],data.timing.filter(d=>d.run===k).map(d=>[d.padding_days,d.days,fmt(d.obs_t,0),fmt(d.sim_t,0),fmt(d.obs_other_t,0),fmt(d.sim_other_t,0),pct(d.obs_share_pct),pct(d.sim_share_pct)]))
+ const rows=data.events.filter(r=>r.run===k)
+ const w=el('ratios').clientWidth,h=213, x=i=>50+(w-68)*i/35
+ const powers=data.events.filter(a=>a.run!=='F').map(a=>Math.log10(a.ratio))
+ const max=Math.ceil(Math.max(1,...powers)),min=Math.floor(Math.min(-1,...powers))
+ const y=r=>15+160*(max-Math.log10(r))/(max-min)
+ let svg='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Model to gauge storm ratios on logarithmic scale"><rect x="44" y="'+y(1.5)+'" width="'+(w-50)+'" height="'+(y(.5)-y(1.5))+'" fill="#ceefe2"/>'
+ for(let j=min;j<=max;j++){
+  let v=10**j
+  svg+='<text x="40" text-anchor="end" y="'+(y(v)+4)+'">'+(j<0?v.toFixed(-j):v)+'</text><path stroke="'+(j===0?'#243842':'#d3dfe1')+'" d="M44 '+y(v)+'H'+w+'"/>'
+ }
+ rows.forEach((r,i)=>{
+  svg+='<circle data-ev="'+r.event+'" cx="'+x(i)+'" cy="'+y(r.ratio)+'" r="'+(w>500?5:3.4)+'" fill="'+([22,23].includes(r.event)?'#ab4606':'#00745d')+'" style="cursor:pointer"><title>Storm '+r.event+' · '+fmt(r.modeled_kg/1000,1)+' / '+fmt(r.observed_kg/1000,1)+' t</title></circle>'
+  if(i%5===0)svg+='<text x="'+x(i)+'" y="201" text-anchor="middle">'+r.event+'</text>'
+ })
+ el('ratios').innerHTML=svg+'</svg><span class="note">Storm number · log scale · amber marks floods 22 and 23</span>'
+ const all=[...sediment,data.sediment[0]]
+ table('sedTable',['Trial','Error ↓','K ×','Critical Pa','Settling','Onset Pa','Power','Storm t','Outside t','1986 t','Hits','Daily NSE'],all.map(d=>[d.run==='F'?'wepp_260430':selectButton(d.run,'sed'),fmt(d.objective,4),num(d.k),num(d.critical_pa,0),num(d.settling,3),num(d.onset_pa,0),num(d.power,0),fmt(d.sim_events_t,0),fmt(d.sim_outside_t,0),fmt(d.floods_t,1),d.hit,fmt(d.daily_nse)]),all.indexOf(s))
+ const items=data.ledger.filter(a=>a.run===k)
+ table('source',['Trial '+k,'Hill input t','Fresh erosion t','Pickup t','Deposits t','Net stock Δ t','Export t'],items.map(r=>[r.period,...['hills_t','fresh_t','pickup_t','deposit_t','stock_change_t','model_t'].map(t=>fmt(r[t],1))]))
+}
+function timeline(reset=false){
+ const n=+el('window').value, r=el('run').value, s=el('sed').value
+ const win=windows.find(a=>a.event===n),idx=flow.date
+ let start,end,band
+ if(win){
+  const i=idx.indexOf(win.start),j=idx.indexOf(win.end)
+  start=Math.max(i-7,0);end=Math.min(j+7,idx.length-1);band=[i-start,j-start]
+ }else{start=idx.indexOf(n+'-01-01');end=n===1992?idx.length-1:idx.indexOf(n+'-12-31')}
+ const rows=idx.slice(start,end+1).map((date,j)=>{
+  const i=start+j
+  return {date,obs:flow.observed[i],q:flow[r][i],locked:flow[best.run][i],F:flow.F[i],ms:loads.observed[i]/1000,model:loads[s][i]/1000,original:loads.control[i]/1000,MF:loads.F[i]/1000}
+ })
+ el('day').max=rows.length-1
+ const inside=win?rows.slice(band[0],band[1]+1):rows
+ if(reset)el('day').value=rows.indexOf(inside.reduce((a,b)=>a.ms>b.ms?a:b))
+ const d=rows[+el('day').value]
+ const q=[['obs','USGS'],['q',r]],m=[['ms','USGS suspended'],['model',s]]
+ if(r!==best.run)q.push(['locked','Frozen '+best.run])
+ if(s!=='control')m.push(['original','Original R3'])
+ if(el('native').checked){q.push(['F','wepp_260430']);m.push(['MF','wepp_260430'])}
+ plot('hydro',rows,q,'day',band);plot('load',rows,m,'day',band)
+ const sum=k=>inside.reduce((total,row)=>total+row[k],0)
+ const peak=k=>Math.max(...panel(inside,k))
+ el('windowRead').textContent=inside[0].date+' to '+inside.at(-1).date+' · Peak daily mean '+fmt(peak('q'),2)+' vs '+fmt(peak('obs'),2)+' m³/s · Load '+fmt(sum('model'),1)+' vs '+fmt(sum('ms'),1)+' t (simulation vs USGS)'
+ el('read').textContent=d.date+' · USGS '+fmt(d.obs)+' m³/s and '+fmt(d.ms,2)+' t · '+r+' '+fmt(d.q)+' m³/s · '+s+' '+fmt(d.model,2)+' t with '+best.run+' ('+fmt(d.locked)+' m³/s)'+(el('native').checked?' · wepp_260430 '+fmt(d.F)+' m³/s and '+fmt(d.MF,2)+' t':'')
+}
+function refresh(id,run){
+ el(id).value=run
+ if(id==='run')waterPanel()
+ if(id==='sed')sedPanel()
+ timeline(id==='window')
+}
+function reset(){
+ el('run').value=best.run;el('sed').value=fit.run;el('window').value=23;el('native').checked=false
+ waterPanel();sedPanel();timeline(true)
+}
+el('best').onclick=()=>refresh('run',best.run)
+el('low').onclick=()=>refresh('run',low.run)
+el('original').onclick=()=>refresh('sed','control')
+el('optimum').onclick=()=>refresh('sed',fit.run)
+el('reset').onclick=reset
+el('day').oninput=()=>timeline()
+el('native').onchange=()=>timeline()
+for(const id of ['sed','run','window'])el(id).onchange=()=>refresh(id,el(id).value)
+for(const [id,step] of [['prev',-1],['next',1]])el(id).onclick=()=>{
+ const box=el('window');box.selectedIndex=(box.selectedIndex+step+box.length)%box.length;timeline(true)
+}
+document.addEventListener('click',e=>{
+ const t=e.target.dataset
+ if(t.field){
+  refresh(t.field,t.run)
+  el(t.field).focus({preventScroll:true})
+ }
+ if(t.ev){refresh('window',t.ev);el('events').scrollIntoView()}
+ if(t.csv){
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([data.csv[t.csv]],{type:'text/csv'}))
+  link.download='blackwood-'+t.csv+'.csv'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+ }
+})
+const checks=[...data.water_checks,...data.sediment_checks]
+el('closure').textContent='Across '+checks.length+' audited histories the largest daily absolute basin residual was '+fmt(Math.max(...panel(checks,'max_basin_error_m3')),3)+' m³. The largest daily absolute network sediment residual was '+Math.max(...panel(checks,'max_network_error_kg')).toExponential(2)+' kg. All accepted interval volumes matched the selected water history during sediment calibration.'
+el('finding').textContent='The closest low weeks came from '+name(low)+' local return with an average absolute error of '+fmt(low.low_mae)+' m³/s, compared with '+fmt(best.low_mae)+' for the daily winner. During the two largest 1986 flood windows the best sediment score delivered '+fmt(fit.floods_t,0)+' t against '+fmt(fit.floods_obs_t,0)+' t observed.'
+window.onresize=()=>{waterPanel();sedPanel();timeline()}
+reset()
+</script>
+</body></html>

@@ -1,0 +1,124 @@
+table,field,rows,nulls,unit,definition
+legend,lkey,3386,0,,A non-connotative string of characters used to uniquely identify a record in the Legend table.
+legend,areasymbol,3386,0,,The identifying symbol given to the specified geographic area to which the legend applies.
+legend,areaname,3386,0,,The name given to the specified geographic area to which the legend applies.
+mapunit,mukey,331762,0,,A non-connotative string of characters used to uniquely identify a record in the Mapunit table.
+mapunit,lkey,331762,0,,The unique identifier of a record in the Legend table.  Use this column to join the Mapunit table to the Legend table.
+mapunit,musym,331762,0,,The symbol used to uniquely identify the soil mapunit in the soil survey.
+mapunit,muname,331762,0,,Correlated name of the mapunit (recommended name or field name for surveys in progress).
+mapunit,mukind,331762,604,,Code identifying the kind of mapunit.  Example: C - consociation.
+mapunit,mustatus,331762,331762,,"Identifies the current status of the map unit.
+
+As of SSURGO version 2.1, values for this attribute are no longer provided.  This attribute will be dropped from the next major SSURGO version."
+component,cokey,1204944,0,,A non-connotative string of characters used to uniquely identify a record in the Component table.
+component,mukey,1204944,0,,The unique identifier of a record in the Mapunit table.  Use this column to join the Component table to the Mapunit table.
+component,compname,1204944,0,,Name assigned to a component based on its range of properties.
+component,compkind,1204944,72999,,Identifies the kind of component of the mapunit. Examples are series and miscellaneous areas.
+component,majcompflag,1204944,0,,Indicates whether or not a component is a major component in the mapunit.
+component,comppct_l,1204944,874922,percent,The percentage of the component of the mapunit.
+component,comppct_r,1204944,6724,percent,The percentage of the component of the mapunit.
+component,comppct_h,1204944,874971,percent,The percentage of the component of the mapunit.
+component,localphase,1204944,970741,,"Phase criterion to be used at a local level, in conjunction with ""component name"" to help identify a soil component."
+component,otherph,1204944,871080,,"Phase criterion other than slope, texture, and flooding used to identify soil components."
+component,drainagecl,1204944,204048,,Identifies the natural drainage conditions of the soil and refers to the frequency and duration of wet periods.  An example of a drainage class is well drained.
+component,hydgrp,1204944,237925,,A group of soils having similar runoff potential under similar storm and cover conditions. Examples are A and A/D.  (NSSH)
+component,hydricrating,1204944,35476,,"A yes/no field that indicates whether or not a map unit component is classified as a ""hydric soil"".  If rated as hydric, the specific criteria met are listed in the Component Hydric Criteria table."
+component,taxorder,1204944,223855,,The highest level in Soil Taxonomy.
+component,taxsuborder,1204944,225167,,The second level of Soil Taxonomy.  The suborder is below the order and above the great group.
+component,taxclname,1204944,224323,,A concatenation of the Soil Taxonomy subgroup and family for a soil (long name).
+component,albedodry_l,1204944,998319,,"The estimated ratio of the incident short-wave (solar) radiation that is reflected by the air dry, less than 2 mm fraction of the soil surface."
+component,albedodry_r,1204944,273269,,"The estimated ratio of the incident short-wave (solar) radiation that is reflected by the air dry, less than 2 mm fraction of the soil surface."
+component,albedodry_h,1204944,998284,,"The estimated ratio of the incident short-wave (solar) radiation that is reflected by the air dry, less than 2 mm fraction of the soil surface."
+corestrictions,reskind,366754,1030,,"Type of nearly continuous layer that has one or more physical, chemical, or thermal property(ies) that significantly reduce the movement of water and air through the soil or that otherwise provides an unfavorable root environment."
+corestrictions,reshard,366754,24848,,The rupture resistance class of block-like specimens from the restrictive feature that have been air dried and then submerged in water.
+corestrictions,resdept_l,366754,9149,centimeters,The distance from the soil surface to the upper boundary of the restrictive layer.
+corestrictions,resdept_r,366754,1274,centimeters,The distance from the soil surface to the upper boundary of the restrictive layer.
+corestrictions,resdept_h,366754,9974,centimeters,The distance from the soil surface to the upper boundary of the restrictive layer.
+corestrictions,resdepb_l,366754,212714,centimeters,The distance from the soil surface to the lower boundary of the restrictive layer.
+corestrictions,resdepb_r,366754,148889,centimeters,The distance from the soil surface to the lower boundary of the restrictive layer.
+corestrictions,resdepb_h,366754,212515,centimeters,The distance from the soil surface to the lower boundary of the restrictive layer.
+corestrictions,resthk_l,366754,246224,centimeters,The distance from the top to bottom of a restrictive layer.
+corestrictions,resthk_r,366754,198041,centimeters,The distance from the top to bottom of a restrictive layer.
+corestrictions,resthk_h,366754,246299,centimeters,The distance from the top to bottom of a restrictive layer.
+corestrictions,cokey,366754,0,,The unique identifier of a record in the Component table.  Use this column to join the Component Restrictions table to the Component table.
+corestrictions,corestrictkey,366754,0,,A non-connotative string of characters used to uniquely identify a record in the Component Restrictions table.
+chorizon,chkey,3855789,0,,A non-connotative string of characters used to uniquely identify a record in the Horizon table.
+chorizon,cokey,3855789,0,,The unique identifier of a record in the Component table.  Use this column to join the Horizon table to the Component table.
+chorizon,hzname,3855789,820,,"The full horizon designation, such as Ap, E, or 2Bt2, is shown in this column.  Individual parts of the horizon designation (discontinuity, master horizon, suffixes) are in separate columns. The concatenated string of the individual parts used to distinguish different kinds of layers in the soil.  (Soil Survey Manual)"
+chorizon,desgnmaster,3855789,23931,,"One of four kinds of symbols, that when concatenated, are used to distinguish different kinds of layers in soils.  Master horizons and layers are the base symbols to which other characters are added to complete the designations.  Capital letters, virgules (/), the word 'and', and carets (^) are used.   (Soil Survey Manual)"
+chorizon,desgnmasterprime,3855789,3846969,,A character used to indicate that this horizon has an identical horizon designation as some overlying horizon.  The two horizons in question are separated by at least one other horizon.
+chorizon,hzdept_l,3855789,2447982,centimeters,The distance from the top of the soil to the upper boundary of the soil horizon.
+chorizon,hzdept_r,3855789,0,centimeters,The distance from the top of the soil to the upper boundary of the soil horizon.
+chorizon,hzdept_h,3855789,2448283,centimeters,The distance from the top of the soil to the upper boundary of the soil horizon.
+chorizon,hzdepb_l,3855789,2451714,centimeters,The distance from the top of the soil to the base of the soil horizon.
+chorizon,hzdepb_r,3855789,0,centimeters,The distance from the top of the soil to the base of the soil horizon.
+chorizon,hzdepb_h,3855789,2451327,centimeters,The distance from the top of the soil to the base of the soil horizon.
+chorizon,hzthk_l,3855789,3068621,centimeters,A measurement from the top to bottom of a soil horizon throughout its areal extent.
+chorizon,hzthk_r,3855789,991700,centimeters,A measurement from the top to bottom of a soil horizon throughout its areal extent.
+chorizon,hzthk_h,3855789,3069034,centimeters,A measurement from the top to bottom of a soil horizon throughout its areal extent.
+chorizon,sandtotal_l,3855789,1693792,percent,Mineral particles 0.05mm to 2.0mm in equivalent diameter as a weight percentage of the less than 2 mm fraction.
+chorizon,sandtotal_r,3855789,387799,percent,Mineral particles 0.05mm to 2.0mm in equivalent diameter as a weight percentage of the less than 2 mm fraction.
+chorizon,sandtotal_h,3855789,1695380,percent,Mineral particles 0.05mm to 2.0mm in equivalent diameter as a weight percentage of the less than 2 mm fraction.
+chorizon,silttotal_l,3855789,1678666,percent,Mineral particles 0.002 to 0.05mm in equivalent diameter as a weight percentage of the less than 2.0mm fraction.
+chorizon,silttotal_r,3855789,391768,percent,Mineral particles 0.002 to 0.05mm in equivalent diameter as a weight percentage of the less than 2.0mm fraction.
+chorizon,silttotal_h,3855789,1678679,percent,Mineral particles 0.002 to 0.05mm in equivalent diameter as a weight percentage of the less than 2.0mm fraction.
+chorizon,claytotal_l,3855789,360569,percent,Mineral particles less than 0.002mm in equivalent diameter as a weight percentage of the less than 2.0mm fraction.
+chorizon,claytotal_r,3855789,352028,percent,Mineral particles less than 0.002mm in equivalent diameter as a weight percentage of the less than 2.0mm fraction.
+chorizon,claytotal_h,3855789,360484,percent,Mineral particles less than 0.002mm in equivalent diameter as a weight percentage of the less than 2.0mm fraction.
+chorizon,dbthirdbar_l,3855789,316687,grams per cubic centimeter,The oven dry weight of the less than 2 mm soil material per unit volume of soil at a water tension of 1/3 bar.
+chorizon,dbthirdbar_r,3855789,262528,grams per cubic centimeter,The oven dry weight of the less than 2 mm soil material per unit volume of soil at a water tension of 1/3 bar.
+chorizon,dbthirdbar_h,3855789,316654,grams per cubic centimeter,The oven dry weight of the less than 2 mm soil material per unit volume of soil at a water tension of 1/3 bar.
+chorizon,om_l,3855789,256086,percent,The amount by weight of decomposed plant and animal residue expressed as a weight percentage of the less than 2 mm soil material.
+chorizon,om_r,3855789,254047,percent,The amount by weight of decomposed plant and animal residue expressed as a weight percentage of the less than 2 mm soil material.
+chorizon,om_h,3855789,256310,percent,The amount by weight of decomposed plant and animal residue expressed as a weight percentage of the less than 2 mm soil material.
+chorizon,ksat_l,3855789,64392,micrometers per second,The amount of water that would move vertically through a unit area of saturated soil in unit time under unit hydraulic gradient.
+chorizon,ksat_r,3855789,62720,micrometers per second,The amount of water that would move vertically through a unit area of saturated soil in unit time under unit hydraulic gradient.
+chorizon,ksat_h,3855789,64295,micrometers per second,The amount of water that would move vertically through a unit area of saturated soil in unit time under unit hydraulic gradient.
+chorizon,awc_l,3855789,242601,centimeters per centimeter,"The amount of water that an increment of soil depth, inclusive of fragments, can store that is available to plants.  AWC is expressed as a volume fraction, and is commonly estimated as the difference between the water contents at 1/10 or 1/3 bar (field capacity) and 15 bars (permanent wilting point) tension and adjusted for salinity, and fragments."
+chorizon,awc_r,3855789,240385,centimeters per centimeter,"The amount of water that an increment of soil depth, inclusive of fragments, can store that is available to plants.  AWC is expressed as a volume fraction, and is commonly estimated as the difference between the water contents at 1/10 or 1/3 bar (field capacity) and 15 bars (permanent wilting point) tension and adjusted for salinity, and fragments."
+chorizon,awc_h,3855789,241436,centimeters per centimeter,"The amount of water that an increment of soil depth, inclusive of fragments, can store that is available to plants.  AWC is expressed as a volume fraction, and is commonly estimated as the difference between the water contents at 1/10 or 1/3 bar (field capacity) and 15 bars (permanent wilting point) tension and adjusted for salinity, and fragments."
+chorizon,wthirdbar_l,3855789,1437411,percent,"The volumetric content of soil water retained at a tension of 1/3 bar (33 kPa), expressed as a percentage of the whole soil."
+chorizon,wthirdbar_r,3855789,330718,percent,"The volumetric content of soil water retained at a tension of 1/3 bar (33 kPa), expressed as a percentage of the whole soil."
+chorizon,wthirdbar_h,3855789,1402746,percent,"The volumetric content of soil water retained at a tension of 1/3 bar (33 kPa), expressed as a percentage of the whole soil."
+chorizon,wfifteenbar_l,3855789,1394455,percent,"The volumetric content of soil water retained at a tension of 15 bars (1500 kPa), expressed as a percentage of the whole soil."
+chorizon,wfifteenbar_r,3855789,321513,percent,"The volumetric content of soil water retained at a tension of 15 bars (1500 kPa), expressed as a percentage of the whole soil."
+chorizon,wfifteenbar_h,3855789,1393201,percent,"The volumetric content of soil water retained at a tension of 15 bars (1500 kPa), expressed as a percentage of the whole soil."
+chorizon,wsatiated_l,3855789,1527631,percent,"The estimated volumetric soil water content at or near zero bar tension, expressed as a percentage of the whole soil."
+chorizon,wsatiated_r,3855789,461265,percent,"The estimated volumetric soil water content at or near zero bar tension, expressed as a percentage of the whole soil."
+chorizon,wsatiated_h,3855789,1519116,percent,"The estimated volumetric soil water content at or near zero bar tension, expressed as a percentage of the whole soil."
+chorizon,cec7_l,3855789,977686,milliequivalents per 100 grams,"The amount of readily exchangeable cations that can be electrically adsorbed to negative charges in the soil, soil constituent, or other material, at pH 7.0, as estimated by the ammonium acetate method."
+chorizon,cec7_r,3855789,969558,milliequivalents per 100 grams,"The amount of readily exchangeable cations that can be electrically adsorbed to negative charges in the soil, soil constituent, or other material, at pH 7.0, as estimated by the ammonium acetate method."
+chorizon,cec7_h,3855789,977120,milliequivalents per 100 grams,"The amount of readily exchangeable cations that can be electrically adsorbed to negative charges in the soil, soil constituent, or other material, at pH 7.0, as estimated by the ammonium acetate method."
+chorizon,fraggt10_l,3855789,262018,percent,The percent by weight of the horizon occupied by rock fragments greater than 10 inches in size.
+chorizon,fraggt10_r,3855789,259028,percent,The percent by weight of the horizon occupied by rock fragments greater than 10 inches in size.
+chorizon,fraggt10_h,3855789,261682,percent,The percent by weight of the horizon occupied by rock fragments greater than 10 inches in size.
+chorizon,frag3to10_l,3855789,254465,percent,The percent by weight of the horizon occupied by rock fragments 3 to 10 inches in size.
+chorizon,frag3to10_r,3855789,252458,percent,The percent by weight of the horizon occupied by rock fragments 3 to 10 inches in size.
+chorizon,frag3to10_h,3855789,254229,percent,The percent by weight of the horizon occupied by rock fragments 3 to 10 inches in size.
+chorizon,kwfact,3855789,449698,,"The ease with which pores of a saturated soil transmit water. Formally, the proportionality coefficient that expresses the relationship of the rate of water movement to hydraulic gradient in Darcy's Law, a law that describes the rate of water movement through porous media. Commonly abbreviated as ""Ksat"".   Expressed micrometers per second. To convert micrometers per second to inches per hour, multiply micrometers per second by 0.1417."
+chorizon,kffact,3855789,450450,,An erodibility factor which quantifies the susceptibility of soil particles to detachment by water for the fine earth portion of the soil (excludes rock fragments) expressed in ton.acre.hr (hundreds of acre.foot.tonf.inch)-1.
+chfrags,fragvol_l,6529264,14050,percent,"The volume percentage of the horizon occupied by the 2 mm or larger fraction (20 mm or larger for wood fragments), on a whole soil base."
+chfrags,fragvol_r,6529264,2791,percent,"The volume percentage of the horizon occupied by the 2 mm or larger fraction (20 mm or larger for wood fragments), on a whole soil base."
+chfrags,fragvol_h,6529264,14083,percent,"The volume percentage of the horizon occupied by the 2 mm or larger fraction (20 mm or larger for wood fragments), on a whole soil base."
+chfrags,fragkind,6529264,2532994,,The lithology/composition of the 2 mm or larger fraction of the soil (20 mm or larger for wood fragments).
+chfrags,fragsize_l,6529264,33083,millimeters,Size based on the multiaxial dimensions of the fragment fraction.
+chfrags,fragsize_r,6529264,49284,millimeters,Size based on the multiaxial dimensions of the fragment fraction.
+chfrags,fragsize_h,6529264,33302,millimeters,Size based on the multiaxial dimensions of the fragment fraction.
+chfrags,fragshp,6529264,2203671,,A description of the overall shape of the fragment.
+chfrags,fraground,6529264,2782441,,"An expression of the sharpness of edges and corners of fragments.  (Sedimentary Rocks, Pettijohn, 1957)"
+chfrags,fraghard,6529264,2576479,,The hardness of a fragment.
+chfrags,chkey,6529264,0,,The unique identifier of a record in the Horizon table.  Use this column to join the Horizon Fragments table to the Horizon table.
+chfrags,chfragskey,6529264,0,,A non-connotative string of characters used to uniquely identify a record in the Horizon Fragments table.
+chtexturegrp,texture,8130087,824,,Name for the concatenation of TEXTURE_MODIFIER and TEXTURE_CLASS.
+chtexturegrp,stratextsflag,8130087,0,,"A Boolean flag that when set (Y) indicates that the textures that comprise a particular texture group, are stratified."
+chtexturegrp,rvindicator,8130087,0,,A yes/no field that indicates if a soil texture is representative for the horizon.
+chtexturegrp,texdesc,8130087,824,,"The full texture description for a horizon, using full texture class and in lieu of names rather than abbreviations."
+chtexturegrp,chkey,8130087,0,,The unique identifier of a record in the Horizon table.  Use this column to join the Horizon Texture Group table to the Horizon table.
+chtexturegrp,chtgkey,8130087,0,,A non-connotative string of characters used to uniquely identify a record in the Horizon Texture Group table.
+chtexture,texcl,8265636,477105,,"An expression, based on the USDA system of particle sizes, for the relative portions of the various size groups of individual mineral grains less than 2mm equivalent diameter in a mass of soil."
+chtexture,lieutex,8265636,7788470,,"Substitute terms applied to materials that do not fit into a textural class because of organic matter content, size, rupture resistance, solubility, or another reason."
+chtexture,chtgkey,8265636,0,,The unique identifier of a record in the Horizon Texture Group table.  Use this column to join the Horizon Texture table to the Horizon Texture Group table.
+chtexture,chtkey,8265636,0,,A non-connotative string of characters used to uniquely identify a record in the Horizon Texture table.
+chtexturemod,texmod,2629243,13395,,"A term used to denote the presence of a condition or component other than sand, silt, or clay."
+chtexturemod,chtkey,2629243,0,,The unique identifier of a record in the Horizon Texture table.  Use this column to join the Horizon Texture Modifier table to the Horizon Texture table.
+chtexturemod,chtexmodkey,2629243,0,,A non-connotative string of characters used to uniquely identify a record in the Horizon Texture Modifier table.

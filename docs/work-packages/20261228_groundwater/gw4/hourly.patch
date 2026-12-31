@@ -1,0 +1,26 @@
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -1275,6 +1275,7 @@
+             let mut timed_day = None;
+             let mut drainage = Drainage::default();
+             let mut deep = 0.;
++            let mut gw4 = [0_f64; 24];
+             let mut entered = 0.;
+             let (rows, mut storm, mut q) = if let Some(line) = line {
+                 *routing_spacing = spacing;
+@@ -1294,6 +1295,7 @@
+                     let b = &mut batches[index];
+                     column.settle_batch(b);
+                     deep += b.deep as Depth;
++                    gw4[h] = b.deep * f64::from(area);
+                     // The last hour keeps evaporation before redistribution.
+                     if h == 23 {
+                         return Ok(Some(0.));
+@@ -1753,6 +1755,7 @@
+             transfer.tile_volume = f64::from(transfer.tile_volume as Depth + tile_m3);
+             transfer.lateral_volume = (lateral * area as Depth) as f32;
+             transfer.recharge_volume = f64::from(transfer.recharge_volume as Depth + recharge_m3);
++            eprintln!("gw4,{},{julian},{index},{area},{recharge_m3},{gw4:?}", d.year);
+             let prior_cover = plant.cover;
+             let prior_roots = perennial
+                 .as_ref()

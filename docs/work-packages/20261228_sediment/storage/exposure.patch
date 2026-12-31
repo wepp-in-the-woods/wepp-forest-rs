@@ -1,0 +1,36 @@
+--- a/src/channel_r3.rs
++++ b/src/channel_r3.rs
+@@ -91,0 +92 @@
++    pub(super) relative_shear: f64,
+@@ -188,0 +190 @@
++            relative_shear: tau / critical,
+@@ -242,0 +245 @@
++            relative_shear: _,
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -182,0 +183 @@
++    pub(in crate::channel) exposure: [f64; 4],
+@@ -193,0 +195 @@
++            exposure: [0.; 4],
+@@ -269,0 +272,7 @@
++        if let Some(step) = hydraulics {
++            let ratio = step.relative_shear;
++            self.exposure[0] += 1.;
++            self.exposure[1] += f64::from(ratio > 1.);
++            self.exposure[2] = self.exposure[2].max(ratio);
++            self.exposure[3] += (ratio - 1.).max(0.);
++        }
+--- a/src/connected.rs
++++ b/src/connected.rs
+@@ -149,0 +150,11 @@
++        use std::io::Write;
++        let mut diag = std::io::BufWriter::new(std::fs::OpenOptions::new()
++            .create(true).append(true).open("exposure.bin")?);
++        for r in results {
++            let r = r.get().unwrap();
++            let measures = r.intervals.as_ref().unwrap().history.as_ref().unwrap().exposure;
++            for v in measures.into_iter().chain([r.sediment.detached_kg]) {
++                diag.write_all(&v.to_le_bytes())?;
++            }
++        }
++        diag.flush()?;

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackwood · Measured drainage through snow</title>
+<meta name="wepp-study" content="Experiment 26 December 2026 · Observations only · Col de Porte 1995–2011 and Weissfluhjoch 1999–2017 · Follow-up to Forest ab50e77d">
+<style>@@THEME@@
+@@CSS@@
+.lead{max-width:990px}.bar,.controls{margin-bottom:12px}
+.controls label{min-width:0}.controls select{max-width:100%}
+#examples{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 12px}
+#examples button{padding:6px 10px;font-size:13px}
+#note{padding:9px 12px;background:#f1f6f6;border-left:3px solid var(--pine);margin:6px 0}
+.key.blue{color:#22629b}.blue:before{border-top-style:dashed}
+.key.cold{color:#27609a}.cold:before{border-top-style:dotted}
+.key.warm{color:#973967}.key.fill{color:#537b8d}.key.fill:before{border-top:9px solid #b2ceda}
+#plot text{font-size:12px}#plot .ttl{font-weight:700;fill:var(--ink)}
+output{font-weight:650;white-space:nowrap}
+#counts td:last-child{width:36%}
+.track{background:#eaf0f2;border-radius:3px;width:100%;min-width:100px;height:12px;overflow:hidden}
+.track div{background:#28536a;height:100%}
+#balance{font-size:13px;border-top:1px solid var(--rule);padding-top:10px}
+#balance b{font-size:14px}
+h3{margin-top:12px}.key.surface:before{border-top-style:dashed}.legend label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}input{accent-color:var(--pine)}
+#examples [aria-pressed=true]{border-color:var(--pine)}
+@media(max-width:690px){
+.controls label{width:100%}#readout{grid-template-columns:1fr 1fr;padding:9px}
+#readout strong{font-size:14px}#readout span{font-size:11px}
+#plot text{font-size:10px}.cursor{flex-wrap:wrap}
+output{font-size:12px}#examples button{font-size:12px;padding:5px 7px}
+#summary th,#summary td{font-size:11px;padding:6px 3px}#summary th{white-space:normal}#counts td:last-child{width:21%}.track{min-width:40px}#summary th:first-child{text-align:left}
+}
+</style></head>
+<body>
+<div class="mast"><nav class="wrap"><a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span><a href="#events">Events</a><a href="#summary">All hours</a><a href="#study">Evidence</a></nav></div>
+<main class="wrap">
+<div class="kicker">26 December 2026 &nbsp; / &nbsp; S14 &nbsp; / &nbsp; Independent field observations</div>
+<h1>Does water drain while snow is still cold?</h1>
+<p class="lead">Yes, at times. At Col de Porte, both collectors recorded at least 0.4 mm/h in 24 hours with all sampled snow below −0.2 °C. Those hours fell on just three dates, all during or shortly after rain. In Switzerland, some outflow also occurred after 24 dry hours.</p>
+<section id="events">
+<div class="bar"><h2>Follow water through a storm or thaw</h2><button id="export">Hourly CSV ↓</button></div>
+<div class="controls">
+<label>Field site<select id="site"><option value="CDP">Col de Porte · France</option><option value="WFJ">Weissfluhjoch · Switzerland</option></select></label>
+<label>First hour and duration<select id="event"></select></label>
+</div>
+<div id="examples">
+<button data-id="2005-12-31">Heavy rain</button>
+<button data-id="2002-03-26">Cold, sunny day</button>
+<button data-id="2000-04-22">Spring melt</button>
+<button data-id="2003-04-17">Swiss dry thaw</button>
+<button data-id="2013-04-16">Shallow probe</button>
+<button data-id="2011-04-02 13">Check the balance</button>
+</div>
+<p id="note"></p>
+<div class="legend"><span class="key cold">Coldest sensor</span><span class="key warm">Warmest sensor</span><label><input id="surface" type="checkbox"><span class="key surface">Show surface</span></label></div>
+<div id="plot"></div>
+<div class="legend"><span class="key fill">Precipitation</span><span class="key obs">5 m² outflow</span><span id="small" class="key blue">1 m² outflow</span></div>
+<div class="cursor"><output id="time" for="cursor"></output><input id="cursor" type="range" min="0" value="24" aria-label="Observation hour"><button id="first">Focus hour</button></div>
+<div id="readout" aria-live="polite"></div><p id="details"></p>
+<p class="note" id="clock"></p>
+<div id="balance"></div>
+</section>
+<section id="summary">
+<h2>How often did it happen?</h2>
+<p>Compare the entire record of paired observations. Each hour needs at least two sensors more than 10 cm below the snow surface. The cold group has every included sensor below −0.2 °C. The near-freezing group has every sensor within ±0.2 °C. Mixed profiles span both ranges.</p>
+<div class="controls"><label>Field site<select id="station"></select></label><label>Weather<select id="weather"></select></label>
+<label>Outflow screen<select id="flow"><option value="positive">Any positive reading</option><option value="ge02">≥ 0.2 mm/h</option><option value="ge04" selected>≥ 0.4 mm/h</option><option value="ge1">≥ 1.0 mm/h</option></select></label></div>
+<div class="overflow">
+<table><thead><tr><th>Profile</th><th>Hours meeting screen</th><th>Eligible hours</th><th>Share</th><th>0–100%</th></tr></thead><tbody id="counts"></tbody></table></div>
+<p id="sample" class="note"></p>
+<p>Near-freezing snow accounts for most larger flows. At the 0.4 mm/h screen, both French collectors recorded outflow in 1,178 of 8,845 dry hours with near-freezing profiles. Neither recorded that much in any of the 3,588 dry hours with cold profiles. Small readings occurred in both groups.</p>
+<p>At Weissfluhjoch, the single collector reached 0.4 mm/h in 106 of 20,736 dry hours with cold profiles. Removing winters 2000 and 2011 leaves 62 of 18,276 hours across nine winters with detections. Requiring sensors in both halves, persistent cold below −0.5 °C and agreement across three burial screens reduces this to 19 of 15,216 hours. Both winters omitted here raise concerns about how well one collector represents surrounding snow.</p>
+</section>
+<section id="study">
+<h2>What this tells us about Blackwood</h2>
+<div class="methods">
+<div><h3>Keep one layer</h3><p>The field data give us two tests for the <a href="../conduction/conduction.html">hourly snow experiment</a>. Check that dry winter sunshine seldom produces large releases from cold snow. Check that rain can reach the base while some ice remains cold.</p></div>
+<div><h3>Watch the measurement scale</h3><p>Temperature sensors and collectors sample different parts of the site. The measurements cannot identify the origin of the water or the fraction of the snow it contacted. An hourly coincidence alone cannot establish immediate drainage.</p></div>
+<div><h3>Check the instruments</h3><p>French discharge uses the scale that reproduces published daily totals. Reading the 5 m² hourly unit literally raises totals by 4.17% and leaves the main detection count unchanged. The two collectors sometimes differ substantially.</p></div>
+<div><h3>Decision</h3><p>Keep both drainage assumptions experimental. The next useful test is a fixed-input replay at the observation sites with measured rain and snow where available. Local paired measurements would help assess transfer to Blackwood.</p></div>
+</div>
+<p class="note">Observations only · No new Forest simulations. Paired observations cover 16 winters at Col de Porte and 18 at Weissfluhjoch. Source timestamps are preserved. Missing data appear as gaps or dashes.</p>
+<p class="note">Derived from <a href="https://doi.org/10.1594/PANGAEA.774249">Morin et al. (2012), Col de Porte</a> under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> and <a href="https://www.envidat.ch/metadata/wfj2">Fierz (2019), WFJ2</a> with <a href="https://www.envidat.ch/metadata/10-16904-1">Wever (2017), WFJ_MOD v7</a>. The Swiss observations and derived data are available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>. The methods include the transformations and source links.</p>
+<a href="README.md">Methods, uncertainty and reproduction</a> · <a href="../package.md">Blackwood package</a>
+</section></main>
+<script>
+"use strict";
+const events=@@WINDOWS@@,profiles=@@PROFILES@@,balances=@@BALANCES@@;
+const $=id=>document.getElementById(id),fmt=(v,n=2)=>v==null?"—":v.toFixed(n),num=v=>v.toLocaleString("en-US");
+const option=(id,s)=>'<option value="'+id+'">'+s+'</option>';
+const weatherLabels={all:"All eligible hours",dry:"Dry for 24 hours",dry_sun:"Dry, warm air, sun and warm surface",rain:"Rain, including mixed precipitation",snow:"Snow without rain",wet:"Any precipitation",recent:"Precipitation earlier in 24 hours",unknown:"Incomplete weather record"};
+const states={cold:"Cold",mixed:"Mixed",near:"Near freezing",missing:"Profile unavailable"};
+const notes={
+ "2005-12-31":"Rain began at 01:00. By 04:00 both collectors were draining rapidly. The two buried disks were still at −3.05 and −0.79 °C. Both sensors were in the lower half of the snow.",
+ "2002-03-26":"At 11:00 the surface reached freezing in bright sunshine. Both buried readings were below −0.9 °C. The larger collector recorded only 0.1 mm and the smaller one stayed dry.",
+ "2000-04-22":"A warm spring afternoon with no precipitation in the last 24 hours. Both collectors exceeded 5 mm/h while buried temperatures were near freezing.",
+ "2003-04-17":"All three buried sensors stayed at or below −0.8 °C during five dry hours. Outflow totaled 2.56 mm and continued into the evening. Changing the required snow cover above the probes leaves this result intact.",
+ "2013-04-16":"The 1.5 m probe lost enough snow cover to drop out of the sample at 13:00. The two deeper sensors remained cold during ten hours of flow. Including probes with only 2 cm of cover removes all ten from the cold group.",
+ "2011-04-02":"Large Swiss outflow continued overnight. Check the water balance below. The volume is difficult to reconcile with manual SWE and precipitation.",
+};
+let selected,rows,pos;
+function read(i){
+ pos=i;$("cursor").value=i;
+ const r=rows[i],cdp=selected.site==="CDP";
+ $("time").textContent=r.time;
+ $("plot").querySelectorAll(".guide").forEach(l=>{l.setAttribute('x1',xc(i));l.setAttribute('x2',xc(i))});
+ const card=(a,b,c)=>'<div><span>'+a+'</span><strong>'+b+'</strong><span>'+c+'</span></div>';
+ $("readout").innerHTML=card("Buried readings",states[r.state],r.n+" sensors · "+fmt(r.depth)+" m depth")+
+ card("Snow temperature",fmt(r.low)+" to "+fmt(r.high)+" °C","Surface "+fmt(r.skin)+" °C")+
+ card("Precipitation",fmt(r.p)+" mm",cdp?"Rain "+fmt(r.rain)+" · Snow "+fmt(r.snow):"Phase unavailable")+
+ card("5 m² collector",fmt(r.q5)+" mm",cdp?"1 m² collector "+fmt(r.q1)+" mm":"One collector at this site");
+ $("details").textContent="Air "+fmt(r.air)+" °C · Incoming sunlight "+fmt(r.sw,0)+" W/m² · Sensor heights "+fmt(r.bottom)+" to "+fmt(r.top)+" m above ground · 24 h precipitation "+fmt(r.prior24)+" mm";
+}
+let xc;
+function plot(){
+ const w=$("plot").clientWidth,l=w<600?39:52,end=w-15,step=(end-l)/rows.length;
+ xc=i=>l+step*(i+.5);
+ let s='<svg viewBox="0 0 '+w+' 376" role="img" aria-label="Buried and surface snow temperatures, precipitation and lysimeter outflow">';
+ const panels=[["Temperature · °C",[["skin","#586770","7 4"],["low","#27609a","3 3"],["high","#973967",""]]],["Precipitation and outflow · mm/h",[["p"],["q1","#22629b","6 4"],["q5","#26343c",""]]]];
+ panels.forEach(([label,series],panel)=>{
+  if(!panel&&!$("surface").checked)series.shift();
+  const top=panel?211:24,h=133;
+  const sample=(r,k)=>!r||(panel===0&&k!=="skin"&&r.state==="missing")?null:r[k];
+  const values=series.flatMap(([k])=>rows.map(r=>sample(r,k))).filter(v=>v!=null);
+  const lo=Math.min(0,...values),hi=Math.max(0,...values)||(lo===0?1:0),y=v=>top+h*(hi-v)/(hi-lo);
+  s+='<text class="ttl" x="4" y="'+(top-10)+'">'+label+'</text>';
+  const a=xc(24)-step/2;
+  s+='<rect x="'+a+'" width="'+step*Math.max(selected.length,1)+'" y="'+top+'" height="'+h+'" fill="#f8eed9"/>';
+  for(let n=0;n<=4;n++){
+   const v=lo+n*(hi-lo)/4;
+   s+='<path d="M'+l+' '+y(v)+'H'+end+'" stroke="#d8e3e6"/><text x="'+(l-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v,hi-lo<4?2:1)+'</text>';
+  }
+  if(lo<0&&hi>0)s+='<path d="M'+l+' '+y(0)+'H'+end+'" stroke="#82999e"/>';
+  for(const [key,color,dash] of series){
+   let path="",pen=false;
+   rows.forEach((r,i)=>{
+    const v=sample(r,key);if(v==null){pen=false;return}
+    if(key==="p"){s+='<rect x="'+(xc(i)-step*.4)+'" width="'+step*.8+'" y="'+y(v)+'" height="'+(y(0)-y(v))+'" fill="#b2ceda"/>';return}
+    path+=(pen?"L":"M")+xc(i).toFixed(2)+" "+y(v).toFixed(2);pen=true;
+    if(sample(rows[i-1],key)==null && sample(rows[i+1],key)==null)s+='<circle cx="'+xc(i)+'" cy="'+y(v)+'" r="2" fill="'+color+'"/>';
+   });
+   if(path)s+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.1" stroke-dasharray="'+dash+'" stroke-linejoin="round"/>';
+  }
+  s+='<line class="guide" stroke="#1d4954" stroke-dasharray="3 2" y1="'+top+'" y2="'+(top+h)+'"/>';
+ });
+ rows.forEach((r,i)=>{
+  const hour=+r.time.slice(11,13);
+  if(hour%(step>12?6:step>6?12:24)===0 && xc(i)<w-20)
+   s+='<text x="'+xc(i)+'" y="363" text-anchor="middle">'+(hour?hour+" h":r.time.slice(5,10))+'</text>';
+ });
+ $("plot").innerHTML=s+'</svg>';
+ $("plot").onpointermove=$("plot").onpointerdown=e=>read(Math.max(0,Math.min(rows.length-1,Math.floor((e.clientX-$("plot").getBoundingClientRect().left-l)/step))));
+ read(pos);
+}
+function choose(id){
+ selected=events[id];rows=selected.rows;pos=24;
+ $("event").value=id;
+ $("cursor").max=rows.length-1;
+ $("small").style.display=selected.site==="CDP"?"inline-flex":"none";
+ const date=selected.start.slice(0,10);
+ document.querySelectorAll("#examples button").forEach(b=>b.setAttribute("aria-pressed",selected.start.startsWith(b.dataset.id)));
+ $("note").textContent=notes[date]||(selected.site==="WFJ"&&date.startsWith('2000-')?"Wever et al. flagged the 2000 Swiss season for possible instrument or sampling problems. Treat this record with caution.":"The shaded interval marks consecutive hours with outflow of at least 0.4 mm/h while all retained buried sensors were below −0.2 °C.");
+ $("clock").textContent=(selected.site==="CDP"?"Col de Porte · Archive clock":"Weissfluhjoch · UTC+1")+" · "+(selected.length?selected.length+(selected.length===1?" shaded hour":" shaded hours")+" meeting the cold outflow screen.":"Shaded focus hour for comparison.")+" Times follow source labels, with 24 hours on each side. Precipitation and outflow are hourly amounts. Sensor temperatures are instantaneous. Buried traces omit ineligible profiles.";
+ const matches=balances.filter(v=>v.site===selected.site&&v.first.slice(0,16)<selected.start&&v.last.slice(0,16)>=selected.start);
+ const b=matches[0];
+ $("balance").innerHTML=b?'<b>Water balance between manual snow surveys</b><br>'+b.first.slice(0,10)+' to '+b.last.slice(0,10)+' · Opening SWE '+fmt(b.swe0_mm,1)+' mm + precipitation '+fmt(b.p_mm)+' mm − closing SWE '+fmt(b.swe1_mm,1)+' mm<br>'+matches.map(v=>v.collector.slice(1)+' m² outflow '+fmt(v.delivered_mm)+' mm · Residual '+fmt(v.residual_mm)+' mm').join('<br>')+'<p class="note">The residual includes unmeasured fluxes and differences in where snow, precipitation and drainage were sampled. A negative residual means the collector received more than storage loss and precipitation can explain. Dashes indicate incomplete coverage.</p>':'Comparison window outside the selected cold outflow events.';
+ plot();
+}
+function selectSite(site,id){
+ $("site").value=site;
+ $("event").innerHTML=events.map((v,i)=>v.site===site?option(i,v.start+(v.length?" · "+v.length+" h":" · comparison")):"").join("");
+ choose(id);
+}
+function jump(key){
+ const id=events.findIndex(e=>e.start.startsWith(key));
+ selectSite(events[id].site,id);
+}
+$("site").onchange=()=>jump($("site").value==="CDP"?"2005-12-31":"2013-04-16");
+$("event").onchange=()=>choose(+$("event").value);
+$("cursor").oninput=e=>read(+e.target.value);
+$("first").onclick=()=>read(24);
+document.querySelectorAll("#examples button").forEach(b=>b.onclick=()=>jump(b.dataset.id));
+$("station").innerHTML=$("site").innerHTML;
+function summary(){
+ const site=$("station").value,g=$("weather").value,k=$("flow").value;
+ const sel=profiles.filter(v=>v.site===site&&v.group===g);
+ $("counts").innerHTML=sel.map(v=>{
+  const pct=100*v[k]/v.hours;
+  return '<tr><td>'+states[v.profile]+'</td><td>'+num(v[k])+'</td><td>'+num(v.hours)+'</td><td>'+(v.hours?fmt(pct,2)+"%":"—")+'</td><td><div class="track"><div style="width:'+(pct||0)+'%"></div></div></td></tr>';
+ }).join("");
+ const a=sel[0];
+ $("sample").textContent=(site==="CDP"?"Both French collectors must meet the screen.":"One Swiss collector. Rain and snow are combined.")+" Cold profiles cover "+a.winters+" winters in this selection."+(k==="ge04"?" Cold outflow hours span "+a.dates+" dates in "+a.hit_winters+" winters.":"")+(g==="dry_sun"?" Require 24 dry hours, positive air temperature and shortwave radiation, and surface temperature ≥ −0.2 °C.":"")+" The screen applies to this table only.";
+}
+function groups(){
+ const site=$("station").value;
+ $("weather").innerHTML=Object.entries(weatherLabels).filter(([k])=>profiles.some(v=>v.site===site&&v.group===k)).map(([k,v])=>option(k,v)).join("");
+ summary();
+}
+$("export").onclick=()=>{
+ const header="site,timestamp,precip_mm,rain_mm,snow_mm,q5_mm,q1_mm,air_c,surface_c,min_snow_c,max_snow_c,depth_m,sensors,bottom_m,top_m,shortwave_w_m2,profile,weather,precip_24h_mm,strict";
+ const text=[header,...rows.map(r=>[selected.site,...Object.values(r)].join(","))].join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download=selected.site+'-'+selected.start.slice(0,10)+'-outflow.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$("station").onchange=groups;
+$("flow").onchange=$("weather").onchange=summary;
+$("surface").onchange=plot;
+window.onresize=plot;
+jump("2005-12-31");groups();
+</script></body></html>

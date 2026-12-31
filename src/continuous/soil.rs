@@ -7,7 +7,7 @@ fn percolation_exponent(fc: f32, ul: f32) -> f32 {
     -2.655 / log10(fc / ul)
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Layer {
     pub dz: f32,
     pub wp: f32,
@@ -75,12 +75,12 @@ impl Layer {
     }
 }
 
-use super::{DISTRIBUTED, Depth, Flow};
+use super::{DISTRIBUTED, Depth, Flow, d6};
 pub struct Column {
     pub(super) flows: Option<Vec<Flow>>,
     pub layers: Vec<Layer>,
     bottom: BottomBoundary,
-    daily_anisotropy: Option<f32>,
+    footer_anisotropy: Option<f32>,
     count_disconnected_wet_layers: bool,
     floor: Option<f32>,
     cover_ks: Option<CoverKs>,
@@ -182,20 +182,35 @@ impl Column {
     }
 
     pub fn new(profile: &SoilProfile, index: usize, hourly: bool) -> Result<Self, Box<dyn Error>> {
-        Self::build(profile, index, false, hourly)
+        Self::build(profile, index, false, hourly, None)
     }
     control_only! {
     pub(super) fn channel(profile: &SoilProfile, index: usize) -> Result<Self, Box<dyn Error>> {
-        Self::build(profile, index, true, true)
+        Self::build(profile, index, true, true,None)
     }
     }
-    fn build(
+    pub(super) fn build(
         profile: &SoilProfile,
         index: usize,
         channel: bool,
         hourly: bool,
+        surface: Option<&crate::soil_input::Surface>,
     ) -> Result<Self, Box<dyn Error>> {
         let soil = profile.ofes.get(index).ok_or("missing OFE soil")?;
+        if surface.is_some_and(|f| f.mineral == 0.) {
+            return Ok(Self {
+                flows: None,
+                layers: Vec::new(),
+                bottom: BottomBoundary::WithThickness {
+                    depth: 0.,
+                    bed_k: Some(0.),
+                },
+                footer_anisotropy: None,
+                count_disconnected_wet_layers: false,
+                floor: None,
+                cover_ks: None,
+            });
+        }
         let derived = profile.datver == SoilDatver::V2006_2;
         let legacy_footer = matches!(profile.datver, SoilDatver::V2006_2 | SoilDatver::V7777);
         if legacy_footer && channel {
@@ -231,16 +246,23 @@ impl Column {
         {
             return Err("V7777 replay requires measured hydraulic properties".into());
         }
-        // INPUT holds distances in default REAL metres. It rounds the
-        // accumulated 0.2-m boundaries to millimetres to select the final cell.
+        // Standard INPUT extends the final horizon and rounds down to whole cells.
+        // D6 uses the supplied bottom, including any fraction of the last 200 mm.
         let mut depths: Vec<f32> = horizons.iter().map(|h| h.depth_mm as f32).collect();
-        let sum = depths.iter().sum::<f32>();
-        let last_depth = depths.last_mut().ok_or("empty soil")?;
-        *last_depth += (200. - sum).max(0.) + 200.;
+        let bottom_mm = horizons.last().ok_or("empty soil")?.depth_mm.min(1800.);
+        if !DISTRIBUTED {
+            let sum = depths.iter().sum::<f32>();
+            *depths.last_mut().unwrap() += (200. - sum).max(0.) + 200.;
+        }
         for depth in &mut depths {
             *depth = depth.min(1800.) * 0.001;
         }
-        let cells = (depths.last().unwrap() * 1000.).round() as usize / 200;
+        let cells = if DISTRIBUTED {
+            (bottom_mm / 200.).ceil() as usize
+        } else {
+            (depths.last().unwrap() * 1000.).round() as usize / 200
+        };
+        let remainder_mm = bottom_mm % 200.;
         let mut thicknesses: Vec<f32> = depths
             .iter()
             .enumerate()
@@ -252,9 +274,13 @@ impl Column {
                 if derived {
                     return Ok(0.);
                 }
-                h.ksat_mm_h
-                    .ok_or("missing conductivity")
-                    .map(|v| (v as f32).max(0.000000108) / 3.6e6)
+                h.ksat_mm_h.ok_or("missing conductivity").map(|v| {
+                    if surface.is_some() && v == 0. {
+                        0.
+                    } else {
+                        (v as f32).max(0.000000108) / 3.6e6
+                    }
+                })
             })
             .collect::<Result<Vec<_>, _>>()?;
         let mut layers = Vec::new();
@@ -273,14 +299,34 @@ impl Column {
         for cell in 0..cells {
             let cell_top = boundaries[cell];
             let cell_bottom = boundaries[cell + 1];
-            let input_width = if cell + 1 == cells { last_width } else { 0.2 };
+            let tail = DISTRIBUTED && remainder_mm > 0. && cell + 1 == cells;
+            let input_width = if tail {
+                (remainder_mm * 0.001) as f32
+            } else if cell + 1 == cells {
+                last_width
+            } else {
+                0.2
+            };
+            // The historical full-grid width cannot be replaced globally by
+            // the remainder. Normalize each partial cell by its own length.
+            let k_width = if tail { input_width } else { last_width };
             let mut left = input_width;
             let mut v = [0f32; 8];
             let mut inverse_conductivity = 0.;
             let mut lateral_conductivity = 0.;
             while left > 0. && horizon_index < horizons.len() {
                 let h = &horizons[horizon_index];
-                let thickness = thicknesses[horizon_index].min(left);
+                let thickness = if tail {
+                    let top = (cell * 200) as f64;
+                    let prev = if horizon_index == 0 {
+                        0.
+                    } else {
+                        horizons[horizon_index - 1].depth_mm
+                    };
+                    ((h.depth_mm.min(bottom_mm) - prev.max(top)).max(0.) * 0.001) as f32
+                } else {
+                    thicknesses[horizon_index].min(left)
+                };
                 let weight = thickness / input_width;
                 // INPUT mutates the conductivity of each horizon intersecting
                 // the first 0.2 m, including its remainder in the next cell.
@@ -319,7 +365,22 @@ impl Column {
                             thickness * ks * h.anisotropy_ratio.ok_or("missing anisotropy")? as f32;
                     }
                 }
-                if thicknesses[horizon_index] <= left {
+                // Compare measured endpoints before rounding to REAL metres.
+                // The standard 1 mm tolerance can consume a genuine thin tail.
+                if DISTRIBUTED {
+                    let end_mm = bottom_mm.min(((cell + 1) * 200) as f64);
+                    if h.depth_mm > end_mm {
+                        thicknesses[horizon_index] -= thickness;
+                        break;
+                    }
+                    horizon_index += 1;
+                    if h.depth_mm == end_mm {
+                        break;
+                    }
+                    if !tail {
+                        left -= thickness;
+                    }
+                } else if thicknesses[horizon_index] <= left {
                     left -= thickness;
                     horizon_index += 1;
                     if left.abs() <= 0.001 {
@@ -334,7 +395,13 @@ impl Column {
                 }
             }
             let [sand, clay, om, cec, bd, rock, raw_fc, raw_wp] = v;
-            let dz = if cell == 0 {
+            let dz = if tail {
+                if cell == 0 {
+                    input_width / 2.
+                } else {
+                    input_width
+                }
+            } else if cell == 0 {
                 0.1
             } else {
                 cell_bottom - cell_top
@@ -357,7 +424,7 @@ impl Column {
             let ks = if derived {
                 texture_conductivity(cell == 0, sand, clay, cec, bd, soil.avke as f32)
             } else {
-                last_width / inverse_conductivity
+                k_width / inverse_conductivity
             };
             let oca = 3.8 + 1.9 * clay * clay - 3.365 * sand
                 + 12.6 * solcon * clay
@@ -439,7 +506,7 @@ impl Column {
                             - 1.1 * solcon.powi(2) * clay
                             - 1.4 * om),
                 ),
-                lateral_k: lateral_conductivity / last_width,
+                lateral_k: lateral_conductivity / k_width,
                 coca,
                 threshold: fc + (1. - coca) * dz,
                 hk: if floored {
@@ -456,7 +523,10 @@ impl Column {
         if layers.len() < 2 {
             return Err("shallow soil profile".into());
         }
-        let bed = profile.restrictive_layer.as_ref().filter(|b| b.slflag);
+        let bed = surface
+            .map_or(&profile.restrictive_layer, |s| &s.bottom)
+            .as_ref()
+            .filter(|b| b.slflag);
         let bed_k = bed.map(|b| b.kslast_mm_h as f32 / 3.6e6);
         let bottom = if legacy_footer {
             BottomBoundary::Legacy { bed_k }
@@ -488,7 +558,7 @@ impl Column {
             bottom,
             count_disconnected_wet_layers: profile.datver == SoilDatver::V2006_2,
             // INPUT 2006.2 and 7777 store anisotropy in the second footer field.
-            daily_anisotropy: legacy_footer.then(|| {
+            footer_anisotropy: legacy_footer.then(|| {
                 bed.map_or(1., |b| {
                     if b.ui_bdrkth_mm < 0. {
                         25.
@@ -641,18 +711,34 @@ impl Column {
     }
 
     pub fn percolate(&mut self, input: Depth) -> Result<Depth, String> {
+        self.percolate_with_bed(input, None)
+    }
+    pub(super) fn percolate_with_bed(
+        &mut self,
+        input: Depth,
+        bed: Option<&mut crate::groundwater::ReachDay>,
+    ) -> Result<Depth, String> {
         if !input.is_finite() {
             return Err(format!("nonfinite hourly water input {input} m"));
         }
         if input < 0. {
             self.withdraw_hourly(-f64::from(input))?;
         }
-        Ok(self.percolate_step(input.max(0.), true))
+        self.transfer(input.max(0.), true, bed)
     }
     pub fn percolate_daily(&mut self, input: Depth) -> Depth {
         self.percolate_step(input.max(0.), false)
     }
     fn percolate_step(&mut self, input: Depth, hourly: bool) -> Depth {
+        self.transfer(input, hourly, None)
+            .expect("unbounded legacy bed")
+    }
+    fn transfer(
+        &mut self,
+        input: Depth,
+        hourly: bool,
+        mut bed: Option<&mut crate::groundwater::ReachDay>,
+    ) -> Result<Depth, String> {
         // WATBAL and WATBAL_HOURLY allocate positive XFIN over the
         // two surface layers. Preserve the REAL product before division.
         let top = input * self.layers[0].dz as Depth
@@ -663,10 +749,13 @@ impl Column {
         for i in (0..self.layers.len()).rev() {
             let l = &self.layers[i];
             let vv = l.st - (l.fc as Depth - l.ice).max(0.);
+            let bottom = i + 1 == self.layers.len();
             if vv <= 0. {
+                if bottom && let Some(receiver) = bed.take() {
+                    receiver.drain_hour(&mut (l.st as f32), 0.)?;
+                }
                 continue;
             }
-            let bottom = i + 1 == self.layers.len();
             let sat = (l.st + l.ice) / l.ul as Depth;
             let fx = if sat >= 0.95
                 || (hourly
@@ -691,6 +780,15 @@ impl Column {
             } else {
                 (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. }
             };
+            if bottom && let Some(receiver) = bed.take() {
+                let mut remaining = l.st as f32;
+                receiver.drain_hour(&mut remaining, sep as f32)?;
+                deep = l.st - remaining as Depth;
+                self.layers[i].st = remaining as Depth;
+                // The stock change already includes the accepted debit.
+                // Preserve all rejected water, including trace quantities.
+                continue;
+            }
             if let Some(log) = &mut self.flows
                 && sep > 0.
             {
@@ -706,7 +804,7 @@ impl Column {
                 self.layers[i + 1].st += sep;
             }
         }
-        deep
+        Ok(deep)
     }
     // Forest 86924d1f WATBAL and WATBAL_HOURLY call DRAIN after redistribution.
     fn withdraw_tile(&mut self, pipe: Option<&super::tile::Pipe>, hours: Depth) -> Depth {
@@ -746,7 +844,7 @@ impl Column {
         length: f32,
         pipe: Option<&super::tile::Pipe>,
     ) -> (Depth, Depth, Depth) {
-        self.redistribute_excess(input);
+        self.redistribute_excess(input, None);
         let tile = self.withdraw_tile(pipe, 24.);
         let wet = |l: &Layer| l.st >= (l.threshold as Depth - l.ice).max(0.);
         let depth: Depth = if self.count_disconnected_wet_layers {
@@ -778,7 +876,7 @@ impl Column {
                 } else {
                     1.
                 };
-                let k = if self.daily_anisotropy.is_some() {
+                let k = if self.footer_anisotropy.is_some() {
                     l.frost_mean_k as Depth
                 } else {
                     l.ks as Depth
@@ -786,7 +884,7 @@ impl Column {
                 transmissivity += k * fx * l.dz as Depth;
             }
             let requested = depth
-                * self.daily_anisotropy.unwrap_or(1.) as Depth
+                * self.footer_anisotropy.unwrap_or(1.) as Depth
                 * (86400. * (transmissivity / thickness))
                 * sin(atan(slope)) as Depth
                 / length as Depth;
@@ -818,11 +916,15 @@ impl Column {
     // WATBAL and WATBAL_HOURLY test the daily FIN, even for an
     // hourly step. Without external water, melting ice alone does
     // not force liquid up from the subsurface layers.
-    fn redistribute_excess(&mut self, input: Depth) {
+    fn redistribute_excess(&mut self, input: Depth, opening: Option<&d6::Layers>) {
         for i in (1..self.layers.len()).rev() {
             let layer = &mut self.layers[i];
+            let pore = (layer.ul as Depth - layer.ice).max(0.);
             let limit = if input > 1e-6 {
-                (layer.ul as Depth - layer.ice).max(0.)
+                pore
+            } else if let Some(start) = opening {
+                // No new D6 inflow may enlarge dry-hour excess under ice.
+                pore.max(start[i] as Depth).min(layer.ul as Depth)
             } else {
                 layer.ul as Depth
             };
@@ -838,6 +940,100 @@ impl Column {
         }
     }
 
+    pub(super) fn drainage_batch(
+        &mut self,
+        input: f64,
+        area: f64,
+        slope: f32,
+        length: f32,
+    ) -> d6::Batch {
+        // Conductivities are in m/s. The D6 clock uses hours.
+        let geom = 3600. * f64::from(sin(atan(slope))) / f64::from(length);
+        let mut b = d6::Batch::new(self.layers.len(), area, self.flows.take());
+        for (i, l) in self.layers.iter().enumerate() {
+            let dz = f64::from(l.dz);
+            let ice = f64::from(l.ice);
+            let guard = (f64::from(l.fc) - ice).max(0.);
+            let limit = (f64::from(l.ul) - ice).max(0.);
+            let span = f64::from(l.ul) - f64::from(l.fc);
+            let ka = f64::from(l.frost_k);
+            let scale = if l.ks > 0. { ka / f64::from(l.ks) } else { 0. };
+            // 2006.2 and 7777 store one ratio in the footer instead of
+            // per-horizon ratios. Apply it to the cell's vertical conductivity.
+            let horizontal = self
+                .footer_anisotropy
+                .map_or(l.lateral_k, |ratio| ratio * l.ks);
+            let side = f64::from(horizontal) * scale * dz * geom;
+            // Gravity drainage across the two adjacent half cells in series.
+            let (v, kv) = if let Some(lower) = self.layers.get(i + 1) {
+                let kb = f64::from(lower.frost_k);
+                let below = f64::from(lower.dz);
+                let k = if ka > 0. && kb > 0. {
+                    3600. * (dz + below) / (dz / ka + below / kb)
+                } else {
+                    0.
+                };
+                (k, k / span)
+            } else {
+                (
+                    3600. * f64::from(self.bottom.conductivity(l, true)),
+                    1. / 24.,
+                )
+            };
+            b.dz[i] = dz;
+            b.state[i] = f64::from(l.st);
+            b.rates[i] = d6::Rates {
+                guard,
+                limit,
+                kv,
+                kh: side / span,
+                vertical: v,
+                horizontal: side,
+            };
+        }
+        b.set_input(input);
+        b
+    }
+
+    pub(super) fn settle_batch(&mut self, b: &mut d6::Batch) {
+        for (l, st) in self.layers.iter_mut().zip(b.state) {
+            l.st = st as Depth;
+        }
+        self.flows = b.flows.take();
+    }
+
+    /// Convert per-mineral-area depths to whole-OFE depths once.
+    pub(super) fn close_footprint(
+        &mut self,
+        fin: Depth,
+        b: &d6::Batch,
+        pipe: Option<&super::tile::Pipe>,
+        mineral: f64,
+        local: f64,
+        area: f64,
+    ) -> (Depth, Depth, Depth) {
+        if mineral == 0. {
+            return (0., (local + b.diverted / area) as Depth, 0.);
+        }
+        let share = mineral as Depth;
+        let (lat, ret, tile) = self.close_distributed(fin / share, b, pipe);
+        (
+            lat * share,
+            (f64::from(ret) * mineral + local) as Depth,
+            tile * share,
+        )
+    }
+    pub(super) fn close_distributed(
+        &mut self,
+        daily_fin: Depth,
+        b: &d6::Batch,
+        pipe: Option<&super::tile::Pipe>,
+    ) -> (Depth, Depth, Depth) {
+        self.redistribute_excess(daily_fin, Some(&b.opening));
+        let tile = self.withdraw_tile(pipe, 1.);
+        (b.lateral() as Depth, self.surface_return(), tile)
+    }
+
     pub fn drain_hourly(
         &mut self,
         daily_fin: Depth,
@@ -845,7 +1041,7 @@ impl Column {
         length: f32,
         pipe: Option<&super::tile::Pipe>,
     ) -> (Depth, Depth, Depth) {
-        self.redistribute_excess(daily_fin);
+        self.redistribute_excess(daily_fin, None);
         let mut transmissivity = 0.;
         let tile = self.withdraw_tile(pipe, 1.);
         let mut wet_depth = 0.;
@@ -894,17 +1090,20 @@ impl Column {
             l.st -= draw;
             left -= draw;
         }
+        (lateral - left, self.surface_return(), tile)
+    }
+
+    fn surface_return(&mut self) -> Depth {
         let l = &mut self.layers[0];
         // Surface return always uses the ice-adjusted limit.
         let limit = (l.ul as Depth - l.ice).max(0.);
-        let surface = if l.st - limit > 1e-6 {
+        if l.st - limit > 1e-6 {
             let excess = l.st - limit;
             l.st = limit;
             excess
         } else {
             0.
-        };
-        (lateral - left, surface, tile)
+        }
     }
 }
 
@@ -1290,7 +1489,7 @@ probe
         // Ice beyond the nominal capacity cannot create negative liquid.
         c.layers[1].ice = 0.05;
         c.layers[1].st = 0.001;
-        c.redistribute_excess(0.01);
+        c.redistribute_excess(0.01,None);
         assert_eq!(c.layers[1].st, 0.);
         c.layers[0].ice = 0.05;
         let before = c.layers[0].st;
@@ -1500,7 +1699,7 @@ probe
             );
             let profile = input::parse_soil(&text, Default::default()).unwrap();
             let column = Column::new(&profile, 0, false).unwrap();
-            assert_eq!(column.daily_anisotropy, ratio);
+            assert_eq!(column.footer_anisotropy, ratio);
             assert!(column.hydraulic().0 > 0.);
         }
     }

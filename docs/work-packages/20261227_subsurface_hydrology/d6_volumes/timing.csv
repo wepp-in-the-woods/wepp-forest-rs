@@ -1,0 +1,13 @@
+basin,hill,arm,wall_s,cpu_s,rss_kib
+blackwood,101,2,5.83,5.72,48660
+blackwood,101,base,5.02,5.02,48540
+blackwood,101,fast,4.82,4.82,48704
+blackwood,561,2,6.63,6.62,45880
+blackwood,561,base,6.23,6.22,46216
+blackwood,561,fast,6.17,6.17,46216
+blackwood,581,2,64.78,64.76,76132
+blackwood,581,base,56.75,56.74,94380
+blackwood,581,fast,53.84,53.83,72996
+cedar,381,2,3.79,3.78,32272
+cedar,381,base,3.05,3.04,32204
+cedar,381,fast,2.73,2.72,32232

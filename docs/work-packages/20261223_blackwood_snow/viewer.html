@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<meta name="wepp-study" content="S13 · wepp_260430 dac3c950 · Rust fd748085 · Blackwood S12 controls · Precipitation ×1.20 · 1982–2025 · ASO 2022">
+<title>Blackwood Creek · Snow, soil and seasonal discharge</title>
+<style>
+/*THEME*/
+/*REPORT*/
+</style>
+</head>
+<body>
+<header><div>
+<div class="brand"><svg width="39" height="29" viewBox="0 0 39 29" aria-hidden="true" fill="none" stroke="#a4e2d6" stroke-width="1.8" stroke-linejoin="round"><path d="M1 22L13 5l6 8 6-10 13 19H1Zm9-12 4 3 2-4m5 2 5 3 3-5M5 26h29"/></svg><b>WEPP FOREST</b><span>Blackwood Creek · USGS 10336660</span></div>
+<div>23 December 2026 &nbsp; / &nbsp; S13 &nbsp; · &nbsp; Operator review</div>
+</div></header>
+<main>
+<div class="row">
+<div><div class="kicker">Blackwood Creek &nbsp; / &nbsp; Sierra Nevada</div>
+<h1>Winter excess, spring shortfall</h1>
+<p class="lede">Observations, Rust distributed and standard, and Fortran wepp_260430 · 1982–2025</p></div>
+<div class="actions">
+<button id="export" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg><span>Download CSV</span></button>
+</div></div>
+<nav aria-label="Report views">
+<button data-view="flow" aria-current="page">Streamflow</button>
+<button data-view="snow">Snowpack</button>
+<button data-view="storage">Airborne &amp; gridded snow</button>
+<button data-view="conditions">Snow conditions</button>
+<button data-view="events">Storms &amp; soil</button>
+</nav>
+<div id="content" aria-busy="true">Opening the archived observations and model histories…</div>
+<details>
+<summary>Fortran snow balance · 322 daily records exceed printed rounding</summary>
+<p>On June 18, 1982, H417 OFE 2 opened with 317.79 mm of SWE. Reported precipitation and liquid were both 30.48 mm. Closing SWE was 270.34 mm, leaving 47.45 mm unexplained. A positive residual means more water entered or was initially stored than appears in liquid and closing snow. These archived fields cannot identify the cause.</p>
+<p>The table shows the largest gap per affected hill. The download includes every OFE-day exceeding 0.02 mm, the combined rounding allowance of four printed depths. All reported values are preserved.</p>
+<div id="gapTable"></div><button id="gapCSV">Download Fortran gaps CSV</button>
+</details>
+<details>
+<summary>Study design, uncertainties and next experiments</summary>
+<p><b>23 December 2026 · S13.</b> Blackwood Creek, California. All S12 settings are fixed. The historical Fortran control (F) used wepp_260430 at dac3c950. Both Rust modes used fd748085, the same model source as 4587bff7. Distributed (D) is the primary experimental control and standard (S) is the paired production comparison. F to S includes historical differences in storm timing, temperature history and water transfers. Only the S to D comparison isolates the distributed switch. The full calibration record has no holdout. The 601 hills and 315 channels start in January 1980. Precipitation ×1.20, rain–snow threshold −1.5 °C, albedo 0.50, Kcb 0.95, hourly balance and 600 s MC4 routing are unchanged.</p>
+<p><b>Measurement support.</b> Daily USGS 10336660 means include estimates. Outlet depths divide both volumes by the modeled hillslope area of 26,579,114.31 m², 8.12% smaller than the gauge basin. Station data are USDA NRCS AWDB SNOTEL point measurements in UTC−8. Exposure, catch and canopy can differ. A change in measured snow water equivalent (SWE) cannot isolate drainage. No observed hill discharge or infiltration series was available.</p>
+<p><b>Water checks.</b> The S13 receiving clock matched all 873,704 OFE-days across both Rust modes. No trace precipitation was omitted on the seven hills. Depth times density agreed with reported SWE within the publication precision. Fortran WAT records SWE, with some unexplained snow balances on multi-plane hills. It omits physical snow depth and density. Daily outputs cannot resolve liquid fraction or hourly potential melt. Original S9 generated traces (41cb7ccf) resolve infiltration on 20 distributed days. Terminal exports exclude internal runon. Deep drainage feeds groundwater and is counted only when released.</p>
+<p><b>For operator review.</b> Check accumulation and early release before the March 2022 flight. Repeat the spatial check when May 2023 grids become available. Seek paired in-basin gauge, phase, SWE and drainage measurements before fitting. Test bare accumulation and dry loss separately from warm rain retention. Check profile moisture, travel time and lateral response in April-like storms while retaining the January flood constraints. S14 has not started.</p>
+</details>
+<footer><div class="row"><strong>S13 · Blackwood snow and seasonal discharge</strong><span>wepp_260430 dac3c950 · Rust fd748085 · Fixed S12 controls · Study date 23 December 2026</span></div>
+<div id="links" class="prompt"><a href="package.md">Owning work package</a><a href="snow/methods.md">Methods</a><a href="forest/README.md">wepp_260430</a><a href="snow/README.md">Stations</a><a href="spatial/README.md">Spatial comparisons</a><a href="balance/README.md">Snow balance</a><a href="soil/README.md">Soil</a><a href="outlet/README.md">Outlet</a></div>
+</footer>
+</main>
+<script>
+"use strict";
+/*SCRIPT*/
+</script>
+<script id="data" type="application/octet-stream">__PAYLOAD__</script>
+</body>
+</html>

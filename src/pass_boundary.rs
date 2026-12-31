@@ -92,6 +92,50 @@ impl Network {
 pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
     let run = wepp_forest_rs::runfile::Watershed::read(deck)?;
     let network = Network::open(deck, &run.inputs)?;
+    if run.recharge() {
+        let dir = deck.parent().unwrap_or(Path::new("."));
+        let cli = wepp_forest_rs::continuous::climate_input::read(&dir.join(&run.inputs.climate))?;
+        let years = run.years as usize;
+        let shards = recharge_shards(
+            network.passes.len(),
+            cli.climate.metadata.ibyear,
+            years,
+            network
+                .passes
+                .into_iter()
+                .enumerate()
+                .map(|(i, path)| ((i + 1) as u32, path)),
+        )?;
+        writeln!(
+            out,
+            "year,day,element,hill,surface_m3,lateral_m3,tile_m3,bottom_drainage_m3,sediment_kg"
+        )?;
+        for receiver in &network.topology.rows {
+            let element = receiver.element_id;
+            for id in [receiver.nhleft, receiver.nhrght, receiver.nhtop]
+                .into_iter()
+                .filter(|id| *id > 0)
+            {
+                for y in 0..years {
+                    for day in shards[id as usize - 1].year(y)? {
+                        let (surface, sediment) = day.event.map_or((0., 0.), |event| {
+                            (event.surface_m3, event.sediment_kg.iter().sum::<f64>())
+                        });
+                        writeln!(
+                            out,
+                            "{},{},{element},{id},{surface},{},{},{},{sediment}",
+                            day.year,
+                            day.julian,
+                            day.lateral_m3,
+                            day.tile_m3,
+                            day.bottom_drainage_m3
+                        )?;
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
     writeln!(
         out,
         "year,day,element,hill,surface_m3,lateral_m3,baseflow_m3,sediment_kg"
@@ -133,4 +177,61 @@ pub fn read(deck: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error>> {
         }
     }
     Ok(())
+}
+
+// Recharge has its own schema. Never interpret bottom drainage as a withdrawal.
+pub(crate) struct RechargeShard {
+    pub path: std::path::PathBuf,
+    pub index: hbp::recharge::Index,
+}
+
+pub(crate) fn recharge_shards(
+    expected_hills: usize,
+    first_year: i32,
+    years: usize,
+    passes: impl IntoIterator<Item = (u32, std::path::PathBuf)>,
+) -> Result<Vec<RechargeShard>, Box<dyn Error>> {
+    let mut shards = std::collections::BTreeMap::new();
+    for (id, path) in passes {
+        if id == 0
+            || id as usize > expected_hills
+            || shards.contains_key(&id)
+            || path.file_name() != Some(format!("H{id}.hbp").as_ref())
+        {
+            return Err(format!(
+                "{} invalid or duplicate hill {id}, expected one H{id}.hbp",
+                path.display()
+            )
+            .into());
+        }
+        let index = hbp::recharge::Index::scan(
+            &fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?,
+            id,
+            |_| {},
+        )
+        .map_err(|e| {
+            format!(
+                "{} hill {id}, expected interval recharge 3.0. {e}. Regenerate the pass set",
+                path.display()
+            )
+        })?;
+        if index.first_year != first_year || index.year_count() != years {
+            return Err(format!(
+                "{} hill {id} expected {years} years from {first_year}, got {} from {}",
+                path.display(),
+                index.year_count(),
+                index.first_year
+            )
+            .into());
+        }
+        shards.insert(id, RechargeShard { path, index });
+    }
+    if expected_hills == 0 || shards.len() != expected_hills {
+        return Err(format!(
+            "expected {expected_hills} recharge passes, received {}",
+            shards.len()
+        )
+        .into());
+    }
+    Ok(shards.into_values().collect())
 }

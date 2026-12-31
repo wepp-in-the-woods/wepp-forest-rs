@@ -118,6 +118,9 @@ impl DailyEt {
         if eo < es + ep {
             es = eo - ep;
         }
+        if layers.is_empty() {
+            return (ep, 0., intercepted);
+        }
         let mut remaining = es - intercepted;
         if remaining < 0. {
             layers[0].st -= remaining;
@@ -131,6 +134,13 @@ impl DailyEt {
                 layer.st * (0.10 - top) / (bottom - top)
             } else {
                 layer.st
+            };
+            // At subnormal storage the overlap product can round up before
+            // division. D6 retains those traces, so bound the actual debit.
+            let available = if DISTRIBUTED {
+                available.min(layer.st)
+            } else {
+                available
             };
             let draw = available.max(0.).min(remaining);
             layer.st -= draw;

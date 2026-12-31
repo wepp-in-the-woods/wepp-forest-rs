@@ -1,0 +1,151 @@
+{
+  "binary": "5e32c6c00dde9539cb9ef2fb28e743523e05eadbf7cbfcfe5e986e8099f660d9",
+  "manifest": "06cca8cb0daaeb5e442ef71f5c4fbc4881fb3156ddf85f2d7e6ea30f824c3c2c",
+  "first": {
+    "material_review": "49315",
+    "no_usable_profile": "49315",
+    "restriction_review": "49315",
+    "organic": "49323",
+    "water": "49334",
+    "miscellaneous": "49335",
+    "contact_disagreement": "49342",
+    "leading_tie": "49348",
+    "rubble": "49384",
+    "uncertain_rock": "49384",
+    "weathered_contact": "49427",
+    "interval_review": "49454",
+    "incomplete_shares": "50115",
+    "urban": "50164",
+    "unknown": "52231",
+    "low_confidence": "52684"
+  },
+  "exclusions": {
+    "geology": 245482,
+    "invalid_property": 696,
+    "texture": 12135,
+    "pore_space": 6132,
+    "missing_boundary_k": 16326,
+    "fragment_basis": 523,
+    "retention": 1050,
+    "texture_label": 287,
+    "retention_conflict": 61,
+    "hydraulic_estimate": 16
+  },
+  "first_excluded": {
+    "geology": [
+      "49315",
+      "28165492"
+    ],
+    "invalid_property": [
+      "49348",
+      "28210938"
+    ],
+    "texture": [
+      "49388",
+      "28233750"
+    ],
+    "pore_space": [
+      "49454",
+      "28434640"
+    ],
+    "missing_boundary_k": [
+      "51230",
+      "28243552"
+    ],
+    "fragment_basis": [
+      "55428",
+      "29160376"
+    ],
+    "retention": [
+      "57189",
+      "28959232"
+    ],
+    "texture_label": [
+      "57393",
+      "29131618"
+    ],
+    "retention_conflict": [
+      "100076",
+      "28942043"
+    ],
+    "hydraulic_estimate": [
+      "186400",
+      "27913701"
+    ]
+  },
+  "candidate_selection": {
+    "excluded_alternatives": 8494,
+    "at_least_as_large_as_leader": 2418,
+    "missing_boundary_k": 1845,
+    "any_borrowing": 21115
+  },
+  "donor_sha256": "681c5b6811a17dceca0d6305af51ca29787d5dc419f5ba121e4adc7b9b87eca7",
+  "sole_issue": {
+    "material_review": 844,
+    "restriction_review": 27334,
+    "miscellaneous": 2610,
+    "no_usable_profile": 3200,
+    "uncertain_rock": 6577,
+    "leading_tie": 577,
+    "organic": 4185,
+    "urban": 2673,
+    "weathered_contact": 15391,
+    "rubble": 675,
+    "unknown": 17993,
+    "low_confidence": 1020,
+    "incomplete_shares": 27005,
+    "water": 690,
+    "contact_disagreement": 460,
+    "interval_review": 214
+  },
+  "units": {
+    "review": 218770,
+    "candidate": 112992
+  },
+  "materials": {
+    "material_review": 10704,
+    "mineral": 894314,
+    "organic": 17747,
+    "water": 6817,
+    "miscellaneous": 16481,
+    "rubble": 4846,
+    "uncertain_rock": 30395,
+    "interval_review": 4682,
+    "outcrop": 9633,
+    "urban": 9239,
+    "unknown": 77483,
+    "no_horizons": 122603
+  },
+  "methods": {
+    "none": 1084920,
+    "survey_center": 16207,
+    "in_unit": 74661,
+    "local_series": 20731,
+    "external_series": 8422,
+    "national_center": 3
+  },
+  "issues": {
+    "material_review": 5898,
+    "no_usable_profile": 55342,
+    "restriction_review": 65306,
+    "organic": 11467,
+    "water": 6786,
+    "miscellaneous": 15110,
+    "contact_disagreement": 13118,
+    "leading_tie": 9735,
+    "rubble": 4814,
+    "uncertain_rock": 29902,
+    "weathered_contact": 55968,
+    "interval_review": 3540,
+    "incomplete_shares": 48499,
+    "urban": 9223,
+    "unknown": 37768,
+    "low_confidence": 9678
+  },
+  "rock_candidates": 2552,
+  "all_rock": 67,
+  "estimated_horizons": 10007,
+  "bytes": 685859719,
+  "catalogs_sha256": "4726136e18137cc93ccc817b8ebcbc00f890deabd17b41ff9b67797520cb8ae3",
+  "groups": 29281
+}

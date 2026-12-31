@@ -118,7 +118,7 @@ impl<const C: usize> Exchange<C> {
 
 pub(super) struct Transport {
     sources: [Option<attribution::Published>; attribution::BLOCKS],
-    load: [Mass; N],
+    pub(super) load: [Mass; N],
     pub(super) history: Option<Box<storage::History>>,
     dry: f64,
     residual: f64,
@@ -275,7 +275,7 @@ impl SedimentDay {
             let hour = i / PER_HOUR;
             let local: [Mass; 3] = std::array::from_fn(|slot| {
                 if let Some(rows) = &hills[slot].intervals {
-                    return std::array::from_fn(|k| rows[i][1 + k]);
+                    return rows.classes(i);
                 }
                 let i = slot;
                 let share = weights[i].map_or(0., |v| v[hour]) / PER_HOUR as f64;
@@ -880,7 +880,7 @@ mod tests {
                         }
                     }
                     for (hill, rows) in hills.iter_mut().zip(&arrivals) {
-                        hill.intervals = rows.as_deref();
+                        hill.intervals = rows.as_deref().map(crate::pass_store::Intervals::Full);
                     }
                     let (_, steps) = run(&grid, &out, &hills, [None; 3], &[]);
                     series.extend(steps.load);
@@ -939,7 +939,7 @@ mod tests {
                 let volume = rows.iter().map(|r| r[0]).sum::<f64>();
                 if volume > 0. {
                     hills[2].classes = std::array::from_fn(|k| rows.iter().map(|r| r[1 + k]).sum());
-                    hills[2].intervals = Some(&rows);
+                    hills[2].intervals = Some(crate::pass_store::Intervals::Full(&rows));
                     hills[2].surface = volume as f32;
                 }
                 let (out, _, delta) = reach.route(g, &hills, 0., 0.).unwrap();

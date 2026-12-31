@@ -43,7 +43,7 @@ fn later_windows_advance_before_first_ticket_retires() -> Result<()> {
     };
     let writer = Ordered {
         dataset: &dataset,
-        state: Mutex::new((0, Tables::new(&dataset, &mut Plan::default())?)),
+        state: Mutex::new((0, Tables::new(&dataset, &mut Plan::default(), false)?)),
         turn: Condvar::new(),
         monitor: &monitor,
     };
@@ -64,7 +64,7 @@ fn later_windows_advance_before_first_ticket_retires() -> Result<()> {
     writer.state.into_inner().unwrap().1.finish(|_| Ok(()))?;
     let expected = tempfile::tempdir()?;
     let direct = Dataset::new(expected.path())?;
-    let mut tables = Tables::new(&direct, &mut Plan::default())?;
+    let mut tables = Tables::new(&direct, &mut Plan::default(), false)?;
     for row in water(1, 0, 3) {
         tables.push(row)?;
     }

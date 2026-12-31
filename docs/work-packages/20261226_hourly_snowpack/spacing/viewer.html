@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="27 December 2026 UTC · Rust 69ba651b with experimental soil and snow changes · Uniform slopes under Cedar 1980–2003 and Blackwood 1980–2025 weather">
+<title>One slope, different answers · OFE spacing</title>
+<style>
+/*THEME*/
+main,.wrap{max-width:1160px;margin:auto;padding:0 18px}
+header{background:var(--mast);color:white;padding:18px 0}h1{margin:6px 0}header a{color:#def2f2}
+p{margin:7px 0}.meta,footer{color:var(--muted);font-size:13px}
+section,.card{border:1px solid var(--rule);background:white;border-radius:9px;padding:16px;margin:15px 0}
+.card{margin:0;min-width:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+h2{margin:0 0 6px;font-size:18px}.controls{display:flex;align-items:end;gap:10px 18px;flex-wrap:wrap}
+label{font-weight:600}select{display:block;margin-top:4px;max-width:100%}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
+td,th{border-bottom:1px solid var(--rule);padding:6px 9px}th{font-weight:600}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:white}
+tr.active td,tr.active th{background:#e4f6ef}tr.base th{border-left:4px solid var(--amber)}
+svg{width:100%;display:block}svg text{font:12px system-ui;fill:var(--muted)}
+input{width:100%;accent-color:var(--rust)}footer{margin:20px 0 36px}
+@media(max-width:760px){main,.wrap{padding:0 10px}.grid{grid-template-columns:1fr}section,.card{padding:12px}.controls>*{max-width:100%}h1{font-size:22px}}
+</style></head>
+<body>
+<header><div class="wrap">FOREST HYDROLOGY · 27 DEC 2026 UTC
+<h1>One slope, different answers</h1>
+<p>Changing the number of overland flow elements (OFEs) changes the soil calculation along the slope.</p>
+<a href="../package.md">Hourly snowpack</a> · <a href="README.md">Findings and methods</a> · <a href="../drainage/drainage.html">Drainage trials</a></div></header>
+<main>
+<section>
+<div class="controls">
+<label>Weather and storm<select id="event"><option value="1994-10-26">Cedar · 26–27 Oct 1994</option><option value="1999-11-25">Cedar · 25 Nov 1999</option><option value="1997-01-01">Blackwood · 1 Jan 1997</option></select></label>
+<label>Hydrology<select id="mode"><option value="D">Distributed</option><option value="S">Standard</option></select></label>
+<label>Drainage<select id="arm"><option value="room">Room</option><option value="open">Open</option><option value="control">Control</option></select></label>
+<label>OFEs<select id="count"><option>1</option><option>2</option><option>4</option><option>10</option><option>20</option><option selected>40</option></select></label>
+<button id="save">Export table CSV</button>
+</div>
+<p id="method"></p>
+<p id="summary" aria-live="polite"></p>
+<div class="meta">Synthetic plane · 80 m long · 160 m wide · 20% grade · Uniform soil and vegetation · The amber dashed line marks the single OFE result.</div>
+</section>
+<div class="grid">
+<div class="card"><h2>Summer root uptake · mm</h2><div class="meta">Mean July–September total along the slope</div><div id="roots"></div></div>
+<div class="card"><h2>September soil water · mm</h2><div class="meta">Mean month-end stock at 600–1,400 mm or to the profile bottom</div><div id="deep"></div></div>
+</div>
+<section>
+<label for="position">Inspect the soil column at a distance from the crest</label>
+<input id="position" type="range" min="1" max="40" value="1">
+<div id="read" aria-live="polite"></div>
+</section>
+<section>
+<h2>From one soil column to forty</h2>
+<p class="meta" id="period"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Resolution response"><table id="results"></table></div>
+<p class="meta">Select a row to redraw the profiles. Delivery combines terminal surface, lateral and groundwater flow before routing. These are simulated depths over the whole plane.</p>
+</section>
+<section id="experiment">
+<h2>Separate the soil grid from OFE boundaries</h2>
+<p>With 40 physical cells and four steps per hour, all six groupings from 1 to 40 OFEs produced the same computed stocks and fluxes. This independent test fixes the incoming water and starting stocks.</p>
+<p id="clock"></p>
+<p class="meta">The table below the profiles uses full histories. This check restarts at the storm with the single-column Open history. Returned soil water can run off or infiltrate again in a connected simulation.</p>
+</section>
+<section id="field">
+<h2>Where did the response come from on the original hills?</h2>
+<p id="caption"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Hill contributions"><table id="hills"></table></div>
+<p class="meta">These are the five largest absolute contributions by area. Positive numbers indicate more delivery than Control. The original sample has variable slopes and lengths. It is separate from the uniform plane.</p>
+</section>
+<footer>Experimental Rust 69ba651b · Source soil hydraulics · Partial depth · Same-layer transfer · Active frost · Hourly Harder–Pomeroy and single-layer snow. Cedar 1980–2003 and Blackwood 1980–2025. No outlet qualification.</footer>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id),f=x=>x.toFixed(2),signed=x=>(x>=0?'+':'')+f(x);
+let cells,baseline,columns,rows;
+const descriptions={room:'Room shares water between lateral and downward flow and limits downward movement by available space below.',open:'Open allows lateral drainage after percolation even with unsaturated soil below.',control:'Control requires a saturated layer beneath each donor except at the bottom.'};
+function table(id,titles,body){
+ el(id).innerHTML='<thead><tr>'+titles.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+body.map((row,i)=>'<tr class="'+(id==='results'?(rows[i][0]===cells.length?'active':i===0?'base':''):'')+'">'+row.map((v,k)=>k?'<td>'+v+'</td>':'<th scope="row">'+v+'</th>').join('')+'</tr>').join('')+'</tbody>';
+}
+function plot(id,key){
+ const w=el(id).clientWidth,j=Number(el('position').value)-1;
+ const max=Math.ceil(Math.max(...columns.map(c=>c[key]))/10)*10;
+ const x=i=>41+(w-56)*i/cells.length,y=v=>168-151*v/max;
+ let s='<svg viewBox="0 0 '+w+' 202" role="img" aria-label="'+(id==='roots'?'Uptake':'Deep stock')+' along the slope">';
+ for(let i=0;i<=4;i++){
+  const v=max*i/4;
+  s+='<path stroke="var(--rule)" d="M41 '+y(v)+'H'+(w-15)+'"/><text x="35" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text><text x="'+x(cells.length*i/4)+'" y="190" text-anchor="middle">'+(20*i)+' m</text>';
+ }
+ cells.forEach((r,i)=>{s+='<rect x="'+x(i)+'" y="'+y(r[key])+'" width="'+(x(1)-x(0))+'" height="'+(168-y(r[key]))+'" fill="var(--rust)" opacity="'+(j===i?1:.58)+'"/>'});
+ s+='<path stroke="var(--amber)" stroke-width="2.5" stroke-dasharray="5 3" d="M41 '+y(baseline[key])+'H'+(w-15)+'"/>';
+ el(id).innerHTML=s+'</svg>';
+}
+function inspect(){
+ const c=cells[Number(el('position').value)-1];
+ el('read').textContent='OFE '+el('position').value+' · Centre '+c.x_m+' m · Summer demand '+f(c.jas_demand)+' mm · Uptake '+f(c.jas_uptake)+' mm · September water '+f(c.sept_deep)+' mm';
+ plot('roots','jas_uptake');plot('deep','sept_deep');
+}
+const titles=['OFEs','Length (m)','Summer uptake','Annual ET','Annual delivery','Storm surface','Lateral','Groundwater','Storm delivery'];
+function show(){
+ const start=el('event').value,mode=el('mode').value,arm=el('arm').value,n=Number(el('count').value);
+ const cedar=start!=='1997-01-01',basin=cedar?'cedar':'blackwood',match=r=>r.basin===basin&&r.mode===mode&&r.arm===arm;
+ const annual=data.year.filter(match),event=data.event.filter(r=>match(r)&&r.start===start);
+ columns=data.cell.filter(match);cells=columns.filter(r=>r.n===n);baseline=columns.find(r=>r.n===1);
+ el('position').max=n;el('position').value=Math.min(n,Number(el('position').value));
+ el('method').textContent=descriptions[arm]+' '+(cedar?'Cedar Kcb 0.80.':'Blackwood Kcb 0.95 with precipitation ×1.20.');
+ rows=annual.map(a=>{let e=event.find(r=>r.n===a.n);return [a.n,80/a.n,a.jas_uptake,a.et,a.delivery,e.surface,e.lateral,e.base,e.delivery]});
+ const diff=k=>signed(rows.find(r=>r[0]===n)[k]-rows[0][k]);
+ el('summary').textContent='Change from one OFE to '+n+' · Annual ET '+diff(3)+' mm · Annual delivery '+diff(4)+' mm · Storm delivery '+diff(8)+' mm';
+ el('period').textContent='All water depths in mm. Annual and summer means cover '+(cedar?'1982–2002':'1982–2025')+'. Storm columns cover the selected dates.';
+ table('results',titles,rows.map(row=>row.map((v,k)=>k===0?'<button data-count="'+v+'" aria-pressed="'+(n===v)+'">'+v+'</button>':k===1?v:f(v))));
+ el('field').hidden=arm==='control';el('experiment').hidden=arm==='control'||mode==='S';
+ if(arm!=='control'){
+  const hills=data.field.filter(r=>match(r)&&r.start===start),area=hills.reduce((s,r)=>s+r.area,0);
+  const share=r=>r.area*r.delivery_change/area;
+  hills.sort((a,b)=>Math.abs(share(b))-Math.abs(share(a)));
+  el('caption').textContent=hills.filter(r=>r.delivery_change>0).length+' of '+hills.length+' hills delivered more water. Area-weighted delivery change '+signed(hills.reduce((s,r)=>s+share(r),0))+' mm.';
+  table('hills',['Hill','Length (m)','Terminal grade','Hill change (mm)','Contribution (mm)'],hills.slice(0,5).map(r=>[r.hill,f(r.length),f(100*r.terminal_grade)+'%',signed(r.delivery_change),signed(share(r))]));
+  const grid=k=>data.grid.find(r=>r.groups===1&&r.cells===40&&r.year===Number(start.slice(0,4))&&r.arm===arm&&r.steps===k);
+  el('clock').textContent='At 2 m spacing, refining from hourly to 96 steps per hour changes lateral export from '+f(grid(1).lateral)+' to '+f(grid(96).lateral)+' mm and surface return from '+f(grid(1).returned)+' to '+f(grid(96).returned)+' mm.';
+ }
+ inspect();
+}
+for(const id of ['event','mode','count','arm'])el(id).onchange=show;
+el('position').oninput=inspect;window.addEventListener('resize',inspect);
+el('results').onclick=e=>{const n=e.target.dataset.count;if(n){el('count').value=n;show();document.querySelector('[data-count="'+n+'"]').focus({preventScroll:true})}};
+el('save').onclick=()=>{
+ const csv=[titles,...rows].map(r=>r.join(',')).join('\n')+'\n';
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ const a=document.createElement('a');a.href=url;a.download='spacing-'+el('event').value+'-'+el('arm').value+'-'+el('mode').value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+show();
+</script></body></html>

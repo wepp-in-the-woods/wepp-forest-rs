@@ -1,5 +1,5 @@
 //! Continuous Forest hillslope.
-// The trial and the unselected runner use the same water equations.
+// Standard drainage uses Forest REAL. Distributed drainage uses D6.
 // Specialize at the existing selection boundary, never inside a layer loop.
 type Depth = f32;
 use portable as math;
@@ -38,6 +38,7 @@ mod distributed {
     pub(super) mod driver;
     mod frost;
     mod interception;
+    mod snowpack;
     mod soil;
     mod tile;
     mod tillage;
@@ -49,7 +50,9 @@ mod distributed {
 mod annual;
 mod audit;
 pub mod channel_water;
+pub mod climate_input;
 mod contour;
+mod d6;
 mod daily_et;
 mod driver;
 mod erosion;
@@ -63,6 +66,7 @@ mod interception;
 mod irrigation;
 mod parquet;
 mod peakflow;
+mod phase;
 mod uptake;
 pub use parquet::{run_hillslopes, run_hillslopes_with, run_parquet, run_parquet_with_sources};
 mod perennial;
@@ -71,8 +75,11 @@ mod portable;
 mod precipitation;
 pub(crate) use portable::pow as real_pow;
 mod rap;
+mod snow_radiation;
+mod snowpack;
 mod soil;
 mod solar;
+pub mod temperature;
 pub mod tile;
 mod tillage;
 mod wave;
@@ -81,7 +88,7 @@ mod wq;
 use crate::event;
 use openwepp_climate_runtime_adapter::build_forest_climate_runtime_request;
 use openwepp_input_contract::parsers::{climate, management::*, pmetpara, slope, soil as input};
-use std::{error::Error, fs, io::Write, path::Path};
+use std::{error::Error, io::Write, path::Path};
 
 #[derive(Clone, Copy)]
 struct CropPhase<'a> {
@@ -217,6 +224,7 @@ impl Transfer {
 }
 
 struct Daily {
+    mineral: f64, // soil-bearing fraction of this OFE
     history: Option<hourly::History>,
     flow: Option<Box<hourly::Flow>>,
     ks: f32,
@@ -313,8 +321,11 @@ pub fn write_pass(path: &Path, out: &mut impl Write) -> Result<(), Box<dyn Error
 fn pass_mode(run: &crate::runfile::Hillslope) -> Output {
     let id = run.hillslope_id as u32;
     match run.outputs.pass_layout {
-        crate::runfile::PassLayout::Standard => Output::Pass(id),
-        crate::runfile::PassLayout::ForestSources => Output::ForestPass(id),
+        None
+        | Some(
+            crate::runfile::HillLayout::Standard | crate::runfile::HillLayout::IntervalRecharge,
+        ) => Output::Pass(id),
+        Some(crate::runfile::HillLayout::ForestSources) => Output::ForestPass(id),
     }
 }
 
@@ -366,6 +377,9 @@ fn simulate(
     out: &mut impl Write,
     reports: Option<&mut parquet::Hill>,
 ) -> Result<(), Box<dyn Error>> {
+    if run.recharge() && mode != pass_mode(run) {
+        return Err("the recharge profile requires write-pass or hillslopes".into());
+    }
     if run.distributed_hydrology {
         distributed::driver::simulate(path, run, trace, mode, out, reports)
     } else {

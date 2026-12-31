@@ -777,7 +777,7 @@ impl Chain {
         let mut interrill_kg = 0.;
         let mut width = day.surface.rill_width_m;
         let mut next = 0;
-        let mut steps = history.steps.iter().peekable();
+        let mut steps = history.steps.replay().peekable();
         let mut tails = history.furrow.iter().peekable();
 
         let mut mixed_gross = [0.; 2];
@@ -808,7 +808,7 @@ impl Chain {
             let mut accepted = 0.;
             let mut volume = 0.;
             let prior = (width, *top_width);
-            while let Some(step) = steps.next_if(|s| s.end <= end) {
+            while let Some((step, full)) = steps.next_if(|(s, _)| s.end <= end) {
                 count += 1;
                 let begin = next;
                 while let Some(a) = due.get(next).filter(|a| a.at_s <= step.start) {
@@ -834,7 +834,7 @@ impl Chain {
                 } else {
                     let (balance, load) = state.advance(
                         &p,
-                        &step,
+                        &full.expect("strip sediment needs full steps"),
                         source,
                         (width.into(), *top_width),
                         &due[begin..next],
@@ -844,7 +844,7 @@ impl Chain {
                     hour.accumulate(&balance);
                     (balance.exported, load)
                 };
-                let direct = step.outlet_depth() * p.area;
+                let direct = step.depth * p.area;
                 if direct > 0. {
                     record_departure(arrivals, step.start, step.end, step.dt, direct, exported);
                     volume += direct;

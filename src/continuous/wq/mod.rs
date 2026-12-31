@@ -43,6 +43,7 @@ pub(super) struct Host {
     pub lai: f64,
     pub standing: f64,
     pub events: Vec<Residue>,
+    pub lateral_map: Option<Box<super::d6::Overlap>>,
     pub flows: Vec<Flow>,
 }
 

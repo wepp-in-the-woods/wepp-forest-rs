@@ -1,0 +1,16 @@
+[
+  {
+    "mode": "daily",
+    "rows": 16802,
+    "columns": 23,
+    "installed": "6ff022fa6c74dbe0a3e4f03970caf8e9c86e0bc5e2e5cb98484c5ae222f0554f",
+    "diagnostic": "6ff022fa6c74dbe0a3e4f03970caf8e9c86e0bc5e2e5cb98484c5ae222f0554f"
+  },
+  {
+    "mode": "hourly",
+    "rows": 16802,
+    "columns": 24,
+    "installed": "cb72df6d5308ee30541e2f54f18b4ea0195d17d10ddfa90521907981a9361020",
+    "diagnostic": "cb72df6d5308ee30541e2f54f18b4ea0195d17d10ddfa90521907981a9361020"
+  }
+]

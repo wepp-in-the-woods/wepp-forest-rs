@@ -1,0 +1,600 @@
+{
+  "suite": "wepp-forest-gw2-fixtures-v1",
+  "profile": {
+    "major": 3,
+    "minor": 0,
+    "producer": "wepp-forest-rs/interval-recharge-v1",
+    "day_minor": 0
+  },
+  "legacy_profiles": {
+    "daily1": {
+      "major": 1,
+      "minor": 0,
+      "producer": "wepp-forest-rs",
+      "day_minor": 0
+    },
+    "hourly1": {
+      "major": 1,
+      "minor": 1,
+      "producer": "wepp-forest-rs/hourly-v1",
+      "day_minor": 1
+    },
+    "daily2": {
+      "major": 2,
+      "minor": 0,
+      "producer": "wepp-forest-rs",
+      "day_minor": 0
+    },
+    "hourly2": {
+      "major": 2,
+      "minor": 1,
+      "producer": "wepp-forest-rs/hourly-v1",
+      "day_minor": 1
+    },
+    "src3": {
+      "major": 2,
+      "minor": 1,
+      "producer": "wepp-forest-rs/sources-v1",
+      "day_minor": 1
+    },
+    "interval": {
+      "major": 2,
+      "minor": 2,
+      "producer": "wepp-forest-rs/interval-v1",
+      "day_minor": 2
+    },
+    "panel": {
+      "major": 2,
+      "minor": 3,
+      "producer": "wepp-forest-rs/interval-pollutants-v1",
+      "day_minor": 2
+    },
+    "prototype": {
+      "major": 2,
+      "minor": 3,
+      "producer": "wepp-forest-rs/pollutants-v1",
+      "day_minor": 1
+    }
+  },
+  "assets": {
+    "wire.json": "2603c3f6d2e39ca5ecdf4c26964def05b129ac57df706c16db07860d099c5f46",
+    "registry.json": "42c0c911a2e11881c323cf9b5d65553cae6a2768a8f35d2a8aff414c947287a5",
+    "ids.json": "b25bc328310d5d3f7a08ff4c188c5aece3557b28e530b7c10d9b2550fbbd6c83",
+    "interfaces.json": "24f1c3ff3069b8f09fe018d5907a3585821c6fa9fde9a62a4dcf4fb7881a0cde",
+    "expected.json": "3328c2b810c7d1c7248cf415a9074f18ac5ac4a2dcd790a100d436809f73d2e4",
+    "keys.json": "0649f93a12590d9f15e3b1998fefb253320d642f59ab4ecbf3c27b748afee4d2",
+    "controls/chan.inp": "c34ad1ebdacd5b8dcf7a4b5ae0f25de9308ee973f9cfa2cda9128dbb6be14a17",
+    "controls/p1.run.toml": "17d9456cd698190928e97d3079e1e2e67b67b0772d164aec542fe43a5b947c76",
+    "controls/pw0.channel.toml": "e67acd81516f84f8298c3ff214a5eefd0b4b10d0a94a5848769978314029b978",
+    "controls/pw0.chn": "622a035a665e4e21890debead3a668d4648f5133fe1a0fe0bffdb983d1b33c66",
+    "controls/pw0.run.toml": "60bce3a134e3d9e822daaa57263c137a99fdcfdbfcfd446ab9de0e3cc39f00d0",
+    "controls/pw0.slp": "9567dfb9f1afcd7154b62a62c48e401da7cfef3d497089622a8ec54f4b7e34ab",
+    "controls/pw0.sol": "d9bf81bde8315d066041953caaa5fe2550acc99c0924d7de5f6bf21d660d2153",
+    "controls/pw0.str": "e7aa1e23102136754600654706c87ee49d758dfaffe7d0224216a69a760aca92",
+    "fixtures/registry.bin": "f8f756cc25a5f7ee9184e0225402b330f3b729642a05c303038a3d2c0536e9e0"
+  },
+  "files": [
+    {
+      "path": "fixtures/valid/H1.hbp",
+      "sha256": "35c49cebdd39f05695b4162633e774fef147c3fc80708525a829bbee03a4bb89",
+      "bytes": 53158,
+      "expect": "accept",
+      "reason": "wet",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/valid/H2.hbp",
+      "sha256": "12591ac0f33783ae34778b294e45c7116f8003d96bb187d6c6b589a6edbfaa26",
+      "bytes": 38630,
+      "expect": "accept",
+      "reason": "dry",
+      "hill": 2,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/valid/H3.hbp",
+      "sha256": "4c6dabe0a1829e8c5860bb27355df48283020652258a355cfa3c7880b5d04ae2",
+      "bytes": 38665,
+      "expect": "accept",
+      "reason": "recharge-only",
+      "hill": 3,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/dry/H1.hbp",
+      "sha256": "cc31e31db80bdcb93252e68494cfb510f89a5e6f6a3915a659f049c58e5f7e6a",
+      "bytes": 56339,
+      "expect": "accept",
+      "reason": "all-dry-network",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/legacy/daily1/H1.hbp",
+      "sha256": "87b15d3e0d7a07fb4ad1810753d84492b7bf0a9be9e6f9a352a71ef49e537c96",
+      "bytes": 4123,
+      "expect": "legacy-only",
+      "reason": "daily1",
+      "hill": 1,
+      "legacy_profile": "daily1",
+      "legacy_slots": 1
+    },
+    {
+      "path": "fixtures/legacy/hourly1/H1.hbp",
+      "sha256": "19442f16cda18764c6b78aa8c90751b1e96fe908d6d222c5cbb9925dafd9681b",
+      "bytes": 4525,
+      "expect": "legacy-only",
+      "reason": "hourly1",
+      "hill": 1,
+      "legacy_profile": "hourly1",
+      "legacy_slots": 1
+    },
+    {
+      "path": "fixtures/legacy/daily2/H1.hbp",
+      "sha256": "785a1f0440bfc6a06f5bc29881f94941ec8a5a8d80635d205a2867e75da0d164",
+      "bytes": 55406,
+      "expect": "legacy-only",
+      "reason": "daily2",
+      "hill": 1,
+      "legacy_profile": "daily2",
+      "legacy_slots": 732
+    },
+    {
+      "path": "fixtures/legacy/hourly2/H1.hbp",
+      "sha256": "910afaaa461ed27ce233cf98b8143c7d6353ea76d9f96ed72c1e24ca4ffe48f9",
+      "bytes": 54557,
+      "expect": "legacy-only",
+      "reason": "hourly2",
+      "hill": 1,
+      "legacy_profile": "hourly2",
+      "legacy_slots": 732
+    },
+    {
+      "path": "fixtures/legacy/src3/H1.hbp",
+      "sha256": "c217040ba8d4043f7e0030059b5a23c7a5ddf8556e8d6a697834917f02b953fd",
+      "bytes": 54468,
+      "expect": "legacy-only",
+      "reason": "src3",
+      "hill": 1,
+      "legacy_profile": "src3",
+      "legacy_slots": 732
+    },
+    {
+      "path": "fixtures/legacy/interval/H1.hbp",
+      "sha256": "3191a7ca937a4915433ac3ece8aff712fd82e9936fb166aed48185d0596be110",
+      "bytes": 54724,
+      "expect": "legacy-only",
+      "reason": "interval",
+      "hill": 1,
+      "legacy_profile": "interval",
+      "legacy_slots": 732
+    },
+    {
+      "path": "fixtures/legacy/panel/H1.hbp",
+      "sha256": "43c7a1cb56d36d7b14dd9ebecdce6ce4190f6ded136c8a9163967659e45f2e10",
+      "bytes": 54756,
+      "expect": "legacy-only",
+      "reason": "panel",
+      "hill": 1,
+      "legacy_profile": "panel",
+      "legacy_slots": 732
+    },
+    {
+      "path": "fixtures/legacy/prototype/H1.hbp",
+      "sha256": "9fec7f08c506a8d7508d28c3eded9c61a4fc68826aa2c9fce36d48282e8d8de5",
+      "bytes": 54582,
+      "expect": "reject",
+      "reason": "prototype",
+      "hill": 1,
+      "legacy_profile": "prototype",
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/unknown-major/H1.hbp",
+      "sha256": "6bfa1b6cff883b2c2dfc9a532a8f99af3bea1fa8a8c2f8f06b39664a3d2ca964",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "header",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/unknown-minor/H1.hbp",
+      "sha256": "174a6e13f4aae6cdfe640c5cbbfda9d3c27de330f8ccc17415d5281d6e9229d4",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "header",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/role/H1.hbp",
+      "sha256": "70b5fcf87a5814d44757742620e6feecf0fb26dcff195f7824227efca2e3c690",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "header",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/producer/H1.hbp",
+      "sha256": "03684b770a62648bd60c0c5c0b786b3818d7f58e4098d0bbe0c97fc5e866a539",
+      "bytes": 25023,
+      "expect": "reject",
+      "reason": "header",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/encoding/H1.hbp",
+      "sha256": "3b01c9b4ce03c9d47505bd59bab93f5e6e0c7f610ce9de44179e1680df698f53",
+      "bytes": 25001,
+      "expect": "reject",
+      "reason": "header",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/schema-digest/H1.hbp",
+      "sha256": "1f80e4a30713db0e1f2491e0e2cd451b80d3b8128612e6cf6d1864758c816b52",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "header",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/registry-digest/H1.hbp",
+      "sha256": "5ad14c8eed2b5da8ddfcf0e131e209fcbe31bf58e0a4dee7139979b29cf49fe4",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "header",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/dry-last-day/H2.hbp",
+      "sha256": "4b3628efd319edcc7d281ccb888ef60c8aa39fbf9bd3162795def84ab1f0ee49",
+      "bytes": 20080,
+      "expect": "reject",
+      "reason": "day_minor",
+      "hill": 2,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/days-v2/H1.hbp",
+      "sha256": "b8f290e0c71a5a5d3e77f5be8fe34815f10555c680e7ccf6e48d2002404431ec",
+      "bytes": 24606,
+      "expect": "reject",
+      "reason": "day_minor",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/legacy-words/H1.hbp",
+      "sha256": "a613da54d2a638a2272a9fc1d0b415fa64d196529d5c6fbd9dc4416d22cb6ba6",
+      "bytes": 26219,
+      "expect": "reject",
+      "reason": "snapshot",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/state-300/H1.hbp",
+      "sha256": "6eaeb22889f894f6053dcd7d38417e675d2fa266749ea7c5c74b23e044430527",
+      "bytes": 27470,
+      "expect": "reject",
+      "reason": "registry",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/state-order/H1.hbp",
+      "sha256": "ffd22147383b8c340cab1b17a6ca11fb978a10e4581794f15e8b9cf4a1868277",
+      "bytes": 27631,
+      "expect": "reject",
+      "reason": "snapshot",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/registry-name/H1.hbp",
+      "sha256": "e500456317b20a1b2d788b7db0a52b7f89368c103ac8c705da95fba591448018",
+      "bytes": 25022,
+      "expect": "reject",
+      "reason": "registry",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/shape/H1.hbp",
+      "sha256": "6d9f812cd949594b100192c2e6d0e807b9d41f575a8c09627f388fb4961bebc1",
+      "bytes": 27570,
+      "expect": "reject",
+      "reason": "snapshot",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/reserved/H1.hbp",
+      "sha256": "04c136c9a0d53079a0bce055b45d88d7733b037dada0cb28b298a61d8611a85d",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "metadata",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/panel/H1.hbp",
+      "sha256": "c32b46fda187efc72a27c92bd17b7e432c54f1a52472374bde0ea9e4b2ae7826",
+      "bytes": 25053,
+      "expect": "reject",
+      "reason": "metadata",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/calendar/H1.hbp",
+      "sha256": "b22ade12bce250029bf9457dc1b266125d86e60c0ba21b6a600c486381b6132c",
+      "bytes": 25020,
+      "expect": "reject",
+      "reason": "metadata",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/negative/H1.hbp",
+      "sha256": "a02ac082ce68d5b104d59c17df5cb1e30f633168a94166681a79e356a5e6bca5",
+      "bytes": 25035,
+      "expect": "reject",
+      "reason": "recharge",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/nan/H1.hbp",
+      "sha256": "6f818ba3be050ec5fa679a1e1a32337de2816be134fa5f315ba0e395f02e7452",
+      "bytes": 25035,
+      "expect": "reject",
+      "reason": "recharge",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/infinite/H1.hbp",
+      "sha256": "be4e502c6e191c119e9f836e5c09f9353919e7ba97014f7e70272a6bf33ba0ab",
+      "bytes": 25035,
+      "expect": "reject",
+      "reason": "recharge",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/pad-flux/H1.hbp",
+      "sha256": "db23dd37e56077df7cb0c658d281cbcb96b45247a4d0f6df9f3d01446c4b643c",
+      "bytes": 25031,
+      "expect": "reject",
+      "reason": "padding",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/pad-state/H1.hbp",
+      "sha256": "49d2af6d5dc0f0499be4fc8d93b072e089a5bec3257421a3729c93c40149a971",
+      "bytes": 25069,
+      "expect": "reject",
+      "reason": "padding",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/slot/H1.hbp",
+      "sha256": "bf247ff9c505eed1b72fef18028b0e113d4dcac107d3873c3c7f10998baa6861",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "directory",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/short-hours/H1.hbp",
+      "sha256": "0384a13759fde9cde3a015d6a5a983d704f3e5a8ffb28ac0c92247c01d26600c",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "array",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/wrong-count/H1.hbp",
+      "sha256": "35d8e8d70cf273a4755e1778e8ca24af64181b3bf7be93f9b4e1c49491a68ce5",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "array",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/dry-mass/H1.hbp",
+      "sha256": "1892eca9c30581df4f129db870493352fd12da78af2541c1843641b1f5c4170d",
+      "bytes": 25039,
+      "expect": "reject",
+      "reason": "interval",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/class-swap/H1.hbp",
+      "sha256": "9c775079f24cfaf4132bb6492da1308f905526ee8a5f08e1eed2d466838eea00",
+      "bytes": 25033,
+      "expect": "reject",
+      "reason": "interval",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/kind/H1.hbp",
+      "sha256": "c09ebbed2668e68254ae434bf99b895d7d55d36169c0ef537cba33779c706693",
+      "bytes": 25012,
+      "expect": "reject",
+      "reason": "kind",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/src3/H1.hbp",
+      "sha256": "15c86c6e58dc18d8c0e0f3263e0627508776139d83a54700847c645d6b54efcc",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "snapshot",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/header-crc/H1.hbp",
+      "sha256": "cb069c4ba3a3e952e9b4696ae7bff348402013aa09d9100189358620414b1ec8",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "checksum",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/block-crc/H1.hbp",
+      "sha256": "8bc546b383697e974748daf14df3baadd92a8cb6b7ec40a3f3d43c08b2d617e1",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "checksum",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/day-crc/H1.hbp",
+      "sha256": "417414ea6fef99e5bafb838cfa33ec8eb2c299918562aba79fcb218064f326c0",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "checksum",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/file-crc/H1.hbp",
+      "sha256": "524584b8e04b81f7d6620a14b92f46c8832fc47a9002af23a2467f0960c8bb62",
+      "bytes": 25032,
+      "expect": "reject",
+      "reason": "checksum",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/truncated/H1.hbp",
+      "sha256": "971fe61abf789757621c3c0ecd5ba88c8bff783da79e923fe5c2b26035f45780",
+      "bytes": 25031,
+      "expect": "reject",
+      "reason": "framing",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/invalid/trailing/H1.hbp",
+      "sha256": "e980bf477012e44ea14697962f2fdd101aeacfd049f8d49edbe1a8b89ea7f858",
+      "bytes": 25033,
+      "expect": "reject",
+      "reason": "framing",
+      "hill": 1,
+      "legacy_slots": 0
+    },
+    {
+      "path": "fixtures/mixed/H3.hbp",
+      "sha256": "bba0eadc9af4d847bbf92ca140f38bc81316c2a1dec0af46cf0cce65bda84cc8",
+      "bytes": 37782,
+      "expect": "legacy-only",
+      "reason": "mixed-final-hill",
+      "hill": 3,
+      "legacy_profile": "interval",
+      "legacy_slots": 732
+    }
+  ],
+  "networks": [
+    {
+      "case": "complete",
+      "expected_ids": [
+        1,
+        2,
+        3
+      ],
+      "files": [
+        "fixtures/valid/H1.hbp",
+        "fixtures/valid/H2.hbp",
+        "fixtures/valid/H3.hbp"
+      ],
+      "publish": true
+    },
+    {
+      "case": "dry",
+      "expected_ids": [
+        1
+      ],
+      "files": [
+        "fixtures/dry/H1.hbp"
+      ],
+      "publish": true
+    },
+    {
+      "case": "mixed-last",
+      "expected_ids": [
+        1,
+        2,
+        3
+      ],
+      "files": [
+        "fixtures/valid/H1.hbp",
+        "fixtures/valid/H2.hbp",
+        "fixtures/mixed/H3.hbp"
+      ],
+      "publish": false
+    },
+    {
+      "case": "swapped",
+      "expected_ids": [
+        1,
+        2,
+        3
+      ],
+      "files": [
+        "fixtures/valid/H2.hbp",
+        "fixtures/valid/H1.hbp",
+        "fixtures/valid/H3.hbp"
+      ],
+      "publish": false
+    },
+    {
+      "case": "missing",
+      "expected_ids": [
+        1,
+        2,
+        3
+      ],
+      "files": [
+        "fixtures/valid/H1.hbp",
+        "fixtures/valid/H2.hbp"
+      ],
+      "publish": false
+    },
+    {
+      "case": "duplicate",
+      "expected_ids": [
+        1,
+        2,
+        3
+      ],
+      "files": [
+        "fixtures/valid/H1.hbp",
+        "fixtures/valid/H2.hbp",
+        "fixtures/valid/H2.hbp"
+      ],
+      "publish": false
+    }
+  ]
+}

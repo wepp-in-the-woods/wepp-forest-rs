@@ -12,7 +12,7 @@ use std::{
 };
 use wepp_forest_rs::{
     interchange::HillTotals,
-    pass_day::{Arrivals, ForestSources, HillDay, HillView},
+    pass_day::{Arrivals, ForestSources, HillDay, HillInflow, INTERVALS},
     runfile::Constituent,
 };
 
@@ -20,13 +20,72 @@ pub const MIB: usize = 1 << 20;
 pub const MIN_MIB: usize = 512;
 pub const DEFAULT_MIB: usize = 1024;
 
-struct Surface {
-    flow: HillDay,
-    weights: [f64; 24],
+type Water = [f64; INTERVALS];
+
+#[derive(Clone, Copy)]
+pub enum Intervals<'a> {
+    Full(&'a Arrivals),
+    Water(&'a Water),
+}
+
+impl Intervals<'_> {
+    pub fn water(self) -> impl Iterator<Item = f64> + Clone {
+        (0..INTERVALS).map(move |i| match self {
+            Self::Full(r) => r[i][0],
+            Self::Water(w) => w[i],
+        })
+    }
+
+    pub fn classes(self, i: usize) -> [f64; 5] {
+        match self {
+            Self::Full(r) => std::array::from_fn(|k| r[i][1 + k]),
+            Self::Water(_) => [0.; 5],
+        }
+    }
+}
+
+pub type HillView<'a> = HillInflow<Intervals<'a>, &'a [f32; 24], &'a ForestSources>;
+
+// Day already carries the daily surface, lateral and base volumes. Keep
+// only the fields needed to reconstruct the routing view.
+struct Timing {
+    duration: f32,
+    peak: f32,
+    classes: [f64; 5],
+    hourly: Option<Box<[f32; 24]>>,
+    intervals: Option<Box<Arrivals>>,
+    sources: Option<Box<ForestSources>>,
+}
+
+impl From<HillDay> for Timing {
+    fn from(f: HillDay) -> Self {
+        Self {
+            duration: f.duration,
+            peak: f.peak,
+            classes: f.classes,
+            hourly: f.hourly,
+            intervals: f.intervals,
+            sources: f.sources,
+        }
+    }
+}
+
+enum Surface {
+    Full {
+        flow: Timing,
+        weights: [f64; 24],
+    },
+    Water {
+        duration: f32,
+        peak: f32,
+        hourly: [f32; 24],
+        water: Box<Water>,
+    },
 }
 
 #[derive(Default)]
 pub struct Day {
+    pub recharge: f64,
     pub loss: HillTotals,
     // Routing rounds lateral and tile separately, LOSS adds the doubles.
     lateral: f32,
@@ -64,19 +123,32 @@ impl Day {
             date,
             Self {
                 loss,
+                recharge: 0.,
                 lateral: flow.lateral,
                 hours: hours.unwrap_or_default(),
-                surface: hours.map(|_| Box::new(Surface { flow, weights })),
+                surface: hours.map(|_| {
+                    Box::new(Surface::Full {
+                        flow: flow.into(),
+                        weights,
+                    })
+                }),
             },
         ))
     }
 
     pub fn arrivals(&self) -> Option<&Arrivals> {
-        self.surface.as_ref()?.flow.intervals.as_deref()
+        // Only particulate attribution needs the dense rows.
+        match self.surface.as_deref()? {
+            Surface::Full { flow, .. } => flow.intervals.as_deref(),
+            Surface::Water { .. } => None,
+        }
     }
 
     fn weights(&self) -> &[f64; 24] {
-        self.surface.as_ref().map_or(&[0.; 24], |s| &s.weights)
+        match self.surface.as_deref() {
+            Some(Surface::Full { weights, .. }) => weights,
+            _ => &[0.; 24],
+        }
     }
 
     fn inflow(&self, hourly: bool) -> HillView<'_> {
@@ -86,17 +158,31 @@ impl Day {
             base: self.loss.base as f32,
             ..Default::default()
         };
-        if let Some(event) = &self.surface {
-            let f = &event.flow;
-            view.duration = f.duration;
-            view.peak = f.peak;
-            view.classes = f.classes;
-            view.sources = f.sources.as_deref();
-            view.hourly = f.hourly.as_deref();
-            view.intervals = f.intervals.as_deref();
-        } else if hourly {
-            // Preserve hourly timing for slow flow on dry dates.
-            view.hourly = Some(&[0.; 24]);
+        match self.surface.as_deref() {
+            Some(Surface::Water {
+                duration,
+                peak,
+                hourly,
+                water,
+            }) => {
+                view.duration = *duration;
+                view.peak = *peak;
+                view.hourly = Some(hourly);
+                view.intervals = Some(Intervals::Water(water));
+            }
+            Some(Surface::Full { flow: f, .. }) => {
+                view.duration = f.duration;
+                view.peak = f.peak;
+                view.classes = f.classes;
+                view.sources = f.sources.as_deref();
+                view.hourly = f.hourly.as_deref();
+                view.intervals = f.intervals.as_deref().map(Intervals::Full);
+            }
+            None if hourly => {
+                // Preserve hourly timing for slow flow on dry dates.
+                view.hourly = Some(&[0.; 24]);
+            }
+            None => {}
         }
         view
     }
@@ -119,20 +205,33 @@ struct Year {
     separate: bool,
 }
 
+// Keep 2.x admission and batch boundaries stable. Its former allocation
+// is a conservative reservation for the smaller common representation.
+fn legacy_event_bytes(minor: u16) -> usize {
+    const OLD: usize = size_of::<HillDay>() + size_of::<[f64; 24]>();
+    const {
+        assert!(size_of::<Surface>() <= OLD);
+    }
+    OLD + match minor {
+        0 => 0,
+        1 => size_of::<ForestSources>(),
+        _ => size_of::<Arrivals>() + size_of::<[f32; 24]>(),
+    }
+}
+
 impl Year {
     fn add(&mut self, range: &hbp::HbpYearRange, minor: u16) -> Result<(), Box<dyn Error>> {
         // Nominal payload sizes only. Parser workspace, indexes and allocator
         // overhead belong to the worker's headroom, not the batch planner.
-        let event = size_of::<Surface>()
-            + match minor {
-                0 => 0,
-                1 => size_of::<ForestSources>(),
-                _ => size_of::<Arrivals>() + size_of::<[f32; 24]>(),
-            };
+        let event = legacy_event_bytes(minor);
         let rows = self.days * size_of::<Day>() + usize::from(range.events) * event;
+        self.account(range.stored.len(), rows)
+    }
+
+    fn account(&mut self, stored: usize, rows: usize) -> Result<(), Box<dyn Error>> {
         self.stored = self
             .stored
-            .checked_add(range.stored.len())
+            .checked_add(stored)
             .ok_or("HBP stored size overflow")?;
         self.decoded = self
             .decoded
@@ -177,6 +276,16 @@ fn batch_end(years: &[Year], start: usize, limit: usize) -> usize {
     years.len()
 }
 
+fn read_blocks(path: &Path, span: std::ops::Range<usize>) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(span.start as u64))?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(span.len())?;
+    bytes.resize(span.len(), 0);
+    file.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
 impl Hill<'_> {
     fn load(
         &mut self,
@@ -188,12 +297,7 @@ impl Hill<'_> {
         let ranges = self.index.years();
         let first = ranges[start].stored.start;
         if j == start {
-            let len = ranges[end - 1].stored.end - first;
-            let mut file = File::open(self.path)?;
-            file.seek(SeekFrom::Start(first as u64))?;
-            self.stored.try_reserve_exact(len)?;
-            self.stored.resize(len, 0);
-            file.read_exact(&mut self.stored)?;
+            self.stored = read_blocks(self.path, first..ranges[end - 1].stored.end)?;
         }
         let range = &ranges[j].stored;
         let records = self
@@ -207,7 +311,15 @@ impl Hill<'_> {
     }
 }
 
+struct Recharge {
+    shard: crate::pass_boundary::RechargeShard,
+    stored: Vec<u8>,
+    days: Vec<Day>,
+    digest: [u8; 32],
+}
+
 pub struct PassStore<'a> {
+    recharge: Vec<Recharge>,
     pub panels: Vec<Vec<Constituent>>,
     pub areas: Vec<f32>,
     hills: Vec<Hill<'a>>,
@@ -358,6 +470,7 @@ impl<'a> PassStore<'a> {
         });
         Ok((
             Self {
+                recharge: Vec::new(),
                 panels,
                 areas,
                 hills,
@@ -378,34 +491,62 @@ impl<'a> PassStore<'a> {
             return Ok(());
         }
         let j = self.next_year;
-        let refill = j == self.batch.end;
-        // Drop all previous allocations before any worker starts a new batch.
-        for hill in &mut self.hills {
-            hill.days = Vec::new();
-            if refill {
-                hill.stored = Vec::new();
-            }
+        // The complete recharge scan already decoded the first year.
+        if j == 0 && !self.recharge.is_empty() {
+            self.dates = day..day + self.years[0].days;
+            self.next_year = 1;
+            return Ok(());
         }
+        let refill = j == self.batch.end;
         let batch = if refill {
             j..batch_end(&self.years, j, self.limit)
         } else {
             self.batch.clone()
         };
         let year = &self.years[j];
+        // Release the entire previous allocation before any worker refills.
+        for (days, stored) in self
+            .hills
+            .iter_mut()
+            .map(|h| (&mut h.days, &mut h.stored))
+            .chain(
+                self.recharge
+                    .iter_mut()
+                    .map(|h| (&mut h.days, &mut h.stored)),
+            )
+        {
+            *days = Vec::new();
+            if refill {
+                *stored = Vec::new();
+            }
+        }
         let error = self.pool.install(|| {
-            self.hills
-                .par_iter_mut()
-                .enumerate()
-                .find_map_first(|(i, hill)| {
-                    hill.load(batch.start, batch.end, j, self.mode)
-                        .err()
-                        .map(|e| format!("HBP hill {} year {}: {e}", i + 1, year.calendar))
-                })
+            let failure = |i: usize, e: Box<dyn Error>| {
+                format!("HBP hill {} year {}: {e}", i + 1, year.calendar)
+            };
+            if self.recharge.is_empty() {
+                self.hills
+                    .par_iter_mut()
+                    .enumerate()
+                    .find_map_first(|(i, h)| {
+                        h.load(batch.start, batch.end, j, self.mode)
+                            .err()
+                            .map(|e| failure(i, e))
+                    })
+            } else {
+                self.recharge
+                    .par_iter_mut()
+                    .enumerate()
+                    .find_map_first(|(i, h)| h.load(&batch, j, refill).err().map(|e| failure(i, e)))
+            }
         });
         if let Some(error) = error {
+            // A later cached block may fail its own digest. Retry from disk.
+            if !refill {
+                self.batch.end = j;
+            }
             return Err(error.into());
         }
-        // A failed refill must retry from disk with fresh buffers.
         self.batch = batch;
         self.next_year += 1;
         self.dates = day..day + year.days;
@@ -413,13 +554,19 @@ impl<'a> PassStore<'a> {
     }
 
     pub fn get(&self, hill: usize, day: usize) -> &Day {
-        &self.hills[hill].days[day - self.dates.start]
+        let rows = if self.recharge.is_empty() {
+            &self.hills[hill].days
+        } else {
+            &self.recharge[hill].days
+        };
+        &rows[day - self.dates.start]
     }
     pub fn weights(&self, hill: usize, day: usize) -> Option<&[f64; 24]> {
         (self.mode != SedimentMode::Daily).then(|| self.get(hill, day).weights())
     }
     pub fn inflow(&self, hill: usize, day: usize) -> HillView<'_> {
-        self.get(hill, day).inflow(self.hills[hill].hourly)
+        self.get(hill, day)
+            .inflow(!self.recharge.is_empty() || self.hills[hill].hourly)
     }
 }
 // Inspect the validated payload rather than assuming minor 1 implies
@@ -513,7 +660,10 @@ mod tests {
         for name in ["p1.man", "p1.slp", "p1.sol", "pmetpara.txt"] {
             std::fs::copy(cases.join("../delicate-game").join(name), dir.join(name)).unwrap();
         }
-        let text = read("p1.run.toml").replace("../delicate-game/", "");
+        let text = format!(
+            "distributed_hydrology = false\n{}",
+            read("p1.run.toml").replace("../delicate-game/", "")
+        );
         let mut rows = read("p1.cli")
             .lines()
             .map(str::to_owned)
@@ -931,7 +1081,9 @@ mod tests {
                 Day::decode(HbpLatestEventState::EventPayload(e), SedimentMode::Hourly).unwrap();
             let h = day.inflow(true);
             assert_eq!(h.classes[k], kg);
-            let r = h.intervals.unwrap();
+            let super::Intervals::Full(r) = h.intervals.unwrap() else {
+                panic!()
+            };
             assert_eq!(original, r.as_ptr());
             assert!(std::ptr::eq(r, day.arrivals().unwrap()));
             assert_eq!((r[i][0], r[i][k + 1]), (4., kg));
@@ -942,4 +1094,289 @@ mod tests {
         assert_eq!(dry.inflow(true).hourly, Some(&[0.; 24]));
         assert!(dry.inflow(false).hourly.is_none());
     }
+}
+
+/// Validated annual recharge inputs, independent of the legacy routing mode.
+/// A dry year has the same interval contract and one row per physical date.
+#[allow(dead_code)]
+impl crate::pass_boundary::RechargeShard {
+    pub fn year(&self, offset: usize) -> Result<Vec<hbp::recharge::Day>, Box<dyn Error>> {
+        let range = self.index.range(offset)?;
+        let bytes = read_blocks(&self.path, range)?;
+        self.index.decode(offset, &bytes).map_err(|e| {
+            format!(
+                "{} hill {} year index {offset}: {e}",
+                self.path.display(),
+                self.index.hill
+            )
+            .into()
+        })
+    }
+}
+
+#[cfg(test)]
+mod recharge_tests;
+
+// Use only fully validated events. No tolerance or inference from the daily sum.
+fn zero_export(e: &hbp::recharge::Event) -> bool {
+    e.concentrations == [0.; 5]
+        && e.sediment_kg == [0.; 24]
+        && e.intervals.iter().all(|r| r[1..] == [0.; 5])
+}
+
+fn retained(rows: &[hbp::recharge::Day]) -> usize {
+    // One bounded calendar year per hill. Cross-hill sums use Year::account.
+    let payload = rows
+        .iter()
+        .filter_map(|r| r.event.as_deref())
+        .map(|e| {
+            size_of::<Surface>()
+                + if zero_export(e) {
+                    size_of::<Water>()
+                } else {
+                    size_of::<Arrivals>() + size_of::<[f32; 24]>()
+                }
+        })
+        .sum::<usize>();
+    rows.len() * size_of::<Day>() + payload
+}
+
+// GW3 has already checked the class, hourly and 600 s payloads.
+fn convert(row: hbp::recharge::Day) -> Day {
+    let mut d = Day {
+        recharge: row.bottom_drainage_m3,
+        lateral: row.lateral_m3 as f32 + row.tile_m3 as f32,
+        ..Day::default()
+    };
+    d.loss.lateral = row.lateral_m3 + row.tile_m3;
+    if let Some(event) = row.event {
+        d.hours = event.concentration_time_h as f32;
+        d.loss.runoff = event.surface_m3;
+        d.loss.detached = event.detachment_kg;
+        d.loss.deposited = event.deposition_kg.abs();
+        if zero_export(&event) {
+            d.surface = Some(Box::new(Surface::Water {
+                duration: event.duration_s as f32,
+                peak: event.peak_m3_s as f32,
+                hourly: event.water_m3.map(|x| x as f32),
+                water: Box::new(std::array::from_fn(|i| event.intervals[i][0])),
+            }));
+            return d;
+        }
+        let mass = event.sediment_kg.iter().sum::<f64>();
+        d.loss.sediment = mass;
+        let flow = HillDay {
+            surface: event.surface_m3 as f32,
+            lateral: d.lateral,
+            duration: event.duration_s as f32,
+            peak: event.peak_m3_s as f32,
+            hourly: Some(Box::new(event.water_m3.map(|x| x as f32))),
+            classes: std::array::from_fn(|i| event.intervals.iter().map(|r| r[i + 1]).sum()),
+            intervals: Some(Box::new(event.intervals)),
+            ..Default::default()
+        };
+        let weights = if mass > 0. {
+            event.sediment_kg.map(|v| v / mass)
+        } else {
+            [0.; 24]
+        };
+        d.surface = Some(Box::new(Surface::Full {
+            flow: flow.into(),
+            weights,
+        }));
+    }
+    d
+}
+impl Recharge {
+    // The 3.0 layout parser guarantees contiguous annual blocks. The first
+    // year is already decoded, so its bytes never occupy the read-ahead buffer.
+    fn span(&self, start: usize, end: usize) -> Result<std::ops::Range<usize>, Box<dyn Error>> {
+        let index = &self.shard.index;
+        Ok(index.range(start)?.start..index.range(end - 1)?.end)
+    }
+
+    fn load(
+        &mut self,
+        batch: &std::ops::Range<usize>,
+        j: usize,
+        refill: bool,
+    ) -> Result<(), Box<dyn Error>> {
+        let span = self.span(batch.start, batch.end)?;
+        if refill {
+            self.stored = read_blocks(&self.shard.path, span.clone())?;
+        }
+        let range = self.shard.index.range(j)?;
+        let bytes = &self.stored[range.start - span.start..range.end - span.start];
+        let rows = self.shard.index.decode(j, bytes)?;
+        // Annual mode only needs a temporary buffer per active decoder.
+        if j + 1 == batch.end {
+            self.stored = Vec::new();
+        }
+        self.days = rows.into_iter().map(convert).collect();
+        Ok(())
+    }
+}
+
+impl<'a> PassStore<'a> {
+    /// Full precision HBP area for a zero-based recharge hill.
+    pub fn recharge_area(&self, i: usize) -> f64 {
+        self.recharge[i].shard.index.area_m2
+    }
+    pub fn catchment(&self) -> f64 {
+        self.recharge.iter().map(|r| r.shard.index.area_m2).sum()
+    }
+    pub fn identities(&self) -> impl Iterator<Item = (u32, [u8; 32])> + '_ {
+        self.recharge.iter().map(|r| (r.shard.index.hill, r.digest))
+    }
+    pub fn groundwater(
+        network: &Network,
+        calendar: &[(i32, u16)],
+        pool: &'a rayon::ThreadPool,
+        mib: usize,
+        read_ahead: bool,
+    ) -> Result<(Self, SedimentMode), Box<dyn Error>> {
+        use crate::pass_boundary::RechargeShard;
+        use sha2::{Digest, Sha256};
+        let mut years: Vec<_> = calendar
+            .chunk_by(|a, b| a.0 == b.0)
+            .map(|c| Year {
+                calendar: c[0].0,
+                days: c.len(),
+                separate: !read_ahead,
+                ..Default::default()
+            })
+            .collect();
+        let limit = mib * MIB;
+        let mut cached_end = 1;
+        let mut recharge: Vec<Recharge> = Vec::new();
+        let mut areas = Vec::new();
+        // Keep the validated first year. Later reads recheck each block digest.
+        for chunk in network.passes.chunks(pool.current_num_threads()) {
+            let first = recharge.len() + 1;
+            let scanned = pool.install(|| {
+                chunk
+                    .par_iter()
+                    .enumerate()
+                    .map(|(i, path)| -> Result<_, String> {
+                        let id = (first + i) as u32;
+                        if path.file_name() != Some(format!("H{id}.hbp").as_ref()) {
+                            return Err(format!("expected H{id}.hbp"));
+                        }
+                        let bytes = std::fs::read(path).map_err(|e| format!("H{id}: {e}"))?;
+                        let mut counts = Vec::new();
+                        let mut days = Vec::new();
+                        let index = hbp::recharge::Index::scan(&bytes, id, |rows| {
+                            counts.push((rows.len(), retained(&rows)));
+                            if counts.len() == 1 {
+                                days = rows.into_iter().map(convert).collect()
+                            }
+                        })
+                        .map_err(|e| format!("H{id}: {e}"))?;
+                        if index.year_count() != years.len()
+                            || index.first_year != years[0].calendar
+                        {
+                            return Err(format!("H{id} calendar mismatch"));
+                        }
+                        Ok((
+                            Recharge {
+                                shard: RechargeShard {
+                                    index,
+                                    path: path.clone(),
+                                },
+                                stored: Vec::new(),
+                                days,
+                                digest: Sha256::digest(&bytes).into(),
+                            },
+                            counts,
+                            read_ahead.then_some(bytes),
+                        ))
+                    })
+                    .collect::<Vec<_>>()
+            });
+            for result in scanned {
+                let (mut r, counts, bytes) = result?;
+                for (j, (year, (n, rows))) in years.iter_mut().zip(counts).enumerate() {
+                    if n != year.days {
+                        return Err("incomplete pass calendar".into());
+                    }
+                    let stored = if read_ahead && j > 0 {
+                        r.shard.index.range(j)?.len()
+                    } else {
+                        0
+                    };
+                    year.account(stored, rows)?;
+                }
+                admit(&years, mib)?;
+                if let Some(bytes) = bytes {
+                    // As more hills are admitted the common prefix can only
+                    // shrink. Keep it from the scan instead of reopening files.
+                    let end = batch_end(&years, 0, limit);
+                    if end < cached_end {
+                        for h in &mut recharge {
+                            let len = if end == 1 { 0 } else { h.span(1, end)?.len() };
+                            h.stored.truncate(len);
+                            h.stored.shrink_to_fit();
+                        }
+                    }
+                    cached_end = end;
+                    if end > 1 {
+                        let span = r.span(1, end)?;
+                        r.stored.try_reserve_exact(span.len())?;
+                        r.stored.extend_from_slice(&bytes[span]);
+                    }
+                }
+                areas.push(r.shard.index.area_m2 as f32);
+                recharge.push(r);
+            }
+        }
+        let mode = SedimentMode::Hourly;
+        Ok((
+            Self {
+                panels: vec![vec![]; areas.len()],
+                areas,
+                recharge,
+                hills: vec![],
+                pool,
+                mode,
+                years,
+                limit,
+                batch: 1..cached_end,
+                next_year: 0,
+                dates: 0..0,
+            },
+            mode,
+        ))
+    }
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+#[test]
+fn historical_batch_still_fits_at_its_original_budget() {
+    let mut y = Year {
+        calendar: 1995,
+        days: 365,
+        ..Default::default()
+    };
+    let (n, events) = (864, 68000);
+    let budget = 512 * MIB;
+    let original = n * 365 * 72 + events * 7288;
+    let compressed = budget - original;
+    let actual = n * y.days * size_of::<Day>() + events * legacy_event_bytes(2);
+    println!(
+        "Day {}, Surface {}, legacy {:?}, decoded {}, compressed {}",
+        size_of::<Day>(),
+        size_of::<Surface>(),
+        [0, 1, 2, 3].map(legacy_event_bytes),
+        actual,
+        compressed
+    );
+    assert_eq!(original, actual);
+    assert_eq!(legacy_event_bytes(3), legacy_event_bytes(2));
+    y.account(compressed, actual).unwrap();
+    let years = std::slice::from_ref(&y);
+    admit(years, 512).unwrap();
+    assert_eq!(batch_end(years, 0, budget), 1);
+    assert_eq!(batch_end(years, 0, budget - 1), 0);
+    y.stored += 1;
+    assert!(admit(&[y], 512).is_err());
 }

@@ -2,6 +2,12 @@
 
 **Reach and wet-plot checks complete. Watershed validation open.** [Run the tool](../../short-storms.md) · [Phase sweep](phase.csv) · [Balances](changes.csv)
 
+**29 December compatibility check.** The [read-ahead follow-up](../20261228_groundwater/read_ahead/README.md) updated the watershed caller. The diagnostic now handles optional sediment mode and hill layout and rejects recharge decks. Only the scratch build adjusts the shared parser array sizes and widens the hydraulic lookup index above 255 intervals. The production model retains its 600 s clock. With Forest-RS source `a5f9c2bc` and the updated driver, the command below completed 365 days at both 600 and 120 s. Reaggregated hill arrivals agreed to within 5 × 10⁻¹³ m³ per tested interval. The four clock regressions and eight explicit subhourly checks passed.
+
+```sh
+python3 -B tools/short_storm.py examples/run-files/pw0.run.toml examples/run-files/p1.run.toml --seconds 120 -o "$(mktemp -d)/lake"
+```
+
 Use the [paired diagnostic](../../../tools/short_storm.py) to test the
 effect of timing on outlet peaks. For these two-minute pulses start at 10 s
 and use `--check-spacing` to test the MC4 cell limit. At 10 s the outlet

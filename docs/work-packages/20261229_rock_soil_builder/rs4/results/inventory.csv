@@ -1,0 +1,83 @@
+basin,survey,mukey,status,confirmed_pct,total_pct,leader,depth_mm,reasons
+R6,OR051,61824,candidate,2,100,28066747,1620,
+R6,WY045,349503,review,0,100,29012380,1520,uncertain_rock | unknown
+RS0,AK600,50258,review,0,100,,,material_review | no_usable_profile | organic | restriction_review
+RS0,AK615,49315,review,0,100,,,material_review | no_usable_profile | restriction_review
+RS0,AK615,49334,review,0,100,,,material_review | no_usable_profile | organic | restriction_review | water
+RS0,AK615,49335,review,0,100,,,material_review | miscellaneous | no_usable_profile | water
+RS0,AK615,49342,review,0,100,,,contact_disagreement | material_review | no_usable_profile
+RS0,AK625,49348,review,0,100,,,leading_tie | restriction_review
+RS0,AK631,49384,review,0,100,,,contact_disagreement | material_review | no_usable_profile | organic | rubble | uncertain_rock
+RS0,AK644,49624,review,0,100,,,no_usable_profile | organic | restriction_review
+RS0,AK644,49776,review,0,100,,,no_usable_profile | organic | restriction_review
+RS0,AK645,49454,review,0,100,28434641,1520,contact_disagreement | interval_review
+RS0,AK645,49455,review,0,100,28434647,1520,contact_disagreement | interval_review | organic
+RS0,AK645,49482,review,0,100,,,no_usable_profile
+RS0,AK646,50115,review,0,95,28477320,1520,incomplete_shares | organic
+RS0,AK646,50161,review,29,100,28477447,1520,organic
+RS0,AK649,50602,review,0,100,,,contact_disagreement | no_usable_profile | uncertain_rock
+RS0,AK651,50958,review,0,100,28240982,1500,restriction_review | uncertain_rock
+RS0,AK651,50977,review,0,100,,,no_usable_profile | organic | restriction_review
+RS0,AZ623,52232,review,0,100,,,contact_disagreement | no_usable_profile | uncertain_rock | unknown | weathered_contact
+RS0,AZ653,53441,review,0,100,,,contact_disagreement | miscellaneous | no_usable_profile | uncertain_rock
+RS0,MA001,276559,review,0,100,,,no_usable_profile | water
+RS0,NC149,111081,review,0,100,28012086,2030,weathered_contact
+RS0,NM600,55629,review,0,100,28897817,1520,contact_disagreement | uncertain_rock | weathered_contact
+RS0,NM612,55760,candidate,0,100,28798853,1520,
+RS0,NM650,56182,candidate,20,100,28897208,360,
+RS0,NM698,57502,review,0,85,,,incomplete_shares | no_usable_profile | water
+RS0,OH049,166412,review,0,100,,,incomplete_shares | no_usable_profile | weathered_contact
+RS0,OR635,1689919,review,0,100,,,contact_disagreement | no_usable_profile | uncertain_rock
+RS0,RI600,286244,review,7,100,,,contact_disagreement | leading_tie | restriction_review
+RS0,UT633,55337,candidate,0,100,29170786,1520,
+RS0,UT633,55370,review,0,100,29170936,1520,rubble
+RS0,WA749,75961,review,5,100,29064858,1520,contact_disagreement | low_confidence | restriction_review
+Residual,CO634,500960,review,0,100,28306533,1520,low_confidence | miscellaneous
+blackwood,CA693,1652062,review,40,100,28361776,300,restriction_review | weathered_contact
+blackwood,CA693,1652063,review,40,100,28361781,300,restriction_review | weathered_contact
+blackwood,CA693,1652064,review,40,100,28361787,300,restriction_review | weathered_contact
+blackwood,CA693,1652070,review,0,100,28361812,1170,miscellaneous
+blackwood,CA693,1652095,review,0,100,28361939,2000,restriction_review | weathered_contact
+blackwood,CA693,1652096,review,0,100,28361948,2000,restriction_review | weathered_contact
+blackwood,CA693,1652098,review,0,100,28361958,2000,restriction_review | weathered_contact
+blackwood,CA693,1652099,review,0,100,28361962,300,uncertain_rock | weathered_contact
+blackwood,CA693,1652100,review,0,100,28361967,300,uncertain_rock | weathered_contact
+blackwood,CA693,1652105,review,0,100,28361995,380,uncertain_rock | weathered_contact
+blackwood,CA693,1652106,review,0,100,28362003,380,uncertain_rock | weathered_contact
+blackwood,CA693,1652107,review,0,100,28362011,380,uncertain_rock | weathered_contact
+blackwood,CA693,1652108,review,0,100,28362016,1170,organic | water
+blackwood,CA693,1652121,review,0,100,28362104,2000,restriction_review | weathered_contact
+blackwood,CA693,1652122,review,0,100,,,leading_tie | restriction_review | weathered_contact
+blackwood,CA693,1652123,review,0,100,,,leading_tie | restriction_review | weathered_contact
+blackwood,CA693,1652124,review,0,100,28362119,1520,low_confidence | miscellaneous
+blackwood,CA693,1652129,review,0,100,28362155,2840,miscellaneous
+blackwood,CA693,1652133,review,0,100,28362172,1500,rubble | uncertain_rock | weathered_contact
+blackwood,CA693,1652136,review,90,100,,,leading_tie | restriction_review | rubble
+blackwood,CA693,1652139,review,0,100,28362216,380,weathered_contact
+blackwood,CA693,1652140,review,0,100,28362223,380,weathered_contact
+blackwood,CA693,1652141,review,0,100,28362230,380,weathered_contact
+blackwood,CA693,1652142,review,0,100,28362237,380,weathered_contact
+blackwood,CA693,1652143,review,0,100,28362244,380,weathered_contact
+blackwood,CA693,1652144,review,0,100,28362251,380,weathered_contact
+blackwood,CA693,1652212,review,0,100,28362372,300,restriction_review | uncertain_rock | weathered_contact
+blackwood,CA693,1652213,review,0,100,28362379,300,restriction_review | uncertain_rock | weathered_contact
+blackwood,CA693,1652214,review,0,100,28362387,300,restriction_review | uncertain_rock | weathered_contact
+blackwood,CA693,471792,review,0,100,,,no_usable_profile | water
+blackwood,CA719,464745,review,0,85,,,contact_disagreement | incomplete_shares | no_usable_profile | uncertain_rock
+blackwood,CA719,464749,review,0,85,,,incomplete_shares | no_usable_profile | weathered_contact
+blackwood,CA719,464752,review,0,85,28257113,1650,incomplete_shares | low_confidence | weathered_contact
+blackwood,CA719,464804,review,0,90,,,incomplete_shares | no_usable_profile | rubble | uncertain_rock
+cedar,OR051,61768,review,0,100,,,contact_disagreement | leading_tie | organic | weathered_contact
+cedar,OR051,61784,review,0,100,28066525,1600,contact_disagreement | organic | rubble
+cedar,OR051,61786,review,0,100,28066538,1600,rubble
+cedar,OR051,61787,review,0,100,28066546,1560,contact_disagreement | rubble
+cedar,OR051,61788,review,0,100,28066552,1560,contact_disagreement | rubble
+cedar,OR051,61825,candidate,2,100,28066755,1620,
+cedar,OR051,61829,review,55,100,28066775,1520,rubble
+cedar,OR051,61837,review,0,100,28066819,1600,contact_disagreement | rubble
+cedar,OR051,61857,candidate,6,100,28066930,1600,
+cedar,OR051,61858,candidate,6,100,28066935,1600,
+cedar,OR051,61859,review,25,100,28066940,1600,contact_disagreement | rubble
+cedar,OR051,61862,candidate,0,100,28066955,1570,
+cedar,OR051,61880,review,0,100,,,no_usable_profile | water
+cedar,OR610,61718,review,0,100,,,no_usable_profile | rubble

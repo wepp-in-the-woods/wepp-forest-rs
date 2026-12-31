@@ -1,12 +1,17 @@
 //! Forest b96bfced WINTER, HR_TMP, STMTIM, SNOWD and MELT. The decks
 //! with ksflag=1 advance the channel frost column before SNOWD each hour.
-use super::{Depth, solar::*};
-use crate::runfile::Snow as SnowParams;
+use super::{
+    Depth,
+    snow_radiation::Radiation,
+    snowpack::{Atmosphere, Column, Geometry, Hour, W_PER_M_H},
+    solar::*,
+};
+use crate::runfile::{PrecipitationPhase, Snow as SnowParams, SnowpackModel};
 use openwepp_climate_runtime_adapter::SharedNoBreakpointForcing as Day;
 
 // Forest STMTIM, strict lower bound on source water depth in metres.
 pub(super) const TRACE_LIMIT: f32 = 0.0001;
-const MAX_SNOW_DENSITY: Depth = 522.;
+const MAX_SNOW_DENSITY: Depth = crate::runfile::MAX_FRESH_KG_M3 as Depth;
 const CLIGEN_WIND_HEIGHT_M: f32 = 10.;
 
 pub(super) struct WinterRelease {
@@ -20,6 +25,9 @@ pub(super) struct WinterRelease {
 pub struct Snow {
     pub depth: Depth,
     pub density: Depth,
+    // For the hourly pack, depth and density are views for frost and reporting.
+    // Only the column stores water and cold content.
+    column: Option<Column>,
     age: u32,
     active: bool,
     pending: Option<Tail>,
@@ -60,13 +68,95 @@ impl Tail {
 
 #[derive(Default)]
 pub(super) struct Input {
+    pub air: Option<[f32; 24]>,
+    pub humidity: Option<super::phase::Humidity>,
     pub precip_mm: Depth,
     pub omitted_m: Depth,
     hourly: [Depth; 24],
     restore: bool,
 }
 
+/// Candidate heat forcing. Preserve Forest wind shelter and rain heat,
+/// with daily scalar dew point independent of the precipitation phase rule.
+struct Heat {
+    radiation: Radiation,
+    cover: f64,
+    dew_c: f64,
+    wind_air: f64,
+    wind_dew: f64,
+}
+
+impl Heat {
+    fn day(
+        day: &Day,
+        j: i32,
+        latitude: f32,
+        sky: SunmapResult,
+        cover: f32,
+    ) -> Result<Self, String> {
+        // Match SUNMAP's conversion of langleys to MJ/m².
+        let radiation = Radiation::day(j, latitude, day.rad * 0.04184, sky).ok_or_else(|| {
+            format!(
+                "single_layer_hourly needs solar potential and usable slope energy in year {} day {j} at latitude {} degrees",
+                day.year,
+                latitude.to_degrees()
+            )
+        })?;
+        let cover = f64::from(cover);
+        let wind_mph = day.vwind * 3600. / 1609.;
+        // Forest MELT uses inches per day per degree Fahrenheit. Convert
+        // the wind coefficients to W/m²/K before combining with radiation.
+        let units = 0.0254 * 1.8 / 24. * W_PER_M_H;
+        let calm = 0.045 * units;
+        let (wind_air, wind_dew) = if wind_mph > 0. {
+            let adjust = 1.57 * f64::from(CLIGEN_WIND_HEIGHT_M).powf(-1. / 6.);
+            let sheltered = 0.8 * cover;
+            let exposed = 0.0084 * wind_mph * adjust * (1. - sheltered) * units;
+            (0.22 * exposed + sheltered * calm, 0.78 * exposed)
+        } else {
+            (calm, 0.)
+        };
+        Ok(Self {
+            radiation,
+            cover,
+            dew_c: day.tdpt,
+            wind_air,
+            wind_dew,
+        })
+    }
+
+    fn hour(&self, index: usize, air_c: f64, snow_m: Depth, rain_m: Depth, albedo: f64) -> Hour {
+        let (sw, lw) = self
+            .radiation
+            .incident(index, air_c, self.dew_c, self.cover);
+        let rain_c = if self.dew_c > 0. { self.dew_c } else { air_c };
+        Hour {
+            air_c,
+            snow_m,
+            rain_m,
+            rain_heat_m: 0.0254 * 0.007 * (rain_m as f64 * 39.37) * 1.8 * rain_c,
+            atmosphere: Atmosphere::from_fluxes(
+                sw,
+                albedo,
+                lw,
+                self.wind_air * air_c + self.wind_dew * self.dew_c,
+                self.wind_air + self.wind_dew,
+            ),
+        }
+    }
+}
+
 impl Snow {
+    pub fn initial(depth: Depth, params: &SnowParams) -> Self {
+        Self {
+            depth,
+            density: 100., // Forest INIDAT, independent of subsequent snowfall.
+            column: (params.snowpack_model == SnowpackModel::SingleLayerHourly)
+                .then(|| Column::initial(depth)),
+            ..Self::default()
+        }
+    }
+
     pub fn pending_m(&self) -> f64 {
         self.pending
             .map_or(0., |x| f64::from(x.fraction(x.remaining_hours)) * 0.001)
@@ -139,7 +229,10 @@ impl Snow {
     }
 
     pub fn swe(&self) -> Depth {
-        self.depth * self.density / 1000.
+        match self.column {
+            Some(c) => c.swe_m(),
+            None => self.depth * self.density / 1000.,
+        }
     }
     pub(super) fn step(
         &mut self,
@@ -153,7 +246,12 @@ impl Snow {
         trace: bool,
         first_day: bool,
         mut frost_hour: impl FnMut(f32, f32, f32, Depth, Depth),
-    ) -> WinterRelease {
+    ) -> Result<WinterRelease, String> {
+        let heat = self
+            .column
+            .as_ref()
+            .map(|_| Heat::day(day, j, latitude, sky, cover))
+            .transpose()?;
         let fresh_density = params.newsnw.min(f64::from(MAX_SNOW_DENSITY)) as Depth;
         let wind_adjustment = 1.57 * CLIGEN_WIND_HEIGHT_M.powf(-1. / 6.);
         let mut bare_rain = self.depth <= 0. && day.tmin >= 0. && input.restore;
@@ -178,15 +276,20 @@ impl Snow {
         for (index, release) in out.iter_mut().enumerate() {
             let hour = index + 1;
             let h = hour as f32;
-            let mut temp = hrtmp(hour, sky.halfdy, hi, lo);
+            let mut temp = match &input.air {
+                Some(profile) => profile[index],
+                None => hrtmp(hour, sky.halfdy, hi, lo),
+            };
             let surface_air = temp;
             let radiation = if hi - lo <= 1. {
-                temp = avg;
+                if input.air.is_none() {
+                    temp = avg;
+                }
                 day.rad as f32 * 0.04184 / 24.
             } else {
                 sky.estrad_mj_m2 * radcur(j as f32, h, latitude, sky.dsunmp) / sky.rpoth_mj_m2
             };
-            if hi - lo > 1. && !first_day {
+            if input.air.is_none() && hi - lo > 1. && !first_day {
                 let prev = self.previous_temp;
                 if hour == 1 {
                     smooth = (temp - prev).abs() >= 4.;
@@ -198,20 +301,79 @@ impl Snow {
             self.previous_temp = temp;
             frost_hour(temp, surface_air, radiation, self.depth, self.density);
             let water = input.hourly[index];
+            let (frozen, mut rain) = match params.precipitation_phase {
+                PrecipitationPhase::LegacyRst => {
+                    if temp <= params.rst as f32 {
+                        (water, 0.)
+                    } else {
+                        (0., water)
+                    }
+                }
+                PrecipitationPhase::HarderPomeroyHourly if water > 0. => {
+                    let air = f64::from(temp);
+                    let dew = match input.humidity {
+                        None => day.tdpt,
+                        Some(pair) => pair.dew_point(air, day.tmin, day.tmax).ok_or_else(|| format!(
+                            "invalid hourly vapor pressure on {}-{:02}-{:02} hour {hour}, air {air} C, Tmin {} C, Tmax {} C, {pair:?}",
+                            day.year, day.mon, day.day, day.tmin, day.tmax
+                        ))?,
+                    };
+                    let fraction = super::phase::snow_fraction(air, dew, params.hp_phase_temperature_offset_c)
+                        .ok_or_else(|| format!(
+                            "harder_pomeroy_hourly failed in year {} day {j} hour {hour}, air {temp} C, dew point {} C",
+                            day.year, dew
+                        ))?;
+                    // Split water equivalent before converting the frozen part
+                    // to physical depth. Mixed hours also supply liquid to SNOWD.
+                    let frozen = water * fraction as Depth;
+                    (frozen, water - frozen)
+                }
+                PrecipitationPhase::HarderPomeroyHourly => (0., 0.),
+            };
             if trace {
                 eprintln!(
                     "winter_hour={hour} air_c={temp} raw_c={surface_air} radiation_mj_m2={radiation} wind_m_s={} arrival_m={water} snow={} swe_m={}",
                     day.vwind,
-                    temp <= params.rst as f32,
+                    match params.precipitation_phase {
+                        PrecipitationPhase::LegacyRst => temp <= params.rst as f32,
+                        PrecipitationPhase::HarderPomeroyHourly => frozen > 0.,
+                    },
                     self.swe()
                 );
             }
-            let snow = if temp <= params.rst as f32 {
-                water * (1000. / fresh_density)
+            if let (Some(column), Some(heat)) = (&mut self.column, &heat) {
+                // Even snowfall exhausted on arrival owns its hourly timing.
+                bare_rain &= frozen == 0.;
+                let forcing = heat.hour(index, f64::from(temp), frozen, rain, params.albedo);
+                let r = column.step(
+                    forcing,
+                    Geometry {
+                        fresh_kg_m3: fresh_density,
+                        compaction_rate_multiplier: params.compaction_rate_multiplier,
+                    },
+                );
+                self.depth = column.depth_m();
+                self.density = column.density_kg_m3() as Depth;
+                *release = r.water_m;
+                released_rain |= r.rain_m > 0.;
+                if trace {
+                    eprintln!(
+                        "single_layer_hour={hour} snowfall_m={frozen} rain_m={rain} temperature_c={} cold_content_m={} melt_m={} refreeze_m={} release_m={} closing_swe_m={}",
+                        column.temperature_c(),
+                        column.cold_content_m(),
+                        r.melt_m,
+                        r.refreeze_m,
+                        r.water_m,
+                        column.swe_m()
+                    );
+                }
+                continue;
+            }
+            let snow = if frozen > 0. {
+                frozen * (1000. / fresh_density)
             } else {
                 0.
             };
-            let mut rain = if snow > 0. { 0. } else { water };
             if snow > 0. {
                 // WINTER totals snowfall before SNOWD. Even if all of it
                 // melts today, its timing belongs to the hourly release.
@@ -297,14 +459,92 @@ impl Snow {
             released_rain |= rain > 0.;
             *release += rain;
         }
-        WinterRelease {
+        Ok(WinterRelease {
             hourly: out,
             released_rain,
             bare_rain,
-        }
+        })
     }
     pub fn end_winter(&mut self) {
         self.active = false;
+    }
+}
+
+#[cfg(test)]
+fn snowfall_day() -> Day {
+    Day {
+        day: 1,
+        mon: 1,
+        year: 1,
+        prcp: 0.003,
+        stmdur: 10800.,
+        tmin: -5.,
+        tmax: -5.,
+        tdpt: -5.,
+        timep: 0.,
+        ip: 1.,
+        ninten: 0,
+        avrint: 0.,
+        mxint: 0.,
+        stmget_peak_m_s: 0.,
+        timem: vec![],
+        intsty: vec![],
+        rad: 0.,
+        vwind: 0.,
+        wind: 0.,
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fractional_winter_arrivals_conserve_both_phases_across_midnight() {
+    let geo = geometry(39.17, 0., 0.);
+    let params: SnowParams = toml::from_str(
+        "precipitation_phase='harder_pomeroy_hourly'\nrain_snow_threshold_c=-1.5\nfresh_snow_density_kg_m3=120"
+    ).unwrap();
+    assert_eq!((params.rst, params.newsnw), (-1.5, 120.));
+    let mut pack = Snow::initial(0., &params);
+    // Four 1 mm arrivals at the same air temperature. Only the receiving
+    // day's dew point changes. Negative daily means turn off melt.
+    for (j, dew, fraction) in [
+        (24, -1., 0.952_430_603_386_930_6),
+        (25, -8., 0.999_726_258_297_004),
+    ] {
+        let day = Day {
+            tmin: -1.,
+            tmax: -1.,
+            tdpt: dew,
+            prcp: if j == 24 { 0.004 } else { 0. },
+            stmdur: 4. * 3600.,
+            ..snowfall_day()
+        };
+        let input = pack.receive(&day, j, None);
+        let before = pack.swe();
+        let release = pack
+            .step(
+                &day,
+                j,
+                sunmap(0., j, geo),
+                geo.radlat,
+                0.,
+                &params,
+                input,
+                false,
+                j == 24,
+                |_, _, _, _, _| {},
+            )
+            .unwrap();
+        assert!(!release.bare_rain);
+        let water: Depth = 0.002;
+        let liquid: Depth = release.hourly.iter().sum();
+        let stored = pack.swe() - before;
+        // Bound accumulated REAL roundoff across the 24 settlement updates.
+        let bound = 24. * Depth::EPSILON * (water + before);
+        // The cold hourly pack can retain more than just the snow fraction.
+        assert!(stored + bound >= fraction * water, "{stored}");
+        assert_eq!(release.released_rain, liquid > 0.);
+        assert!((liquid + stored - water).abs() < bound);
+        assert_eq!(pack.pending(), j == 24);
     }
 }
 
@@ -314,9 +554,11 @@ mod tests {
     use openwepp_input_contract::parsers::snow::parse_snow_from_str;
 
     fn snow_params(text: &str) -> SnowParams {
-        parse_snow_from_str(text, Default::default())
-            .unwrap()
-            .into()
+        SnowParams {
+            precipitation_phase: PrecipitationPhase::LegacyRst,
+            snowpack_model: SnowpackModel::LegacyForest,
+            ..parse_snow_from_str(text, Default::default()).unwrap().into()
+        }
     }
 
     #[test]
@@ -334,7 +576,7 @@ mod tests {
         let sky = sunmap(day.rad as f32, 100, geo);
         let melt = |albedo: f64, cover| {
             let table: SnowParams = toml::from_str(&format!(
-                "rst=0.0\nnewsnw=100.0\nssd=250.0\nalbedo={albedo:.2}"
+                "precipitation_phase='legacy_rst'\nrst=0.0\nnewsnw=100.0\nssd=250.0\nalbedo={albedo:.2}"
             ))
             .unwrap();
             let params = crate::runfile::snow(Some(&table)).unwrap();
@@ -355,7 +597,7 @@ mod tests {
                 false,
                 true,
                 |_, _, _, _, _| {},
-            );
+            ).unwrap();
             out.hourly.iter().sum::<f32>()
         };
         // A ripe pack and positive melt all day avoid retention and energy clipping.
@@ -367,30 +609,6 @@ mod tests {
             assert_eq!(melt(alpha, 1.), melt(1., 1.));
         }
         assert_eq!(crate::runfile::snow(None).unwrap().solar_ratio(), 1.);
-    }
-
-    fn snowfall_day() -> Day {
-        Day {
-            day: 1,
-            mon: 1,
-            year: 1,
-            prcp: 0.003,
-            stmdur: 10800.,
-            tmin: -5.,
-            tmax: -5.,
-            tdpt: -5.,
-            timep: 0.,
-            ip: 1.,
-            ninten: 0,
-            avrint: 0.,
-            mxint: 0.,
-            stmget_peak_m_s: 0.,
-            timem: vec![],
-            intsty: vec![],
-            rad: 0.,
-            vwind: 0.,
-            wind: 0.,
-        }
     }
 
     #[test]
@@ -494,7 +712,7 @@ mod tests {
                         report,
                         offset == 0,
                         |air, raw, rad, s, rho| calls.push((air, raw, rad, s * rho / 1000.)),
-                    );
+                    ).unwrap();
                     if report {
                         pack.report("test");
                     }
@@ -587,7 +805,7 @@ mod tests {
                 false,
                 j == 24,
                 |_, _, _, _, _| {},
-            );
+            ).unwrap();
             assert!((pack.swe() - 0.002).abs() < 96. * f32::EPSILON * 0.003);
             assert_eq!(out.hourly[0], if j == 25 { 0.001 } else { 0. });
             assert_eq!(&out.hourly[1..], &[0.; 23]);
@@ -620,7 +838,7 @@ mod tests {
                 false,
                 true,
                 |_, _, _, _, _| {},
-            );
+            ).unwrap();
             assert_eq!(release.bare_rain, rst < 0.5);
             let liquid = release.hourly.iter().sum::<f32>();
             let p = day.prcp as f32;
@@ -655,7 +873,7 @@ mod tests {
             false,
             true,
             |_, _, _, _, _| {},
-        );
+        ).unwrap();
         assert_eq!(pack.swe(), 0.);
         assert!(!release.bare_rain);
         let p = day.prcp as f32;
@@ -696,7 +914,7 @@ mod tests {
                 false,
                 true,
                 |_, _, _, _, _| {},
-            );
+            ).unwrap();
             for release in releases.hourly {
                 let mm = release * 1000.;
                 assert!(
@@ -744,7 +962,7 @@ mod tests {
             false,
             false,
             |_, _, _, depth, density| states.push((depth, density)),
-        );
+        ).unwrap();
         assert_eq!(states[2], (0.0153256673, MAX_SNOW_DENSITY));
         assert_eq!(release.hourly[..3], [0.; 3]);
         assert_eq!(states[3], (0.0160680041, MAX_SNOW_DENSITY));
@@ -778,7 +996,7 @@ mod tests {
                             first_layer = Some((depth, rho));
                         }
                     },
-                );
+                ).unwrap();
                 assert_eq!(release.hourly.iter().sum::<f32>(), 0.);
                 assert!((pack.swe() - j as f32 * 0.003).abs() < 1e-8);
             }
@@ -789,3 +1007,56 @@ mod tests {
     }
 }
 }
+
+#[cfg(test)]
+#[test]
+fn humidity_uses_the_receiving_day_and_only_wet_hp_hours() {
+    use super::phase::Humidity;
+    let geo = geometry(39.17, 0., 0.);
+    let hp: SnowParams = toml::from_str("precipitation_phase='harder_pomeroy_hourly'").unwrap();
+    let rst: SnowParams = toml::from_str("precipitation_phase='legacy_rst'").unwrap();
+    // An impossible deficit is harmless on a dry day or under RST.
+    let invalid = Humidity::DeficitPa {
+        min: 611.,
+        max: 611.,
+    };
+    let receive = |pack: &mut Snow, j, params: &SnowParams, humidity, depth| {
+        let day = Day {
+            tmin: -0.5,
+            tmax: 0.5,
+            tdpt: -10.,
+            day: j,
+            stmdur: 14400.,
+            prcp: depth,
+            ..snowfall_day()
+        };
+        let mut input = pack.receive(&day, j, None);
+        input.humidity = Some(humidity);
+        pack.step(
+            &day,
+            j,
+            sunmap(0., j, geo),
+            geo.radlat,
+            0.,
+            params,
+            input,
+            false,
+            j == 24,
+            |_, _, _, _, _| {},
+        )
+    };
+    assert!(receive(&mut Snow::initial(0., &hp), 24, &hp, invalid, 0.).is_ok());
+    assert!(receive(&mut Snow::default(), 24, &rst, invalid, 0.004).is_ok());
+    let mut pack = Snow::initial(0., &hp);
+    let rh = Humidity::RelativePct { min: 30., max: 90. };
+    receive(&mut pack, 24, &hp, rh, 0.004).unwrap();
+    assert!(pack.pending());
+    // At the one-degree boundary the phase temperature is the daily
+    // mean (0 C), giving exactly zero pressure with a 611 Pa deficit.
+    let error = receive(&mut pack, 25, &hp, invalid, 0.).err().unwrap();
+    assert!(error.contains("1-01-25 hour 1"), "{error}");
+}
+
+#[cfg(test)]
+#[path = "winter_hourly_tests.rs"]
+mod hourly_tests;

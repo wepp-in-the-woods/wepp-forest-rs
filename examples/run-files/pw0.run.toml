@@ -11,6 +11,7 @@ channel = "pw0.chn"
 management = "../../tests/fixtures/channel-runon/channel.man"
 slope = "pw0.slp"
 climate = "p1.cli"
+# hourly_temperature = "legacy_hrtmp"  # Omit for smoothed winter air.
 soil = "../../tests/fixtures/channel-runon/channel.sol"
 chaninp = "chan.inp"
 pmetpara = "../delicate-game/pmetpara.txt"
@@ -34,3 +35,7 @@ format = "parquet"
 budget = "sediment_budget.csv"  # Network balance, daily
 storage = "bed_storage.csv"     # Reach and network stocks by class, daily
 steps = "sediment_steps.csv"    # Outlet, every 600 seconds
+
+# Channel snow uses the same defaults as hillslope snow.
+# [inputs.snow]
+# precipitation_phase = "harder_pomeroy_hourly"

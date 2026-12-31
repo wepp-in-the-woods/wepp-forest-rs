@@ -2,6 +2,8 @@
 
 Use one file per hillslope, including for a hillslope with several overland flow elements (OFEs). A hillslope ID identifies the entire slope. The management, slope and soil files define the OFEs in flow order. Start with the [editable example](../../../examples/run-files/p1.run.toml). See [shared fields, migration and commands](README.md).
 
+See [hourly air temperature](README.md#hourly-air-temperature) for the smoothed default and historical HRTMP replay. For [v3](README.md#climate-parquet-v3), omit the selector to use embedded air.
+
 ```toml
 schema = "wepp-forest-hillslope-runfile-v1"
 run_name = "Hillslope 12"
@@ -27,7 +29,7 @@ pass = "H12.hbp"
 | --- | --- |
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
-| `distributed_hydrology` | Optional boolean, default `false`. Set to `true` for the [distributed hourly model](#distributed-hourly-model). |
+| `distributed_hydrology` | Optional boolean, default `true` for the [distributed hourly model](#distributed-hourly-model). Set to `false` for standard hydrology. |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
 | `outputs.totalwatsed3` | Optional boolean, default `false`. Set to `true` on every hill for [inline TotalWatSed3](reporting.md). |
 | `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Standard hourly passes use HBP 2.2 without a panel and 2.3 with one. Daily passes use HBP 2.0. |
@@ -41,13 +43,17 @@ files retain their original meanings.
 
 ## Distributed hourly model
 
-To try the development model, put these settings before `[inputs]` in
-each hillslope run file that should use it.
+Distributed surface routing and D6 soil drainage run together by default.
+The following explicit settings go before `[inputs]`.
 
 ```toml
 water_balance = "hourly"
 distributed_hydrology = true
 ```
+
+Set `distributed_hydrology = false` to select standard hydrology.
+Daily water balance, irrigation and contour retry require that explicit
+choice. There is no separate drainage key.
 
 The model routes surface water down each OFE in equal strips up to 2 m
 long. Water arriving from upslope can infiltrate, remain in storage or
@@ -55,10 +61,21 @@ continue downhill. Erosion and constituent transport follow the same
 water transfers. Untimed rain starts at midnight. The model rejects
 daily balance, irrigation and contour retry with this option.
 
-Use the usual `run`, `hillslopes` and `write-pass` commands. Look for
-`distributed=upwind target_m=2` on stderr. Regenerate the hillslope
-passes before routing the watershed. Pass formats stay the same.
-Omit the key or set it to `false` for the existing calculation.
+Each original OFE has one layered soil column. At each hour the columns
+receive actual infiltration and advance together in eight steps of 7.5
+minutes. Vertical drainage and downslope flow draw from the same liquid
+above ice-adjusted field capacity. The downslope rate uses the OFE slope
+and the layer's horizontal conductivity. Lateral water enters the next
+OFE by volume at overlapping depths. Water below a shallower receiver
+enters its bottom cell. Excess water can return to the surface at hour
+close. With no soil frost front, heat from above can still thaw surface ice.
+
+D6 uses the [prepared soil depth](soil.md#computational-depth) up to
+1,800 mm. It retains partial bottom cells. Check layer-specific chemistry
+inputs when migrating. Use the usual `run`, `hillslopes` and `write-pass`
+commands. Look for `distributed=upwind` and `drainage=d6` on stderr.
+Regenerate the hillslope passes from the start of the history before
+routing the watershed. Pass formats stay the same.
 
 With distributed hydrology, all OFEs use the same erosion interval
 during each hour. The [Wave-1 solver](../../work-packages/20261222_s7_wave1/package.md)
@@ -132,8 +149,11 @@ For untimed winter precipitation the generated start is a one-based slot.
 A rounded 24-hour storm starts in slot 1. Other storms keep their selected
 start, even if some precipitation falls tomorrow. Daily precipitation
 counts arrivals, including any overlap with a new source. The pack and
-liquid release use the receiving hour's temperature. Winter release is
-hourly, so subhourly phase changes are unresolved.
+liquid release use the receiving hour's temperature. The default
+[Harder–Pomeroy phase rule](README.md#snow-and-precipitation-phase)
+also uses the receiving day's humidity, including for a tail crossing
+midnight. Both standard and distributed hillslopes use the selected rule.
+Winter release is hourly, so subhourly phase changes are unresolved.
 
 Hourly balance carries
 the [wetting front and depression water](https://github.com/wepp-in-the-woods/wepp-forest-rs/blob/09e1354ed5ebcfc840bdb3b57e656275c9f8ddcc/docs/work-packages/20261216_mr07_ponding/package.md#verified-hourly-path)
@@ -285,3 +305,9 @@ the [Indian Head example](../../user-guide.md#water-quality-on-continuous-hillsl
 For daily Parquet use the [manifest outputs and measure inventory](water-quality.md).
 An enabled hill requests the six daily hillslope fluxes by default. Add
 `[outputs]` to its .wq file to select a subset, extra measures or detail.
+
+### Hourly snowpack
+
+Both hydrology paths default to Harder–Pomeroy with the single-layer
+hourly pack. See [snowpack selection](README.md#select-a-snowpack) for
+legacy settings. Regenerate each affected pass from the beginning.

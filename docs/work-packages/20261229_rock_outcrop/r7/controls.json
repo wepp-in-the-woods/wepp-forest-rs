@@ -1,0 +1,31 @@
+{
+  "mineral": {
+    "legacy_binary": "3d247520242bdbdca732cf7631e16773d53b86d58b248ffcb9643ad7b9c8e1bc",
+    "layers": {
+      "61824": 2,
+      "61825": 2,
+      "61857": 3,
+      "61858": 3
+    }
+  },
+  "daily": {
+    "PRISM": {
+      "days": 731,
+      "hours": 17544,
+      "method": "melodist_h4_v1",
+      "flags": 2
+    },
+    "Daymet": {
+      "days": 731,
+      "hours": 17544,
+      "method": "daily_vp_v1",
+      "flags": 365
+    },
+    "gridMET": {
+      "days": 731,
+      "hours": 17544,
+      "method": "melodist_h4_v1",
+      "flags": 0
+    }
+  }
+}

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="27 December 2026 UTC · Rust 69ba651b with experimental soil and snow controls · Cedar 1980–2003 and Blackwood 1980–2025 · Basal crop coefficient sensitivity">
+<title>Summer water use and flood response · Kcb sensitivity</title>
+<style>
+/*THEME*/
+main,.wrap{max-width:1160px;margin:auto;padding:0 18px}
+header{background:var(--mast);color:white;padding:18px 0}header a{color:#d7e8ec}header h1{margin:8px 0}
+header p,section p{margin:6px 0}header small{color:#c5e5df}
+section,.box{border:1px solid var(--rule);background:white;border-radius:9px;padding:16px;margin:14px 0}
+.box{margin:0;min-width:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+h2{margin:0 0 6px}.meta{color:var(--muted);font-size:13px}
+.controls,.keys{display:flex;align-items:end;gap:10px 18px;flex-wrap:wrap}label{font-weight:600}select{display:block;margin-top:4px}
+#note{margin:12px 0 0}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
+td,th{border-bottom:1px solid var(--rule);padding:7px 10px}th{font-weight:600}td:first-child,th:first-child{text-align:left}
+tr.active{background:#e4f6ef}tr.control{box-shadow:inset 4px 0 var(--amber)}
+.keys{margin:12px 0;color:var(--muted)}.keys b:before{content:"";display:inline-block;width:25px;margin-right:6px;border-top:3px solid var(--rust);vertical-align:middle}
+.keys b:first-child:before{border-top:3px dashed var(--amber)}svg{width:100%;display:block;overflow:visible}svg text{font:12px system-ui;fill:var(--muted)}
+.axis{stroke:var(--rule)}.marker{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+input[type=range]{width:100%;accent-color:var(--rust);cursor:pointer}footer{margin:20px 0 36px}
+@media(max-width:760px){main,.wrap{padding:0 10px}.grid{grid-template-columns:1fr}section,.box{padding:12px}.controls>*{max-width:100%}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><small>FOREST HYDROLOGY &nbsp; / &nbsp; EXPERIMENT &nbsp; · &nbsp; 27 DEC 2026 UTC</small>
+<h1>Summer water use and flood response</h1>
+<p>How much water stays in the soil when the basal crop coefficient falls? How much reaches the channel?</p>
+<a href="../package.md">Hourly snowpack study</a> &nbsp; · &nbsp; <a href="README.md">Methods and evidence</a></div></header>
+<main>
+<section>
+<div class="controls">
+<label>Sample<select id="area"><option value="cedar-panel-source">Cedar · 44 hills · source</option><option value="cedar-hill1-source">Cedar · hill 1 · source</option><option value="cedar-hill1-prepared">Cedar · hill 1 · prepared</option><option value="blackwood-panel-source">Blackwood · 31 hills · source</option></select></label>
+<label>Hydrology<select id="mode"><option value="D">Distributed</option><option value="S">Standard</option></select></label>
+<label>Trial Kcb<select id="coef"></select></label>
+<button id="save">Export comparison CSV</button>
+</div>
+<p id="note" aria-live="polite"></p>
+<p class="meta">Source uses the project’s soil conductivities and lateral multipliers before land-use specialization. Prepared retains those overrides. Each comparison keeps vegetation, frost, weather and soil depth fixed.</p>
+</section>
+<div class="grid">
+<div class="box"><h2>July–September 1994 root uptake</h2><div class="meta">Mean across 92 days · mm/day by Kcb</div><div id="rate"></div></div>
+<div class="box"><h2 id="eventTitle"></h2><div class="meta">Terminal hillslope delivery · mm by Kcb</div><div id="storm"></div></div>
+</div>
+<section>
+<h2 id="detailTitle"></h2>
+<div class="keys"><b id="old"></b><b id="trial"></b></div>
+<div id="trace"></div>
+<input type="range" id="date" min="0" aria-label="Day in study window">
+<p id="read" aria-live="polite"></p>
+<p class="meta">Move the date slider or use the arrow keys. Storage includes liquid water above the wilting reserve and ice. Delivery sums surface, lateral and groundwater export.</p>
+</section>
+<section>
+<h2>All tested coefficients</h2>
+<p id="scope" class="meta"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Response table"><table id="table"></table></div>
+<p class="meta">All depths are mm. Summer uptake covers July–September 1994. The deep interval spans 600–1,400 mm or the part present in shallower soils. Opening stock is measured before the first listed storm.</p>
+</section>
+<footer class="meta">Experimental Rust 69ba651b with partial soil depth, same-layer lateral transfer, hourly Harder–Pomeroy and single-layer snow. Histories start in 1980 and end in 2003 at Cedar and 2025 at Blackwood. Both basins use a systematic sample. Gauge discharge, channel routing and sediment are outside this test. No coefficient has been adopted.</footer>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id),fmt=v=>v.toFixed(2),signed=v=>(v>0?'+':'')+fmt(v);
+let rows,base,pick,cedar,columns;
+function chart(id,labels,series,top,focus){
+ const w=Math.max(255,el(id).clientWidth),h=id==='trace'?230:180;
+ const x=i=>44+(w-69)*i/Math.max(1,labels.length-1),y=v=>h-29-(h-45)*v/top;
+ let parts=[];
+ for(let j=0;j<=4;j++){
+  const v=j*top/4;
+  parts.push('<path class="axis" d="M44 '+y(v)+'H'+(w-25)+'"/><text x="39" y="'+(y(v)+4)+'" text-anchor="end">'+Number(v.toFixed(2))+'</text>');
+ }
+ labels.forEach((s,i)=>{if(s)parts.push('<text x="'+x(i)+'" y="'+(h-8)+'" text-anchor="middle">'+s+'</text>')});
+ if(id==='trace')parts.push('<path class="marker" d="M'+x(focus)+' 10V'+(h-29)+'"/>');
+ for(const [values,control] of series){
+  const c=control?'var(--amber)':'var(--rust)';
+  if(values.length>1)parts.push('<polyline stroke="'+c+'" stroke-width="2.5" '+(control?'stroke-dasharray="6 4"':'')+' fill="none" points="'+values.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>');
+  values.forEach((v,i)=>{
+   if(id==='trace'&&i!==focus)return;
+   const b=id!=='trace'&&rows[i]===base;
+   parts.push('<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===focus?6:4)+'" stroke="'+(b?'var(--amber)':c)+'" stroke-width="2.5" fill="'+(i===focus?c:'white')+'"><title>'+fmt(v)+'</title></circle>');
+  });
+ }
+ el(id).innerHTML='<svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true">'+parts.join('')+'</svg>';
+}
+function ceiling(v){const step=10**Math.floor(Math.log10(v))/2;return Math.ceil(v/step)*step}
+function timeline(){
+ let j=Number(el('date').value),days=pick.dates;
+ const labels=days.map((s,i)=>[0,Math.floor(days.length/3),Math.floor(2*days.length/3),days.length-1].includes(i)?s.slice(5):'');
+ chart('trace',labels,[[pick.trace,false],[base.trace,true]],ceiling(Math.max(...rows.flatMap(r=>r.trace))),j);
+ el('date').setAttribute('aria-valuetext',days[j]);
+ el('read').textContent=days[j]+' · Reference '+fmt(base.trace[j])+' mm · Trial '+fmt(pick.trace[j])+' mm · Change '+signed(pick.trace[j]-base.trace[j])+' mm';
+}
+function draw(){
+ pick=rows.find(r=>r.kcb===Number(el('coef').value));
+ const event=cedar?'26–27 Oct 1994':'1 Jan 1997';
+ el('eventTitle').textContent=event+' delivery';
+ el('note').textContent='At Kcb '+fmt(pick.kcb)+', summer root uptake changes by '+signed(pick.summer-base.summer)+' mm and '+event+' delivery changes by '+signed(pick.event-base.event)+' mm relative to Kcb '+fmt(base.kcb)+'.';
+ for(const [id,key] of [['rate','rate'],['storm','event']]){
+  const vals=rows.map(r=>r[key]);
+  chart(id,rows.map(r=>fmt(r.kcb)),[[vals,false]],id==='rate'?6:ceiling(Math.max(...vals)),rows.indexOf(pick));
+ }
+ el('detailTitle').textContent=cedar?'Deep soil water · June–November 1994 · mm':'Daily delivery · December 1996–January 1997 · mm/day';
+ el('old').textContent='Reference '+fmt(base.kcb);
+ el('trial').textContent='Trial '+fmt(pick.kcb);
+ el('scope').textContent='Annual means cover '+(cedar?'1982–2002':'1982–2025')+'. The amber edge marks the reference. Select a Kcb row to inspect it.';
+ columns={kcb:'Kcb',summer:'Summer uptake',deep:'Deep uptake',start:'Opening stock',event,...(cedar?{wet:'25 Nov 1999'}:{}),annual:'Annual ET',water:'Annual delivery'};
+ el('table').innerHTML='<thead><tr>'+Object.values(columns).map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr class="'+(r===pick?'active ':'')+(r===base?'control':'')+'"><th scope="row"><button data-k="'+r.kcb+'" aria-pressed="'+(r===pick)+'">'+fmt(r.kcb)+'</button></th>'+Object.keys(columns).slice(1).map(key=>'<td>'+fmt(r[key])+'</td>').join('')+'</tr>').join('')+'</tbody>';
+ timeline();
+}
+function reset(){
+ const area=el('area').value;
+ rows=data.filter(r=>[r.basin,r.unit,r.soil].join('-')===area&&r.mode===el('mode').value);
+ cedar=rows[0].basin==='cedar';
+ base=rows.find(r=>r.kcb===(cedar?1.1:0.95));
+ const keep=Number(el('coef').value);
+ el('coef').innerHTML=rows.map(r=>'<option value="'+r.kcb+'">'+fmt(r.kcb)+'</option>').join('');
+ el('coef').value=rows.some(r=>r.kcb===keep)?keep:(rows.some(r=>r.kcb===0.8)?0.8:base.kcb);
+ el('date').max=base.dates.length-1;
+ el('date').value=base.dates.indexOf(cedar?'1994-10-25':'1997-01-01');
+ draw();
+}
+el('table').onclick=e=>{if(e.target.dataset.k){let k=e.target.dataset.k;el('coef').value=k;draw();document.querySelector('[data-k="'+k+'"]').focus({preventScroll:true})}};
+el('area').onchange=el('mode').onchange=reset;
+el('coef').onchange=draw;el('date').oninput=timeline;
+el('save').onclick=()=>{
+ const head=['basin','unit','soil','mode',...Object.values(columns)];
+ const lines=rows.map(r=>[r.basin,r.unit,r.soil,r.mode,...Object.keys(columns).map(k=>r[k])].join(','));
+ const url=URL.createObjectURL(new Blob([[head.join(','),...lines].join('\n')+'\n'],{type:'text/csv'}));
+ const a=document.createElement('a');a.href=url;a.download='kcb-'+el('area').value+'-'+el('mode').value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+window.addEventListener('resize',draw);reset();
+</script>
+</body>
+</html>

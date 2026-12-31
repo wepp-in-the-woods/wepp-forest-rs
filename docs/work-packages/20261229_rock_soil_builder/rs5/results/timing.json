@@ -1,0 +1,165 @@
+{
+  "10_candidate": {
+    "hill_load_t": {
+      "days": 198,
+      "observed_peak_date": "1986-03-08",
+      "peak": 3.537600492457,
+      "peak_date": "1982-10-25",
+      "share": 0.7542234400877568,
+      "threshold": 8.346099608,
+      "total": 12.770910790528895,
+      "value_on_observed_peak": 0.001704664902691294
+    },
+    "hill_water_m3_s": {
+      "days": 197,
+      "observed_peak_date": "1986-03-08",
+      "peak": 0.19010374563711807,
+      "peak_date": "1986-02-18",
+      "share": 0.5465996862502165,
+      "threshold": 4.105942756,
+      "total": 9.712703719038183,
+      "value_on_observed_peak": 0.03232556029601852
+    }
+  },
+  "10_mineral": {
+    "hill_load_t": {
+      "days": 198,
+      "observed_peak_date": "1986-03-08",
+      "peak": 4.9841218124929565,
+      "peak_date": "1982-10-25",
+      "share": 0.8710055310340109,
+      "threshold": 8.346099608,
+      "total": 7.681221363278324,
+      "value_on_observed_peak": 0.0
+    },
+    "hill_water_m3_s": {
+      "days": 197,
+      "observed_peak_date": "1986-03-08",
+      "peak": 0.1508026271396065,
+      "peak_date": "1986-02-18",
+      "share": 0.8015029632878982,
+      "threshold": 4.105942756,
+      "total": 3.729743680866899,
+      "value_on_observed_peak": 0.02055993433351852
+    }
+  },
+  "10_water": {
+    "hill_load_t": {
+      "days": 198,
+      "observed_peak_date": "1986-03-08",
+      "peak": 4.430937019868704,
+      "peak_date": "1982-10-25",
+      "share": 0.7549023653352033,
+      "threshold": 8.346099608,
+      "total": 15.875451254440721,
+      "value_on_observed_peak": 0.0020437831492674846
+    },
+    "hill_water_m3_s": {
+      "days": 197,
+      "observed_peak_date": "1986-03-08",
+      "peak": 0.19010374563711807,
+      "peak_date": "1986-02-18",
+      "share": 0.5465996862502165,
+      "threshold": 4.105942756,
+      "total": 9.712703719038183,
+      "value_on_observed_peak": 0.03232556029601852
+    }
+  },
+  "25_candidate": {
+    "hill_load_t": {
+      "days": 198,
+      "observed_peak_date": "1986-03-08",
+      "peak": 2.3098843096553656,
+      "peak_date": "1982-10-25",
+      "share": 0.7204167733596364,
+      "threshold": 8.346099608,
+      "total": 4.679784880608757,
+      "value_on_observed_peak": 0.0
+    },
+    "hill_water_m3_s": {
+      "days": 197,
+      "observed_peak_date": "1986-03-08",
+      "peak": 0.14244213810672457,
+      "peak_date": "1986-02-18",
+      "share": 0.36026091698870677,
+      "threshold": 4.105942756,
+      "total": 5.409719838577628,
+      "value_on_observed_peak": 0.012734372527511577
+    }
+  },
+  "25_mineral": {
+    "hill_load_t": {
+      "days": 198,
+      "observed_peak_date": "1986-03-08",
+      "peak": 3.714309641270439,
+      "peak_date": "1982-10-25",
+      "share": 0.7989353283675902,
+      "threshold": 8.346099608,
+      "total": 4.649894506326271,
+      "value_on_observed_peak": 0.0
+    },
+    "hill_water_m3_s": {
+      "days": 197,
+      "observed_peak_date": "1986-03-08",
+      "peak": 0.09250145435334492,
+      "peak_date": "1986-02-18",
+      "share": 0.665213052584253,
+      "threshold": 4.105942756,
+      "total": 0.34471870042381947,
+      "value_on_observed_peak": 0.003597967359756945
+    }
+  },
+  "25_water": {
+    "hill_load_t": {
+      "days": 198,
+      "observed_peak_date": "1986-03-08",
+      "peak": 2.916275410133466,
+      "peak_date": "1982-10-25",
+      "share": 0.7174893778509692,
+      "threshold": 8.346099608,
+      "total": 5.936769838852783,
+      "value_on_observed_peak": 0.0
+    },
+    "hill_water_m3_s": {
+      "days": 197,
+      "observed_peak_date": "1986-03-08",
+      "peak": 0.14244213810672457,
+      "peak_date": "1986-02-18",
+      "share": 0.36026091698870677,
+      "threshold": 4.105942756,
+      "total": 5.409719838577628,
+      "value_on_observed_peak": 0.012734372527511577
+    }
+  },
+  "estimated_q_days": 322,
+  "hills": [
+    456,
+    560,
+    476,
+    495,
+    522,
+    481
+  ],
+  "observed": {
+    "load_t": {
+      "days": 198,
+      "observed_peak_date": "1986-03-08",
+      "peak": 2458.4706454,
+      "peak_date": "1986-03-08",
+      "share": 0.8799719063023156,
+      "threshold": 8.346099608,
+      "total": 14647.377596497801,
+      "value_on_observed_peak": 2458.4706454
+    },
+    "water_m3_s": {
+      "days": 197,
+      "observed_peak_date": "1986-03-08",
+      "peak": 26.05149886,
+      "peak_date": "1986-03-08",
+      "share": 0.33864506289074064,
+      "threshold": 4.105942756,
+      "total": 3967.5101878969,
+      "value_on_observed_peak": 26.05149886
+    }
+  }
+}

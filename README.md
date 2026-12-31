@@ -1,5 +1,7 @@
 # WEPP-Forest
 
+Use the [recharge project guide](docs/run-files/recharge.md) for the new source candidate. Hillslope v2 defaults to HBP 3.0 with watershed v3. The v1 examples retain the historical groundwater calculation.
+
 WEPP-Forest simulates runoff, erosion and sediment delivery from hillslopes
 through a watershed. This Rust implementation of the Water Erosion Prediction
 Project (WEPP) supports hillslopes with one or more overland flow elements,
@@ -34,6 +36,15 @@ Regenerate hourly passes for 600 s timing. Furrow transport defaults to mixed.
 
 ## Run it
 
+**Source builds on this branch** use [smoothed hourly winter air](docs/run-files/v1/README.md#hourly-air-temperature)
+for daily climates. [Climate Parquet v3](docs/run-files/v1/README.md#climate-parquet-v3)
+provides hourly air directly and requires omitting `hourly_temperature`.
+To replay earlier daily runs, set `hourly_temperature = "legacy_hrtmp"`
+under `[inputs]` on both hillslopes and watersheds. Hillslopes default to distributed routing with
+D6 drainage. Both roles default to hourly Harder–Pomeroy with the
+single-layer hourly snowpack. See [migration](docs/run-files/v1/README.md#snow-migration)
+for legacy snow, standard routing and required settings for daily or irrigated runs.
+
 **[WEPP-Forest 1.3.0](https://github.com/wepp-in-the-woods/wepp-forest-rs/releases/tag/wepp_forest_rs_261219-1.3.0)** corrects sediment supply on hillslopes and adds optional pollutant panels. Three versions share 261219 filenames. Check `--version` and allow space for temporary files with those builds. Read the [approved scientific report](docs/release-notes/wepp_forest_rs_261219/wepp_forest_rs_261219_release-notes-r1.2.pdf) and [operator notes](release/wepp_forest_rs_261219_release_notes.md). When upgrading from 1.2.0 or earlier, regenerate passes before comparing watershed peaks or sediment yields. Review the [CLI migration table](docs/work-packages/20261218_production_cli/package.md#migration).
 Model settings and report selections now live in the run files. Legacy
 environment variables are ignored. Add `[water_quality]` to each hillslope
@@ -64,7 +75,7 @@ Connected routing requires matching Rust binaries.
 | Topic | Guides |
 | --- | --- |
 | Running the model | [User guide](docs/user-guide.md) · [Optional reproducibility container](release/README.md#optional-reproducibility-container) |
-| TOML inputs | [Hillslope](docs/run-files/v1/hillslope.md) · [Watershed](docs/run-files/v1/watershed.md) |
+| TOML inputs | [Hillslope](docs/run-files/v1/hillslope.md) · [Watershed](docs/run-files/v1/watershed.md) · [Climate Parquet v2](docs/run-files/v1/README.md#climate-parquet-v2) · [v3 hourly air](docs/run-files/v1/README.md#climate-parquet-v3) · [Snow and precipitation phase](docs/run-files/v1/README.md#snow-and-precipitation-phase) |
 | Processes | [Hourly runoff and erosion](docs/work-packages/20261214_hourly_event/package.md) · [R3 channel parameterization and bed storage](docs/usersum/channel-parameterization.md) |
 | Storms across midnight | [Rollover requirements and defect register](docs/requirements/midnight-rollover.md) · [Reproduction cases](docs/work-packages/20261216_midnight_rollover/package.md) |
 | Management and chemistry | [Agriculture and irrigation](docs/user-guide.md#agricultural-management) · [Water quality](docs/user-guide.md#water-quality-on-continuous-hillslopes) |

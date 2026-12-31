@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="28 Dec 2026 · GW1 location diagnostic at e9065ccf · D6 and HBP 2.2 · Blackwood 1980–2025 and Cedar 1980–2003 · Historical wepp_260430">
+<title>Where groundwater enters the stream | Blackwood and Cedar</title>
+<style>
+__THEME__
+header{background:var(--mast);color:white;padding:23px 0}header a{color:#a9f1df}
+main,.wrap{max-width:1050px;margin:auto;padding:0 15px}header p{color:#c8e4e5}
+p{max-width:92ch}section{margin:15px 0;padding:18px;background:white;border:1px solid var(--rule);border-radius:9px}
+h1{margin:14px 0 6px}h2{margin:0 0 8px;font-size:19px}h3{font-size:14px}
+.small,small{font-size:13px;color:var(--muted)}.row{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+label{font-weight:600}select{margin:4px 0;font-weight:400}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{border-radius:6px;padding:4px 14px 12px;background:var(--bg)}
+.track{height:10px;background:#dce5e6;border-radius:2px;margin:4px 0 9px}.fill{height:100%;border-radius:2px}
+.value{display:flex;justify-content:space-between;gap:10px}.scroll{overflow:auto}
+table{font-size:13px;border-collapse:collapse;width:100%;white-space:nowrap}
+td,th{padding:7px;text-align:right;border-bottom:1px solid var(--rule)}tr>:first-child{text-align:left}
+th{font-weight:600}thead{background:var(--bg)}.note{padding:12px 15px;border-left:4px solid var(--pine);background:#edf6f5}
+summary{cursor:pointer;font-weight:600}.fig{color:var(--pine);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+@media(max-width:680px){.grid{grid-template-columns:1fr}section{padding:12px}h1{font-size:21px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="package.md">Groundwater study</a> · GW1 · 28 December 2026
+<h1>Where groundwater enters the stream</h1>
+<p>Moving the same water downstream leaves daily gauge flows nearly unchanged at Blackwood. With survey conductivity, bypassing the network reduces sediment export by 36% over the full history. With the archived D10 boundary, the reduction is less than 1%.</p>
+</div></header>
+<main>
+<section>
+<div class="fig">01 · Controlled rerouting</div>
+<h2>How much water actually passes through the channels?</h2>
+<p>The control introduces groundwater at the first eligible reach. Two experiments move half or all of that volume below the final reach on the same day. Only water still inside the network can interact with the bed. Each comparison uses the same hillslope files, forcing and channel parameters.</p>
+<div class="row"><label>Hillslope inputs <select id="case"><option value="Rule">Blackwood · survey rule</option><option value="D25">Blackwood · D25</option><option value="D10">Blackwood · D10</option><option value="Map">Cedar · Map</option></select></label><span id="dates"></span></div>
+<p id="context" class="small"></p>
+<div class="grid" id="totals"></div>
+<p class="note" id="message" aria-live="polite"></p>
+<h3>Discharge against USGS · m³/s</h3>
+<div id="flows"></div>
+<p class="small" id="support"></p>
+<details><summary>Water and sediment accounting over the full simulation</summary>
+<p>Routed water plus gauge gain gives combined delivery. Positive net loss removes water from the route. The last row holds the original WSHIRS intake decision while removing all groundwater from the reach. It isolates the effect of the intake switch.</p><div id="budgets"></div></details>
+</section>
+<section id="storms">
+<div class="fig">02 · Blackwood Creek, USGS 10336660</div>
+<h2>Does return location close the storm deficit?</h2>
+<p>36 windows cover 282 days from January 1982 through September 1992. The gauge measures suspended sediment. The models report total sediment over a drainage area 8.12% smaller than the gauge basin.</p>
+<div class="grid" id="sed"></div>
+<div class="row"><label>Storm <select id="event"></select></label><button type="button" id="previous">Previous</button><button type="button" id="next">Next</button></div>
+<div id="storm" aria-live="polite"></div>
+<p class="small">The observed peak column is available only when a USGS annual maximum falls inside the window. A dash means missing evidence. Maxima may occur on different days. Rank 1 is the largest load in each series.</p>
+<button type="button" id="save">Download 36 storms as CSV</button>
+</section>
+<section>
+<div class="fig">03 · Blackwood source investigation</div>
+<h2>How much bed material actually leaves a reach?</h2>
+<p>Pickup includes repeated movement of the same grains. Compare it with redeposition, fresh erosion and export. This separate test uses 600-second water intervals with two sediment updates each.</p>
+<div class="row">
+<label>Reach <select id="reach"><option>759</option><option>739</option></select></label>
+<label>Window <select id="window"><option value="26">26 · May–June 1986</option><option value="23">23 · March 1986</option><option value="22">22 · February 1986</option><option value="7">7 · October 1982</option></select></label>
+<label>Contrast <select id="contrast"><option value="D10">D10 · move groundwater</option><option value="Rule">Rule · move groundwater</option><option value="K2">D10 · K2power4 calibration</option></select></label>
+</div>
+<div id="trace"></div>
+<p class="small">Rows in tonnes. Matched replays reset the alternate reach to the control opening bed, substrate use and suspension before each interval. The final row also restores control arrivals. These sums isolate conditional effects. Only the first two rows carry stocks through time.</p>
+<h3>Keep control water fixed and change the spatial representation</h3>
+<div id="profile"></div>
+<p class="small">Split each control opening bed uniformly across ten sections. First retain one grade, then integrate the supplied slope profile. Preserve the accepted discharge and mixed sediment supply. This estimates local exchange sensitivity without rerouting water.</p>
+</section>
+<section>
+<h2>What the experiment can establish</h2>
+<p>The split redistributes historical withdrawals. It cannot estimate a spring fraction, the capacity of a groundwater store or the timing of its release. D6 already accepts restrictive-layer drainage in the final soil cell. The proposed HBP 3.0 would carry that recharge separately from terminal lateral flow. All results here use HBP 2.2.</p>
+<p class="small">Forest-RS 1.3.3 at e9065ccf with scratch instrumentation. Archived D6 at ae3db413, distributed hydrology, hourly Harder–Pomeroy and single-layer snow. Historical wepp_260430 at dac3c950. Experimental comparisons only.</p>
+<a href="gw01/README.md">Findings and limitations</a> · <a href="gw01/methods.md">Methods and replay</a> · <a href="gw01/controls.md">Terminal cell verification</a>
+</section>
+</main>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id), val=id=>el(id).value, put=(id,text)=>el(id).innerHTML=text;
+const fmt=(x,d=2)=>x===''||x==null?'—':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const labels=['Local','Half local','Gauge only','Gauge · switch held'];
+const modes=['local','half','zero','held'];
+const hues=['var(--amber)','var(--rust)','var(--rust)'];
+const bar=(title,items,max)=>'<article><h3>'+title+'</h3>'+items.map(([name,x,col,half])=>'<div class="value"><span>'+name+'</span><b>'+fmt(x)+'</b></div><div class="track"><div class="fill" style="background:'+col+';width:'+(100*x/max)+'%;'+(half?'opacity:.58':'')+'"></div></div>').join('')+'</article>';
+function table(headers,rows){
+ return '<div class="scroll" tabindex="0"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+r[0]+'</th>'+r.slice(1).map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function byMode(rows){return modes.map(m=>rows.find(r=>r.mode===m))}
+function show(){
+ const key=val('case'),cedar=key==='Map',rows=data.periods.filter(r=>r.case===key);
+ const group=name=>byMode(rows.filter(r=>r.period===name)),g=group('history'),f=group('evaluation');
+ const items=(a,k)=>a.slice(0,3).map((r,i)=>[labels[i],+r[k],hues[i],i===1]);
+ const max=Math.max(...g.map(r=>+r.gauge_Mm3));
+ put('dates',cedar?'1980–2003 · 864 hills, 371 reaches':'1980–2025 · 601 hills, 315 reaches');
+ put('context',cedar?'Cedar A retains its mapped lower boundary and archived N5 weather.':'Blackwood uses Daymet ×1.20. D10 and D25 retain the archived soil boundary at anisotropy 10 and 25. Rule uses D25 with survey conductivity or 0.10 mm/h where no restriction is mapped.');
+ put('totals',bar('Routed through the outlet reach · million m³',items(g,'volume_Mm3'),max)+bar('Including groundwater added at the gauge · million m³',items(g,'gauge_Mm3'),max));
+ put('message','Moving all '+fmt(g[2].gain_Mm3)+' million m³ of admitted groundwater to the gauge changes total delivery by '+fmt((g[2].gauge_Mm3/g[0].gauge_Mm3-1)*100,3)+'% and sediment export by '+fmt((g[2].outlet_t/g[0].outlet_t-1)*100,2)+'%.');
+ put('flows',table(['Route','Mean','7-day minimum','Daily maximum','Date of maximum','Daily MAE','NSE'],[['Observed',fmt(f[0].obs_mean,4),fmt(f[0].obs_low7,5),fmt(f[0].obs_high),f[0].obs_date,'—','—'],...f.map((r,i)=>[labels[i],fmt(r.model_mean,4),fmt(r.gauge_low7,5),fmt(r.daily_high),r.daily_date,fmt(r.mae,4),fmt(r.nse,5)])]));
+ put('support',(cedar?'USGS 14139700 · 1 Jan 1982 to 29 Sep 2003':'USGS 10336660 · 1 Jan 1982 to 31 Dec 2025')+' · '+fmt(f[0].obs_days,0)+' matched days including '+fmt(f[0].estimated_days,0)+' estimated. Minima use consecutive daily means. MAE is mean absolute error. NSE is Nash–Sutcliffe efficiency.');
+ put('budgets',table(['Route','Gain (Mm³)','Net loss (Mm³)','Δ water (Mm³)','Fresh (t)','Δ bed (t)','Export (t)'],g.map((r,i)=>[labels[i],fmt(r.gain_Mm3),fmt(r.loss_Mm3,4),fmt(r.change_Mm3,4),fmt(r.detached_t),fmt(r.bed_change_t),fmt(r.outlet_t)])));
+ el('storms').hidden=cedar;
+ if(cedar)return;
+ const sm=Math.max(...['storms','between'].flatMap(p=>group(p).map(r=>+r.obs_t)));
+ put('sed',['storms','between'].map((p,i)=>{const w=group(p);return bar((i?'Between windows':'Storm windows')+' · tonnes',[['Observed',w[0].obs_t,'var(--ink)'],['wepp_260430',w[0].F_t,'var(--native)'],...items(w,'outlet_t')],sm)}).join(''));
+ storm();
+}
+function storm(){
+ const e=+val('event'),w=byMode(data.events.filter(r=>r.case===val('case')&&+r.event===e)),o=w[0];
+ el('previous').disabled=e===1;el('next').disabled=e===36;
+ put('storm',table(['Series','Load (t)','Rank','Daily high (m³/s)','Peak (m³/s)','Peak date','Δ bed (t)'],
+ [['Observed',fmt(o.obs_t),o.obs_rank,fmt(o.obs_daily),fmt(o.obs_peak),o.obs_peak_date||'—','—'],['wepp_260430',fmt(o.F_t),o.F_rank,fmt(o.F_daily),fmt(o.F_peak),o.F_peak_date,'—'],...w.map((r,i)=>[labels[i],fmt(r.export_t),r.rank,fmt(r.gauge_daily),fmt(r.gauge_peak),r.peak_date,fmt(r.bed_t)])]));
+}
+function sources(){
+ const match=r=>r.event===val('window')&&r.reach===val('reach'), c=val('contrast'),base=(c==='Rule'?'Rule':'D10')+'-local',alt=c==='K2'?'K2-local':c+'-zero';
+ const src=data.sources.filter(match),list=[src.find(r=>r.case===base),...['history','opening','opening+input'].map(m=>src.find(r=>r.case===alt&&r.comparison===m))];
+ const mass=(r,k)=>fmt((+r[k+'_h'] + +r[k+'_c'])/1000,3);
+ put('trace',table(['Comparison','Incoming','Pickup','Fresh','Deposited','Rejected¹','Export'],list.map((r,i)=>[[base,c==='K2'?'K2power4':'Gauge only','Match openings','Match openings + input'][i],mass(r,'input'),mass(r,'pickup'),fmt(r.fresh/1000,3),mass(r,'dep'),mass(r,'reject'),mass(r,'export')]))+'<small>¹ Capacity rejection is included in deposition.</small>');
+ const p=data.sections.filter(r=>match(r)&&r.case===base);
+ put('profile',table(['Sections','Fresh (t)','Pickup (t)','Deposit (t)','Export (t)'],['one','ten','profile'].map((s,i)=>{const r=p.find(v=>v.sections===s);return [['One','Ten · uniform','Ten · mapped'][i],...['fresh','pickup','deposit','export'].map(k=>fmt(r[k]/1000,4))]})));
+}
+for(const row of data.events.filter(r=>r.case==='D10'&&r.mode==='local'))el('event').add(new Option(row.event+' · '+row.start+' to '+row.end,row.event));
+el('event').value='23';el('case').onchange=show;el('event').onchange=storm;
+for(const id of ['window','reach','contrast'])el(id).onchange=sources;
+for(const [id,step] of [['previous',-1],['next',1]])el(id).onclick=()=>{el('event').selectedIndex+=step;storm()};
+el('save').onclick=()=>{
+ const rows=data.events.filter(r=>r.case===val('case')),text=[Object.keys(rows[0]),...rows.map(Object.values)].map(r=>r.join(',')).join('\n')+'\n';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='GW1-'+val('case')+'-storms.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+show();sources();
+</script>
+</body></html>

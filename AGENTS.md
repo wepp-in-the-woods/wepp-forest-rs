@@ -6,6 +6,33 @@ Land working translations even while their callers are under construction. Descr
 
 Build with Cargo. The sample and the side-by-side replay command are in README.md.
 
+## Model speed and practical accuracy
+
+**WEPP-Forest must be fast enough to run decades of weather across watersheds
+with thousands of hillslopes. Speed is a design and release requirement.**
+A small cost paid at every cell and timestep can make a watershed run
+impractical. Consider elapsed time and memory per worker from the start.
+
+WEPP represents physical processes on simplified hillslopes. Flowpaths are
+aggregated, and mapped land use and soil properties are uncertain. Choose
+the simplest calculation and coarsest resolution that reliably answer the
+application question. Justify finer spatial or temporal detail by its effect
+on runoff, flood timing, erosion, sediment delivery or a management decision
+relative to input uncertainty. Use fine grids to measure numerical error.
+A more precise local result alone does not justify its cost in production.
+
+Use representative management assignments where appropriate. Avoid creating
+routing domains just to follow map pixels or soil subdivisions. Preserve
+hillslope area, consequential changes in treatment or material, conservation,
+nonnegative stocks, causal transfers and deterministic results.
+
+For changes to frequently executed calculations, compare representative
+end-to-end release runs with the accepted baseline. Include a demanding wet
+hillslope. Match inputs, history, outputs, hardware and worker count. Report
+wall time, CPU time and peak resident memory alongside physical results.
+If a design misses the agreed performance budget, simplify it or retain the
+fast baseline. Keep costly diagnostics and refinement studies opt-in.
+
 ## Production CLI and environment governance
 
 The production executable has one source for each model setting. Put

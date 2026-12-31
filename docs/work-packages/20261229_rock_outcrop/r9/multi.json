@@ -1,0 +1,33 @@
+{
+    "fractions": [
+        0.06,
+        0.02,
+        0.06,
+        0.06,
+        0.02
+    ],
+    "gauge": {
+        "closing_deep_aquifer_m3": 0.0,
+        "concentration_mg_l": 0.0,
+        "deep_seepage_m3": 0.0,
+        "first": "2019-01-01",
+        "gauge_m3": 8826.403765585605,
+        "gauge_peak_m3_s": 0.0018080464797094464,
+        "last": "2020-12-31",
+        "mass_without_water": false,
+        "routed_m3": 8826.403765585605,
+        "routed_peak_m3_s": 0.0018080464797094464,
+        "schema": "wepppy-groundwater-summary-v2",
+        "sediment_kg": 0.0,
+        "watershed": "de87447e17923e00959d77a49f699bb0f46f030d2196e581676b1ff1215fc6c4"
+    },
+    "hbp_sha256": "921fad4d6963cf3f0b1a8725a4a90f48aef3d5eda53ba6a697f451cfe067a87e",
+    "keys": [
+        "61857",
+        "61825",
+        "61858",
+        "61857",
+        "61825"
+    ],
+    "soil_sha256": "b9c1b2c39e0fd36d99eb61b6be06477fb1e2cebf86407956d7b811ca2e377510"
+}

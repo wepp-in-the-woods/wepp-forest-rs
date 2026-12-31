@@ -1,0 +1,35 @@
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -130,6 +130,32 @@
+   "pollutants_version": 1,
+   "pollutants_hbp_schema": "2.{POLLUTANT_MINOR}",
+   "phosphorus_txt_supported": false,
++  "hbp_write_profiles": [
++    {{
++      "major": 3,
++      "minor": 0,
++      "producer": "wepp-forest-rs/interval-recharge-v1",
++      "day_minor": 0
++    }}
++  ],
++  "hbp_read_profiles": [
++    {{
++      "major": 3,
++      "minor": 0,
++      "producer": "wepp-forest-rs/interval-recharge-v1",
++      "day_minor": 0
++    }}
++  ],
++  "recharge_schemas": {{
++    "hill": "wepp-forest-hillslope-runfile-v2",
++    "watershed": "wepp-forest-watershed-runfile-v2",
++    "channel": "wepp-forest-channel-groundwater-v1",
++    "projection": "wepp-forest-hill-recharge-v1",
++    "ledger": "wepp-forest-reach-groundwater-v1",
++    "gauge": "wepp-forest-gauge-groundwater-v1",
++    "interval": "wepp-forest-gauge-interval-v1",
++    "restart": "wepp-forest-recharge-restart-v1"
++  }},
+   "hbp_supported": true,
+   "hbp_schema_major": 2,
+   "hbp_schema_minor": 2,

@@ -178,7 +178,6 @@ impl Frost {
         fine: &mut [FrostFineLayerState],
         e: &mut FrostLayerExchangeState,
         l: &FrostLayerWaterState,
-        shortfall: &mut Depth,
     ) {
         if e.st_m == 0. {
             e.nwfrzz_m = 0.;
@@ -189,7 +188,7 @@ impl Frost {
         }
         let mut delta = e.st_m - e.yst_m;
         // Aggregation replaces ST from the mesh, so skipped changes are lost.
-        if delta == 0. && *shortfall == 0. {
+        if delta == 0. {
             return;
         }
         if delta < 0. {
@@ -218,13 +217,28 @@ impl Frost {
         }
         let open: Depth = fine.iter().map(Self::fine_layer_unfrozen_depth_m).sum();
         let change = if open > 0. { delta / open } else { 0. };
-        if change != 0. || *shortfall > 0. {
-            for f in fine {
+        if change != 0. {
+            let mut shortfall = 0.;
+            for f in fine.iter_mut() {
                 let dz = Self::fine_layer_unfrozen_depth_m(f);
                 if dz > 0. {
-                    let theta = f.slsw_theta + change - *shortfall / dz;
-                    *shortfall = (l.thetdr - theta).max(0.) * dz;
+                    let theta = f.slsw_theta + change - shortfall / dz;
+                    shortfall = (l.thetdr - theta).max(0.) * dz;
                     f.slsw_theta = theta.max(l.thetdr);
+                }
+            }
+            // FRWATC(1) can leave a debit at the last dry cell. The daily
+            // withdrawal belongs to this layer. Revisit the nearest wet
+            // cells above it before leaving the layer (N4 Niwot, day 349).
+            for f in fine.iter_mut().rev() {
+                if shortfall == 0. {
+                    break;
+                }
+                let dz = Self::fine_layer_unfrozen_depth_m(f);
+                if dz > 0. && f.slsw_theta > l.thetdr {
+                    let debit = ((f.slsw_theta - l.thetdr) * dz).min(shortfall);
+                    f.slsw_theta = (f.slsw_theta - debit / dz).max(l.thetdr);
+                    shortfall -= debit;
                 }
             }
         }
@@ -795,11 +809,9 @@ impl Frost {
                     let rest = fine.slsw_theta * unfrozen_depth_m;
                     fine.slfsd_m = fine.fine_layer_thickness_m;
                     fine.fgfrst = 1.;
-                    if let Some(next) = fine_layers.get_mut(index + 1) {
-                        next.slsw_theta += rest / next.fine_layer_thickness_m;
-                    } else {
-                        *watbtm_m += rest;
-                    }
+                    // FRZNG displaces liquid downward. Only the open pore
+                    // volume of each receiver contributes to FRWATC storage.
+                    Self::route_liquid(fine_layers, water_layers, index, false, rest, watbtm_m);
                     return (0., true);
                 }
                 if candidate > 0.001 && candidate > fine.slfsd_m {
@@ -992,7 +1004,7 @@ impl Frost {
 
     // Forest src/thaw_water.inc. UL excludes water at wilting point.
     // Both the donor and receivers store liquid only in their open depth.
-    fn route_thaw(
+    fn route_liquid(
         fine: &mut [FrostFineLayerState],
         layers: &[FrostLayerWaterState],
         i: usize,
@@ -1089,7 +1101,7 @@ impl Frost {
         }
         // If a retreat rounds away in a fully frozen cell, route the
         // melt directly. Otherwise only water above capacity moves on.
-        Self::route_thaw(fine, layers, i, top, displaced, held);
+        Self::route_liquid(fine, layers, i, top, displaced, held);
         (
             if energy < required_energy {
                 0.
@@ -1113,7 +1125,7 @@ impl Frost {
         };
         surface.slsw_theta += *ponded / surface.fine_layer_thickness_m;
         *ponded = 0.;
-        Self::route_thaw(fine, layers, 0, true, 0., ponded);
+        Self::route_liquid(fine, layers, 0, true, 0., ponded);
     }
 
     fn thaw_fine_bottom_with_resistance_feedback(
@@ -1719,6 +1731,10 @@ impl Frost {
         self.ponded + self.bottom_water
     }
 
+    pub(super) fn frozen_m(&self, layer: usize) -> Depth {
+        self.exchange[layer].frozen_m
+    }
+
     pub(super) fn pass_state(&self, infiltration_enabled: bool) -> PassFrost {
         let depths = self.front_depths();
         let layers = self
@@ -1795,7 +1811,6 @@ impl Frost {
             && self.fine[0].slsic_m < ACTIVE_SURFACE_ICE_M;
         let frozen = self.frozen();
         self.frozen_at_ingress = frozen;
-        let mut shortfall = 0.;
         for ((e, l), soil) in self.exchange.iter_mut().zip(&self.layers).zip(&col.layers) {
             let end = start + l.fine_layer_count;
             e.st_m = soil.st;
@@ -1805,7 +1820,7 @@ impl Frost {
                     f.slsw_theta = l.thetdr + e.st_m / l.dg_m;
                 }
             } else if self.initial_front.is_none() {
-                Self::ingress_layer(&mut self.fine[start..end], e, l, &mut shortfall);
+                Self::ingress_layer(&mut self.fine[start..end], e, l);
             }
             start = end;
         }
@@ -1916,6 +1931,14 @@ impl Frost {
         );
         let flux = if temp.abs() < 0.01 { 0. } else { temp / r };
         let branch = Self::select_frost_branch(flux, q, flux + q, depth);
+        // Ponded water can freeze before a soil front forms. D6 thaws
+        // that isolated ice from above. There is no lower front to heat.
+        let surface_only = super::DISTRIBUTED
+            && branch == 0.
+            && depth.frdp == 0.
+            && self.fine[0].slsic_m >= ACTIVE_SURFACE_ICE_M
+            && flux > WB11_ZERO_THRESHOLD;
+        let branch = if surface_only { 3. } else { branch };
         if branch == 1. || branch == 2. {
             Self::freeze_fine_front_with_resistance_feedback(
                 &mut self.fine,
@@ -1946,7 +1969,7 @@ impl Frost {
                 self.controls.ksoilf as Depth,
                 &mut self.ponded,
             );
-        if branch >= 2. && !thawed_through {
+        if !surface_only && branch >= 2. && !thawed_through {
             Self::thaw_fine_bottom_with_resistance_feedback(
                 &mut self.fine,
                 &mut self.exchange,
@@ -2829,6 +2852,95 @@ impl Saxton {
             33. - (33. - self.entry) * (theta - self.fc) / (self.por - self.fc)
         };
         -p / 10.
+    }
+}
+
+#[cfg(test)]
+mod withdrawal_tests {
+    use super::*;
+
+    #[test]
+    fn dry_tail_collects_only_open_liquid_after_the_reserve() {
+        // Binary fractions make the dry-point boundary exact at both precisions.
+        // Two donors above a dry cell, one half frozen and one fully open.
+        let mut layer = [FrostLayerWaterState {
+            dg_m: 0.5,
+            thetdr: 0.125,
+            fine_layer_count: 4,
+            ..Default::default()
+        }];
+        layer[0].saxton.fc = 0.5;
+        for target in [0., 0.001, 0.015625, 0.03125, 0.04] {
+            let mut fine = [0.375, 0.375, 0.125, 0.125].map(|slsw_theta| FrostFineLayerState {
+                fine_layer_thickness_m: 0.125,
+                slsw_theta,
+                ..Default::default()
+            });
+            fine[0].slfsd_m = 0.0625;
+            fine[0].slsic_m = 0.015625;
+            fine[3].slfsd_m = 0.125;
+            fine[3].slsic_m = 0.03125;
+            let mut exchange = [FrostLayerExchangeState {
+                nwfrzz_m: 0.00390625,
+                ..Default::default()
+            }];
+            Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layer);
+            exchange[0].st_m = target;
+            Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0]);
+            let liquid =
+                (fine[0].slsw_theta - 0.125) * 0.0625 + (fine[1].slsw_theta - 0.125) * 0.125;
+            assert!((liquid - target).abs() <= Depth::EPSILON * layer[0].dg_m);
+            assert_eq!(exchange[0].nwfrzz_m, 0.);
+            assert_eq!(fine[0].slsic_m, 0.015625);
+            assert_eq!(fine[3].slsic_m, 0.03125);
+            assert!(fine.iter().all(|f| f.slsw_theta >= layer[0].thetdr));
+            assert_eq!(fine[2].slsw_theta, 0.125);
+        }
+    }
+
+    #[test]
+    fn niwot_withdrawal_stays_in_layer_three() {
+        // OFE 1, 1980-12-14. See the full profile in the N4 frost investigation.
+        let mut layer = [FrostLayerWaterState {
+            dg_m: 0.20000000298023224,
+            thetdr: 0.026943881064653397,
+            fine_layer_count: 10,
+            ..Default::default()
+        }];
+        layer[0].saxton.fc = 0.1404043652819259;
+        let mut fine = [
+            0.04305307487682013,
+            0.026950830751807466,
+            0.02695079575256767,
+            0.026950795746229425,
+            0.026950795739897608,
+            0.026950795733562252,
+            0.026950795727217963,
+            0.026950795720862043,
+            0.026950795714494494,
+            0.026950795484616995,
+        ]
+        .map(|slsw_theta| FrostFineLayerState {
+            fine_layer_thickness_m: layer[0].dg_m / 10.,
+            slsw_theta,
+            ..Default::default()
+        });
+        let target = 0.00031071223221992535;
+        let mut exchange = [FrostLayerExchangeState {
+            yst_m: 0.0003234292168503125,
+            st_m: target,
+            ..Default::default()
+        }];
+        Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0]);
+        Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layer);
+        let returned = exchange[0].st_m;
+        let scale = layer[0].dg_m * layer[0].thetdr + target;
+        assert!(
+            (returned - target).abs() <= fine.len() as Depth * Depth::EPSILON * scale,
+            "target {target}, returned {returned}"
+        );
+        assert!(fine.iter().all(|f| f.slsw_theta >= layer[0].thetdr));
+        assert_eq!(exchange[0].nwfrzz_m, 0.);
     }
 }
 
@@ -3878,7 +3990,7 @@ mod tests {
                 for cell in &cells {
                     assert!((cell.slsw_theta - (0.25 + (reserve - retained) / open)).abs() < 1e-7);
                 }
-                Frost::ingress_layer(&mut cells, &mut exchange[0], &water[0], &mut 0.);
+                Frost::ingress_layer(&mut cells, &mut exchange[0], &water[0]);
             }
         }
     }
@@ -4004,7 +4116,7 @@ mod tests {
             assert!((exchange[0].soil_water_m - open * 0.25).abs() < 1e-9);
             assert!((exchange[0].st_m - open * 0.15).abs() < 1e-9);
             exchange[0].st_m += delta;
-            Frost::ingress_layer(&mut fine, &mut exchange[0], &layers[0], &mut 0.);
+            Frost::ingress_layer(&mut fine, &mut exchange[0], &layers[0]);
             Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layers);
             assert!((exchange[0].soil_water_m - (open * 0.25 + delta)).abs() < 1e-9);
             assert!((exchange[0].st_m - (open * 0.15 + delta)).abs() < 1e-9);
@@ -4055,7 +4167,7 @@ mod tests {
             let initial = exchange[0].st_m;
             let target = initial + delta;
             exchange[0].st_m = target;
-            Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0], &mut 0.);
+            Frost::ingress_layer(&mut fine, &mut exchange[0], &layer[0]);
             Frost::aggregate_active_layers_from_fine_state(&mut fine, &mut exchange, &mut layer);
             let returned = exchange[0].st_m;
             assert!(
@@ -5443,4 +5555,128 @@ fn partial_freeze_then_thaw_returns_the_same_water() {
     );
     assert_eq!(fine[0].slsic_m + held, 0.);
     assert!((fine[0].slsw_theta - 0.25).abs() <= Depth::EPSILON);
+}
+
+#[test]
+fn isolated_pond_ice_thaws_from_above_only_in_distributed_mode() {
+    use openwepp_input_contract::parsers::{climate, frost, soil};
+    let profile = soil::parse_soil(
+        include_str!("../../examples/delicate-game/p1.sol"),
+        soil::SoilParserOptions {
+            mode: soil::ParserMode::Compatibility,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let column = Column::new(&profile, 0, true).unwrap();
+    let remaining = |lower| {
+        let mut f = Frost::new(
+            &column,
+            &climate::ClimateMonthlyStats {
+                obmaxt: [8.; 12],
+                obmint: [-2.; 12],
+                radave: [0.; 12],
+                obrain: [0.; 12],
+            },
+            FrostParseOutput::defaults_for_missing_file(frost::ParseMode::Compatibility),
+        );
+        f.curve.annual_mean_c = lower;
+        f.curve.amplitude_c = 0.;
+        f.fine[0].slsic_m = 0.002;
+        f.fine[0].slsw_theta = 0.2;
+        assert_eq!(f.front_depths().frdp, 0.);
+        let stock = |f: &Frost| {
+            f.ponded
+                + f.bottom_water
+                + f.fine
+                    .iter()
+                    .map(|cell| {
+                        cell.slsic_m
+                            + cell.slsw_theta * (cell.fine_layer_thickness_m - cell.slfsd_m)
+                    })
+                    .sum::<Depth>()
+        };
+        let opening = stock(&f);
+        f.hour(41, 10., 10., 2., 0.8, 2., 0.2, 0.01, 0.1, 0., 0., 100.);
+        assert_eq!(f.front_depths().frdp, 0.);
+        assert!(
+            (stock(&f) - opening).abs() <= f.fine.len() as Depth * Depth::EPSILON * opening,
+            "opening={opening} closing={}",
+            stock(&f)
+        );
+        f.fine[0].slsic_m
+    };
+    let ice = remaining(0.);
+    assert_eq!(ice, remaining(10.));
+    if super::DISTRIBUTED {
+        assert!(ice > 0. && ice < 0.002);
+    } else {
+        assert_eq!(ice, 0.002);
+    }
+}
+
+#[test]
+fn blackwood_44_refreeze_displaces_liquid_only_into_open_pores() {
+    // 1994-01-12, OFE 11, sixth hour. Pond freezing has already supplied ice
+    // to a thin surface front. The remaining cooling closes this cell.
+    let dz = 0.010000000149011612;
+    let depth = 0.0009253497544653867;
+    let ice = 0.005741366229887615 + 0.0008648452171964587;
+    let theta = 0.6232961138780762;
+    let frozen = 0.0067201605836754675 - ice;
+    let displaced = theta * (dz - depth) - frozen;
+    let energy = frozen * FROST_RUNTIME_LATENT_HEAT_WATER_J_M3;
+    let layer = FrostLayerWaterState {
+        dg_m: 0.1,
+        thetdr: 0.1,
+        upper_limit_m: 0.04,
+        ..Default::default()
+    };
+    let donor = FrostFineLayerState {
+        layer_index: 1,
+        fine_layer_thickness_m: dz,
+        slfsd_m: depth,
+        fgfrst: 3.,
+        slsic_m: ice,
+        slsw_theta: theta,
+        ..Default::default()
+    };
+    let cell = |frozen| FrostFineLayerState {
+        layer_index: 1,
+        fine_layer_thickness_m: dz,
+        slfsd_m: frozen,
+        slsic_m: 0.3 * frozen,
+        slsw_theta: 0.2,
+        ..Default::default()
+    };
+    let storage = |cells: &[FrostFineLayerState]| {
+        cells
+            .iter()
+            .map(|c| c.slsic_m + c.slsw_theta * (dz - c.slfsd_m))
+            .sum::<Depth>()
+    };
+    for blocked in [dz, dz / 2., 0.] {
+        let mut cells = [donor.clone(), cell(blocked), cell(0.)];
+        let mut held = 0.001;
+        let before = storage(&cells) + held;
+        let result = Frost::freeze_fine_front_step(
+            &mut cells,
+            std::slice::from_ref(&layer),
+            energy,
+            &mut held,
+        );
+        assert_eq!(result, (0., true));
+        assert_eq!(cells[0].slfsd_m, dz);
+        let tol = 8. * Depth::EPSILON * before;
+        assert!((storage(&cells) + held - before).abs() <= tol);
+        assert!((cells[0].slsic_m - ice - frozen).abs() <= tol);
+        let first = 0.3 * (dz - blocked);
+        let second = (displaced - first).min(0.3 * dz);
+        assert!(((cells[1].slsw_theta - 0.2) * (dz - blocked) - first).abs() <= tol);
+        if blocked == dz {
+            assert_eq!(cells[1].slsw_theta, 0.2);
+        }
+        assert!(((cells[2].slsw_theta - 0.2) * dz - second).abs() <= tol);
+        assert!((held - 0.001 - (displaced - first - second)).abs() <= tol);
+    }
 }

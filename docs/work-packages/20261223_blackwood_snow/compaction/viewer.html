@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackwood · Hourly snow compaction and ice temperature</title>
+<meta name="wepp-study" content="25 December 2026 · Forest f0766a25 + scratch compaction · CLIGEN b63800b · Four SNOTEL stations · Water years 1983–2025">
+<style>@@THEME@@
+@@STYLE@@
+.cold{color:#72488c}.cold:before{border-top-style:dotted}.melt{color:#266897}.melt:before{border-top-style:dashed}
+#values{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 20px}
+#values div,#heatValues{background:#f1f6f6;border-radius:5px;padding:8px 12px;font-size:12px}
+#values strong{display:block;font-size:18px}
+#heat svg{width:100%;display:block;cursor:crosshair;touch-action:pan-y}
+#heatValues{margin:10px 0}.controls{margin:15px 0}section p{margin:8px 0}
+#day{min-width:40px}.cursor output{font-weight:650;white-space:nowrap}
+#legend{margin-bottom:2px}.key.embedded:before{border-top-style:solid}
+#topline{font-weight:600;color:#245260}
+@media(max-width:640px){.controls>label{flex:1 1 43%;min-width:0}.controls select{font-size:12px;padding:4px}.controls label:first-child{flex-basis:60%}.controls label:nth-child(2){flex-basis:27%}#values{grid-template-columns:repeat(3,1fr);gap:5px}#values div{padding:6px}#values strong{font-size:14px}}
+</style></head>
+<body>
+<div class="mast"><nav class="wrap"><a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span><a href="#scores">43 winters</a><a href="#settling">Settling</a><a href="README.md">Methods</a></nav></div>
+<main class="wrap">
+<div class="kicker">Snow physics experiment &nbsp; / &nbsp; Sierra Nevada &nbsp; / &nbsp; 25 December 2026</div>
+<h1>How fast should a snowpack settle?</h1>
+<p class="lead">Replacing the 250 kg/m³ cutoff with hourly relaxation reduced mean absolute depth error from 49 to 38 cm when we tracked ice temperature. A fixed 500 kg/m³ limit reduced it to 19 cm. All four treatments gave the same SWE with immediate drainage.</p>
+<p class="note">Four stations · 24 water years with depth observations · Smoothed daily temperatures · Harder–Pomeroy · Distributed hydrology · Water years 1983–2025</p>
+<section>
+<div class="bar"><h2>Follow a winter</h2><button id="export" disabled>Daily CSV ↓</button></div>
+<div class="controls">
+<label>Station<select id="site"></select></label>
+<label>Water year<select id="year"></select></label>
+<label>Phase<select id="phase"><option value="hp">Harder–Pomeroy</option><option value="rst">RST −1.5 °C</option></select></label>
+<label>Air temperature<select id="air"><option value="daily">Smoothed daily</option><option value="embedded">Bounded ERA5-Land</option></select></label>
+<label>Liquid drainage<select id="arm"><option value="zero">Immediate</option><option value="pore">1% pore storage</option></select></label>
+<label>Measure<select id="metric"><option value="1">Depth · m</option><option value="0">SWE · mm</option><option value="2">Density · kg/m³</option></select></label>
+</div>
+<div class="legend" id="legend"></div>
+<div id="plot"></div>
+<div class="cursor"><output id="date" for="day"></output><input type="range" min="0" id="day" aria-label="Day in selected water year"><button id="peak">SWE peak</button></div>
+<div id="values" aria-live="polite"></div>
+<h3>Tracked pack · Ice temperature at day close (°C)</h3>
+<div id="heat"></div><div id="heatValues"></div>
+<p id="info" class="note"></p>
+<p class="note">Both charts share the date cursor. No ice temperature is observed here. The lower chart follows simulated bulk ice. A blank segment indicates no ice at day close. The daily melt amount is computed by Forest independently of the temperature diagnostic.</p>
+</section>
+<section id="scores">
+<div class="bar"><h2>What changes across 43 winters?</h2><label class="choice">Scores for<select id="scope"><option value="all">Four stations</option><option value="site">Selected station</option></select></label></div>
+<p id="topline"></p>
+<div class="overflow"><table><thead><tr><th>Settling law</th><th>Depth MAE · m</th><th>Depth bias · m</th><th>SWE MAE · mm</th><th>Peak bias · mm</th><th>First zero lag · d</th></tr></thead><tbody id="table"></tbody></table></div>
+<p class="note">MAE is mean absolute error. Bias and lag are simulation minus observation. The four-station result weights station scores equally. First zero follows each series’ own first annual maximum.</p>
+<h3>Density error through winter · kg/m³</h3>
+<div class="overflow"><table><thead><tr><th>Month</th><th>250 cutoff</th><th>300 limit</th><th>500 limit</th><th>Tracked ice</th></tr></thead><tbody id="months"></tbody></table></div>
+<p class="note">Median difference between modeled and observed SWE divided by depth, using shared snow days. Four-station summaries average station medians. Shallow readings and different sensor footprints affect this comparison.</p>
+<h3>How often does the model melt snow while the pack is cold?</h3>
+<div class="overflow"><table><thead><tr><th>Tracked pack</th><th>Mean opening °C</th><th>Time at melt point¹</th><th>Melt while cold²</th><th>Cold with liquid³</th></tr></thead><tbody id="thermal"></tbody></table></div>
+<p class="note">¹ Fraction of hours with opening ice spent at 0 °C under positive air forcing. ² Fraction of melt water produced while the estimated bulk remained below 0 °C after heat exchange. ³ Fraction of liquid-bearing closing hours with cold ice. Pooled across the selected stations.</p>
+</section>
+<section id="settling">
+<div class="bar"><h2>What happened at Palisades Tahoe?</h2><button id="jump">Show February 26, 2019</button></div>
+<p>At hour 20, the previous experiment placed the distributed and standard packs just above and below the 250 kg/m³ cutoff. Standard alone compacted by 30.64 mm. With exponential relaxation both packs settle gradually.</p>
+<div class="overflow"><table><thead><tr><th>2019 · hour 20</th><th>Distributed loss · mm</th><th>Standard loss · mm</th><th>March 2 release gap · mm</th></tr></thead><tbody id="pair"></tbody></table></div>
+<p class="note">Smoothed daily air · Harder–Pomeroy · 1% pore volume. February 26 depth loss and absolute March 2 hour 16 liquid release difference from the continuous histories. Each treatment has its own entering pack.</p>
+</section>
+<section>
+<h2>How to interpret these experiments</h2>
+<div class="methods">
+<div><h3>Two limits and a tracked temperature</h3><p>Both fixed limits follow a 200-hour exponential approach to density. The tracked pack uses 300 kg/m³ while cold and 500 kg/m³ for time at the melting point under positive air forcing. A fixed limit is a sensitivity test. Real snow changes temperature and load.</p></div>
+<div><h3>What remains unresolved</h3><p>The diagnostic conducts heat from hourly air into one ice layer and mixes fresh snow. It omits surface radiation, rain heat, refreezing and ground heat. Surface melt can occur above colder snow. A bulk temperature alone cannot validate or veto melt. When ice starts at 0 °C, the tracked law still switches between rates as air passes zero. The daily melt gate remains in every run.</p></div>
+</div>
+<p class="note">Forest f0766a25 plus experimental builds · CLIGEN b63800b · Common single-OFE plot · 1980–2025 histories · S12 precipitation ×1.20 · No basin routing or refitting</p>
+<a href="README.md">Reproduction and evidence</a> · <a href="../storage/storage.html">Earlier drainage comparison</a> · <a href="../package.md">Work package</a>
+</section></main>
+<script>
+"use strict";
+const sites = @@SITES@@,
+  records = @@DATA@@,
+  scores = @@METRICS@@,
+  monthly = @@MONTHLY@@,
+  heat = @@HEAT@@,
+  pair = @@PAIR@@;
+const el = (id) => document.getElementById(id),
+  get = (id) => el(id).value,
+  put = (id, v) => (el(id).innerHTML = v);
+const arms = ["cutoff", "cold", "melt", "tracked"],
+  labels = ["SNOTEL", "250 cutoff", "300 limit", "500 limit", "Tracked ice"];
+const colors = ["#26343c", "#ab4606", "#72488c", "#266897", "#00745d"],
+  dash = ["", "9 5", "2 5", "10 4 2 4", ""],
+  classes = ["obs", "daily", "cold", "melt", "embedded"];
+const fmt = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : "—");
+const when = (j) =>
+  new Date(Date.UTC(+get("year") - 1, 9, 1 + j)).toISOString().slice(0, 10);
+const opt = (v, t) => '<option value="' + v + '">' + t + "</option>";
+const row = (a) =>
+  "<tr>" + a.map((x) => "<td>" + x + "</td>").join("") + "</tr>";
+const key = () => get("phase") + "-" + get("air");
+put("site", [848, 809, 724, 784].map((i) => opt(i, sites[i])).join(""));
+put(
+  "year",
+  Array.from({ length: 43 }, (_, j) => opt(2025 - j, 2025 - j)).join(""),
+);
+el("year").value = "2022";
+put(
+  "pair",
+  pair
+    .map((a, i) =>
+      row([labels[i + 1], fmt(a[0], 4), fmt(a[1], 4), fmt(a[2], 6)]),
+    )
+    .join(""),
+);
+let days,
+  idx = 203,
+  loaded = "",
+  gen = 0,
+  all,
+  unit,
+  field,
+  left,
+  right;
+function cursor(j) {
+  if (!days) return;
+  idx = Math.max(0, Math.min(j, days.length - 1));
+  el("day").value = idx;
+  el("date").textContent = when(idx);
+  document
+    .querySelectorAll(".pointer")
+    .forEach((p) =>
+      p.setAttribute(
+        "transform",
+        "translate(" +
+          (left + ((right - left) * idx) / (days.length - 1)) +
+          " 0)",
+      ),
+    );
+  const a = days[idx];
+  put(
+    "values",
+    labels
+      .map(
+        (name, i) =>
+          '<div class="' +
+          classes[i] +
+          '">' +
+          name +
+          "<strong>" +
+          fmt(a[i * 3 + field], field === 1 ? 3 : 1) +
+          " " +
+          unit +
+          "</strong></div>",
+      )
+      .join(""),
+  );
+  el("heatValues").textContent =
+    "Bulk ice " +
+    fmt(a[15]) +
+    " °C   ·   Cold content " +
+    fmt(a[16], 3) +
+    " MJ/m²   ·   Time at melt point " +
+    fmt(a[17]) +
+    " h   ·   Melt " +
+    fmt(a[18]) +
+    " mm";
+}
+function plot(id, fields) {
+  const w = el(id).clientWidth,
+    h = id === "heat" ? 150 : w < 560 ? 240 : 305,
+    base = h - 25;
+  left = 47;
+  right = w - 10;
+  const values = days
+    .flatMap((a) => fields.map((f) => a[f]))
+    .filter(Number.isFinite);
+  const isHeat = id === "heat",
+    max = Math.max(0.001, ...values.map(Math.abs)),
+    parts = isHeat ? 2 : 4;
+  const power = 10 ** Math.floor(Math.log10(max / parts)),
+    step = Math.ceil(max / parts / power) * power;
+  const x = (j) => left + ((right - left) * j) / (days.length - 1),
+    y = (v) =>
+      isHeat
+        ? 12 - (v * (base - 12)) / (step * parts)
+        : base - (v * (base - 12)) / (step * parts);
+  let s =
+    '<svg role="img" aria-label="' +
+    (isHeat
+      ? "Tracked ice temperature"
+      : el("metric").selectedOptions[0].text) +
+    " for " +
+    sites[get("site")] +
+    " " +
+    get("year") +
+    '" viewBox="0 0 ' +
+    w +
+    " " +
+    h +
+    '">';
+  for (let k = 0; k <= parts; k++) {
+    const v = k * step * (isHeat ? -1 : 1),
+      py = y(v);
+    s +=
+      '<path stroke="#dce5e6" d="M' +
+      left +
+      " " +
+      py +
+      "H" +
+      right +
+      '"/><text x="' +
+      (left - 6) +
+      '" y="' +
+      (py + 4) +
+      '" text-anchor="end">' +
+      Number(v.toPrecision(4)) +
+      "</text>";
+  }
+  days.forEach((a, j) => {
+    const d = when(j);
+    if (d.endsWith("-01") && (w > 550 || +d.slice(5, 7) % 2 === 0))
+      s +=
+        '<text x="' +
+        x(j) +
+        '" y="' +
+        (h - 6) +
+        '" text-anchor="middle">' +
+        new Date(d).toLocaleString("en", { month: "short", timeZone: "UTC" }) +
+        "</text>";
+  });
+  for (const i of isHeat ? [0] : [1, 2, 3, 4, 0]) {
+    const f = fields[i];
+    const path = days
+      .map((a, j) =>
+        a[f] == null
+          ? ""
+          : (days[j - 1]?.[f] == null ? "M" : "L") +
+            x(j).toFixed(2) +
+            " " +
+            y(a[f]).toFixed(2),
+      )
+      .join("");
+    s +=
+      '<path fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="' +
+      colors[isHeat ? 4 : i] +
+      '" stroke-width="' +
+      (i === 0 ? 2.4 : 2) +
+      '" stroke-dasharray="' +
+      dash[i] +
+      '" d="' +
+      path +
+      '"/>';
+  }
+  put(
+    id,
+    s +
+      '<path class="pointer" d="M0 6V' +
+      base +
+      '" stroke="#62757c" stroke-dasharray="3 3"/></svg>',
+  );
+}
+function summary() {
+  const match = (a) =>
+    a.case === key() &&
+    a.arm === get("arm") &&
+    (get("scope") === "all" || a.site == get("site"));
+  el("topline").textContent = [
+    get("scope") === "all" ? "Four stations" : sites[get("site")],
+    ...["phase", "air", "arm"].map((i) => el(i).selectedOptions[0].text),
+  ].join(" · ");
+  put(
+    "table",
+    arms
+      .map((law, i) => {
+        const subset = scores.filter((a) => match(a) && a.law === law);
+        return row([
+          labels[i + 1],
+          ...["depth_mae_m", "depth_bias_m", "mae", "peak_bias", "out_lag"].map(
+            (k) =>
+              fmt(
+                subset.reduce((s, a) => s + a[k], 0) / subset.length,
+                k.startsWith("depth") ? 3 : 1,
+              ),
+          ),
+        ]);
+      })
+      .join(""),
+  );
+  put("months", ["January","February","March","April","May"].map((month,i) =>
+    row([month,...arms.map(law=>{
+      const arr=monthly.filter(a=>match(a)&&a.month===i+1&&a.law===law&&a.median_delta!=null);
+      return fmt(arr.reduce((s,a)=>s+a.median_delta,0)/arr.length,1);
+    })])).join(""));
+  put(
+    "thermal",
+    [3, 4, 5, 0]
+      .map((m, i) => {
+        const subset = heat.filter((a) => match(a) && a.month === m);
+        const sum = (k) => subset.reduce((s, a) => s + a[k], 0),
+          frac = (a, b) =>
+            sum(b) ? fmt((100 * sum(a)) / sum(b), 1) + "%" : "—";
+        return row([
+          ["March", "April", "May", "Full record"][i],
+          fmt(
+            subset.reduce((s, a) => s + a.mean_ice_c * a.pack_h, 0) /
+              sum("pack_h"),
+          ),
+          frac("warm_h", "pack_h"),
+          frac("cold_melt_mm", "melt_mm"),
+          frac("cold_liquid_h", "liquid_h"),
+        ]);
+      })
+      .join(""),
+  );
+}
+function draw() {
+  if (!days) return;
+  field = +get("metric");
+  unit = ["mm", "m", "kg/m³"][field];
+  put(
+    "legend",
+    labels
+      .map((t, i) => '<span class="key ' + classes[i] + '">' + t + "</span>")
+      .join("") +
+      '<span id="tag">' +
+      unit +
+      "</span>",
+  );
+  el("info").textContent = [
+    "SWE includes retained water. With immediate drainage the model curves can coincide.",
+    "Depth is shown where reported. Blank observation periods are unavailable.",
+    "Density is SWE divided by depth on positive depth days. Shallow snow and differences between instrument footprints can distort this ratio.",
+  ][field];
+  el("day").max = days.length - 1;
+  plot(
+    "plot",
+    labels.map((_, i) => 3 * i + field),
+  );
+  plot("heat", [15]);
+  cursor(idx);
+  summary();
+}
+async function refresh() {
+  const ticket = ++gen;
+  const id = [get("site"), key(), get("arm")].join("-");
+  el("export").disabled = true;
+  if (id !== loaded) {
+    const bytes = Uint8Array.from(atob(records[id]), (ch) => ch.charCodeAt(0));
+    const stream = new Blob([bytes])
+      .stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+    const values = await new Response(stream).json();
+    if (ticket !== gen) return;
+    all = values;
+    loaded = id;
+  }
+  const start = (Date.parse(when(0)) - Date.UTC(1982, 9, 1)) / 86400000;
+  days = all.slice(
+    start,
+    start + (Date.UTC(+get("year"), 9, 1) - Date.parse(when(0))) / 86400000,
+  );
+  draw();
+  el("export").disabled = false;
+}
+for (const id of ["site", "year", "arm", "air", "phase", "metric", "scope"])
+  el(id).onchange = refresh;
+el("day").oninput = () => cursor(+get("day"));
+for (const id of ["plot", "heat"])
+  el(id).onpointermove = el(id).onpointerdown = (e) =>
+    cursor(
+      Math.round(
+        ((e.clientX - el(id).getBoundingClientRect().left - left) /
+          (right - left)) *
+          (days.length - 1),
+      ),
+    );
+el("peak").onclick = () =>
+  cursor(days.findIndex((a) => a[0] === Math.max(...days.map((b) => b[0]))));
+el("jump").onclick = async () => {
+  for (const [k, v] of Object.entries({
+    year: 2019,
+    site: 784,
+    metric: 1,
+    arm: "pore",
+    phase: "hp",
+    air: "daily",
+  }))
+    el(k).value = v;
+  await refresh();
+  cursor(days.findIndex((_, j) => when(j) === "2019-02-26"));
+  el("day").focus();
+  el("legend").scrollIntoView();
+};
+el("export").onclick = () => {
+  const head = [
+    "date",
+    ...["obs", ...arms].flatMap((a) =>
+      ["swe_mm", "depth_m", "density_kg_m3"].map((f) => a + "_" + f),
+    ),
+    "tracked_ice_c",
+    "tracked_cold_mj_m2",
+    "tracked_warm_h",
+    "tracked_melt_mm",
+  ];
+  const csv = [head, ...days.map((a, j) => [when(j), ...a])]
+    .map((r) => r.join(","))
+    .join("\n");
+  const a = document.createElement("a");
+  a.download = loaded + "-" + get("year") + ".csv";
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+window.addEventListener("resize", draw);
+refresh().catch((e) => {
+  el("info").textContent =
+    "Loading failed. Open this file in a browser with gzip DecompressionStream support.";
+  throw e;
+});
+</script></body></html>

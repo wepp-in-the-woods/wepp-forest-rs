@@ -3,45 +3,63 @@ use std::process::Command;
 
 #[test]
 fn carries_snow_and_soil_across_years_from_run_control() {
-    let deck = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/examples/delicate-game/p1.run.toml"
-    );
-    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
-        .args(["run", deck])
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let csv = String::from_utf8(output.stdout).unwrap();
-    let mut rows = 0;
-    for (i, line) in csv.lines().skip(1).enumerate() {
-        let r: Vec<f64> = line.split(',').map(|v| v.parse().unwrap()).collect();
-        assert!(r.iter().all(|v| v.is_finite()));
-        assert_eq!(&r[..3], &[1., (i / 365 + 1) as f64, (i % 365 + 1) as f64]);
-        assert_eq!(r[4], 0.);
-        let stocks = match i {
-            0 => Some((4.30, 70.86)),
-            // Stocks after placing winter precipitation in the receiving hours.
-            364 => Some((6.87, 15.80)),
-            365 => Some((9.87, 15.59)),
-            729 => Some((2.30, 17.05)),
-            730 => Some((2.30, 16.46)),
-            1094 => Some((0., 20.27)),
-            _ => None,
-        };
-        if let Some((snow, soil)) = stocks {
-            assert!(
-                (r[5] - snow).abs() <= 0.00501 && (r[7] - soil).abs() <= 0.00501,
-                "{line}"
-            );
-        }
-        rows += 1;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let source = std::path::Path::new("examples/delicate-game");
+    for name in ["p1.man", "p1.sol", "p1.slp", "p1.cli", "pmetpara.txt"] {
+        std::fs::copy(source.join(name), dir.join(name)).unwrap();
     }
-    assert_eq!(rows, 1095);
+    let deck = dir.join("p1.run.toml");
+    let base = std::fs::read_to_string(source.join("p1.run.toml")).unwrap();
+    for legacy in [true, false] {
+        let text = if legacy {
+            base.replace("[inputs]", "[inputs]\nhourly_temperature='legacy_hrtmp'")
+        } else {
+            base.clone()
+        };
+        std::fs::write(&deck, text).unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+            .arg("run")
+            .arg(&deck)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let csv = String::from_utf8(output.stdout).unwrap();
+        let mut rows = 0;
+        for (i, line) in csv.lines().skip(1).enumerate() {
+            let r: Vec<f64> = line.split(',').map(|v| v.parse().unwrap()).collect();
+            assert!(r.iter().all(|v| v.is_finite()));
+            assert_eq!(&r[..3], &[1., (i / 365 + 1) as f64, (i % 365 + 1) as f64]);
+            assert_eq!(r[4], 0.);
+            let stocks = match i {
+                0 => Some((4.30, 70.86)),
+                // Stocks after placing winter precipitation in the receiving hours.
+                364 if !legacy => Some((7.26, 16.14)),
+                365 if !legacy => Some((10.26, 15.90)),
+                729 if !legacy => Some((2.30, 17.03)),
+                730 if !legacy => Some((2.30, 16.44)),
+                1094 if !legacy => Some((0.07, 20.12)),
+                364 => Some((6.87, 15.80)),
+                365 => Some((9.87, 15.59)),
+                729 => Some((2.30, 17.05)),
+                730 => Some((2.30, 16.46)),
+                1094 => Some((0., 20.27)),
+                _ => None,
+            };
+            if let Some((snow, soil)) = stocks {
+                assert!(
+                    (r[5] - snow).abs() <= 0.00501 && (r[7] - soil).abs() <= 0.00501,
+                    "{line}"
+                );
+            }
+            rows += 1;
+        }
+        assert_eq!(rows, 1095);
+    }
 }
 
 #[test]
@@ -200,6 +218,27 @@ fn forcing_validation_ends_with_the_requested_calendar_year() {
     assert_eq!(short.stdout.iter().filter(|&&b| b == b'\n').count(), 731);
     assert!(!full.status.success());
     assert!(String::from_utf8_lossy(&full.stderr).contains("tdpt=NaN"));
+}
+
+#[test]
+fn smoothed_reports_reversed_daily_bounds_before_simulation() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("mccall.run.toml");
+    let deck = include_str!("fixtures/run-files/mccall.run.toml")
+        .replace("hourly_temperature = \"legacy_hrtmp\"", "")
+        .replace("../../../", concat!(env!("CARGO_MANIFEST_DIR"), "/"));
+    std::fs::write(&path, deck).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
+        .arg("run")
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let message = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        message.contains("1-12-03: Tmin -1.3 C exceeds Tmax -1.4 C"),
+        "{message}"
+    );
 }
 
 #[test]

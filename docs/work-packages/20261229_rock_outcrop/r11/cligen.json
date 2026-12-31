@@ -1,0 +1,25 @@
+{
+  "schema": "cligen-binary-release-metadata-v1",
+  "binary_name": "cligen",
+  "binary_role": "climate",
+  "source_commit": "b63800b2508e8d12de19f2d2cb5185458393a43f",
+  "release_tag": "6.0.1",
+  "sha256": "625e071be560537bb0e0818a29b5b4775ad531783b71af0fa9669107bc7ababe",
+  "validation": {
+    "status": "candidate"
+  },
+  "capabilities_sha256": "a585ae002e2bc49f0747194cd523eea52274fb0a7c946ab63d19a9549f4e2cdb",
+  "features": {
+    "profiles": {
+      "observed_parquet_v1": 2,
+      "observed_hourly_parquet_v1": 3
+    },
+    "humidity_input_methods": [
+      "melodist_h4_v1",
+      "daily_vp_v1"
+    ],
+    "hourly_variable": "air_temperature",
+    "hourly_method": "bounded_smooth_v1",
+    "clock": "utc_hour_start_fixed_local_offset"
+  }
+}

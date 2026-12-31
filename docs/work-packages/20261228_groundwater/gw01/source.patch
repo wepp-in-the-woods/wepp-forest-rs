@@ -1,0 +1,125 @@
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -1054,6 +1054,12 @@
+         for x in &mut h { x.base *= p; }
+         let admitted_base = original * p;
+         held.push(held_base);
++        if let Some(stock) = state.loose.as_mut() {
++            let reach = 602 + index;
++            stock.gw = (matches!(reach,739|759|821|916)
++                && matches!((d.year,j),(1982,297..=300)|(1986,44..=53|65..=70|144..=156)))
++                .then_some((reach,d.year as i32,j));
++        }
+         jobs.push(Job {
+             index,
+             state,
+--- a/src/channel_r3.rs
++++ b/src/channel_r3.rs
+@@ -92,7 +92,7 @@
+     base: f64,
+     demand: f64,
+     minimum: f64,
+-    initial: f64,
++    pub(super) initial: f64,
+     coeff: [(f64, f64); C],
+     local: [f64; C],
+     mix: [f64; C],
+@@ -317,6 +317,10 @@
+                     r.transfer.updates[UPDATES - left] = (pass.min(1.), fraction);
+                 }
+                 let (sent, rejected) = mobile.split(fraction);
++                r.rejected.add(rejected.stored());
++                r.settled.add(held[k]);
++                r.new_dep += new * (1. - local[k]);
++                r.recycle.add(released.scale(1. - local[k]));
+                 retained.add(rejected.stored());
+                 dep.add(released.scale(1. - local[k]));
+                 dep.add(rejected.stored());
+--- a/src/channel_storage.rs
++++ b/src/channel_storage.rs
+@@ -128,6 +128,10 @@
+
+ #[derive(Default, Clone, Copy)]
+ struct ExchangeRow {
++    rejected: Stored,
++    settled: Stored,
++    new_dep: f64,
++    recycle: Stored,
+     transfer: Transfer,
+     fresh: f64,
+     released: Stored,
+@@ -155,6 +159,7 @@
+     [Load; C]: Default,
+     [Stored; C]: Default,
+ {
++    pub(in crate::channel) gw: Option<(usize,i32,u16)>,
+     pub(in crate::channel) trace_pollutants: bool,
+     pub(in crate::channel) sources: Option<attribution::Sources>,
+     loose: [Stored; C],
+@@ -296,6 +301,66 @@
+             moving
+         });
+         let mut rows = [ExchangeRow::default(); 5];
++        if let Some((id,y,j)) = stock.gw {
++            use std::io::Write;
++            use std::sync::{Mutex,OnceLock};
++            type Anchor = (Stored,Load,Load,f64);
++            type Key = (usize,i32,u16,usize,usize);
++            static MAP: OnceLock<std::collections::HashMap<Key,Anchor>> = OnceLock::new();
++            static FILE: OnceLock<Mutex<std::fs::File>> = OnceLock::new();
++            let data = MAP.get_or_init(|| {
++                let mut result = std::collections::HashMap::new();
++                if std::path::Path::new("anchor.csv").exists() {
++                    for row in std::fs::read_to_string("anchor.csv").unwrap().lines() {
++                        let v: Vec<f64> = row.split(',').map(|x|x.parse().unwrap()).collect();
++                        let key = (v[0] as usize,v[1] as i32,v[2] as u16,v[3] as usize,v[4] as usize);
++                        let load = |i:usize| Load{hill:v[i],side:v[i+1],channel:v[i+2],stored_hill:v[i+3],stored_channel:v[i+4]};
++                        assert_eq!(v[5],0.);
++                        assert!(result.insert(key,(Stored{stored_hill:v[6],stored_channel:v[7]},load(8),load(13),v[18])).is_none());
++                    }
++                }
++                result
++            });
++            let file = FILE.get_or_init(||Mutex::new(std::fs::File::create("source.csv").unwrap()));
++            for mode in 0..if data.is_empty(){1}else{3} {
++                let mut shadow = stock.clone();
++                let mut loads = input;
++                if mode > 0 {
++                    for k in 0..5 {
++                        let (bed,susp,load,cut) = data[&(id,y,j,index,k)];
++                        shadow.loose[k]=bed;
++                        shadow.suspended[k]=susp;
++                        shadow.cut_kg=cut;
++                        if mode==2 {loads[k]=load;}
++                    }
++                }
++                let loose=shadow.loose;
++                let start=shadow.cut_kg;
++                let parts:[_;5]=std::array::from_fn(|k| {
++                    let mut supply=shadow.suspended[k];
++                    supply.add(loads[k]);
++                    supply.split(fraction)
++                });
++                let mut trial=[ExchangeRow::default();5];
++                shadow.exchange(&parts.map(|p|p.0),hydraulics,&mut trial)?;
++                let mut stream=file.lock().unwrap();
++                for (k,r) in trial.iter().enumerate() {
++                    write!(stream,"{id},{y},{j},{index},{k},{mode}")?;
++                    let a=shadow.suspended[k];
++                    let b=loads[k];
++                    let l=parts[k].1.stored();
++                    let d=r.outgoing.stored();
++                    for x in [loose[k].stored_hill,loose[k].stored_channel,a.hill,a.side,a.channel,a.stored_hill,a.stored_channel,
++                        b.hill,b.side,b.channel,b.stored_hill,b.stored_channel,start,shadow.cut_kg,hydraulics.map_or(0.,|h|h.initial),
++                        q as f64,r.fresh,r.released.stored_hill,r.released.stored_channel,r.deposited.stored_hill,r.deposited.stored_channel,
++                        r.rejected.stored_hill,r.rejected.stored_channel,r.settled.total(),r.new_dep,r.recycle.total(),
++                        d.stored_hill,d.stored_channel,r.closing.stored_hill,r.closing.stored_channel,l.stored_hill,l.stored_channel] {
++                        write!(stream,",{x}")?;
++                    }
++                    writeln!(stream)?;
++                }
++            }
++        }
+         stock.exchange(&through, hydraulics, &mut rows)?;
+         if (stock.trace_pollutants || stock.sources.is_some())
+             && (0..5).any(|k| {

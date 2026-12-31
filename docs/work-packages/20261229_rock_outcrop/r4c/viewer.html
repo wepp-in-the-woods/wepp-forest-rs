@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R4c · 29 Dec 2026 · Forest-RS e6593dd4 and experimental reader · hills babcf255 + R2 · Cedar Map · 1980–2003">
+<title>Cedar Creek · How much memory does clean runoff need?</title>
+<style>
+@@STYLE@@
+header{background:var(--mast);color:white;padding:22px 0 32px}
+main,.wrap{width:min(1110px,94%);margin:auto}
+header h1{text-wrap:balance;font-size:clamp(29px,4vw,42px);line-height:1.12;max-width:850px;margin:26px 0 10px}
+header p{color:#d6e7ed}header a,header a:hover{color:#b8f1e1}
+main{padding:18px 0 50px}p{max-width:96ch}h2{font-size:22px;margin:4px 0 13px}
+section,.card{padding:clamp(14px,2.3vw,25px);background:white;border:1px solid var(--rule);border-radius:9px}
+section{margin-top:16px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card strong{display:block;font-size:29px;color:var(--pine)}.small,.card span{color:var(--muted);font-size:13px}
+.controls,.legend,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.controls{margin:14px 0}label{font-weight:600}label select{margin-left:5px}input{accent-color:var(--pine)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-weight:600}th:first-child{text-align:left}thead{background:#f1f6f6}
+.legend span:first-child{color:var(--amber)}.legend span+span{color:var(--rust)}
+svg{display:block;width:100%;margin-top:10px;cursor:crosshair}
+#year{width:100%;margin:8px 0}#caption{font-weight:650}
+.pair{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px}
+.note{border-left:3px solid var(--pine);padding:6px 14px;background:#f3f9f7}
+select,button{font:inherit;color:var(--ink);background:white;padding:6px 10px;border:1px solid #73949a;border-radius:5px;max-width:100%}
+button{cursor:pointer;font-weight:600}button:hover{background:#ecf6f3}
+.bar{height:17px;background:#f1f4f4}.bar span{display:block;height:100%;background:var(--amber)}
+.bar .compact{background:repeating-linear-gradient(120deg,#006755,#006755 6px,#178977 6px,#178977 9px)}
+.cost{display:grid;align-items:center;grid-template-columns:115px 1fr 90px;gap:8px;font-size:14px}.cost b{text-align:right}
+#chart{min-width:0}.select{color:var(--pine);font-weight:650}details{margin-top:14px}summary{cursor:pointer;font-weight:600}
+@media(max-width:800px){.pair,.cards{grid-template-columns:100%}.card{padding:10px 14px}.card strong{font-size:22px}h2{font-size:19px}th,td{padding:7px}.cost{grid-template-columns:90px 1fr 62px;font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav><strong>CEDAR CREEK &nbsp; / &nbsp; R4c</strong><a href="../r4a/performance.html">Initial profile</a><a href="../r4/cedar.html">Watershed study</a><a href="README.md">Methods and data</a><a href="../package.md">Campaign</a></nav>
+<h1>How much memory does clean runoff need?</h1>
+<p>29 December 2026 · Cedar Map, Oregon · 1980–2003 including initialization<br>Forest-RS e6593dd4 and experimental reader · Hills babcf255 + R2 · HBP 3.0</p>
+<p>Many hills deliver water without sediment. The compact reader keeps the timing of every pulse and represents the five sediment classes as zero after checking the full event. All 371 reaches still route water and can erode their beds.</p>
+</div></header>
+<main>
+<div class="controls"><label>Soil case <select id="arm"><option value="D0">D0 · Intact rock</option><option value="A">A · Historical</option></select></label>
+<span class="small">864 hills · 24 years · Same pass files in each reader comparison</span></div>
+<div class="cards" id="summary" aria-live="polite"></div>
+<section><h2>01 &nbsp; What stays in memory each year</h2>
+<p>Each reader holds one year of decoded hill records. D0 represents fractional rock under existing vegetation and includes revised soil assignments. A uses historical soil assignments. Select a year to compare the two readers for the same physical case.</p>
+<div class="legend"><span>● Original reader</span><span>◆ Compact reader</span><b>Decoded MiB</b></div>
+<div class="pair"><div>
+<div id="chart"></div>
+<label for="year">Calendar year &nbsp; <output id="selected" class="select"></output></label>
+<input type="range" min="1980" max="2003" value="1984" id="year">
+</div><div>
+<div id="yearTable" aria-live="polite"></div>
+<p class="small">Includes the daily rows and event allocations. The decoder temporarily holds a full hill-year. Channel state, overhead and compressed files have separate costs.</p>
+</div></div>
+<p class="note" id="caption"></p>
+</section>
+<section><h2>02 &nbsp; Peak process memory and runtime</h2>
+<p>Annual mode reopens each hill file every year. Read-ahead buffers compressed years in memory to save file opens. The same 4,096 MiB target governs the pass buffers in both modes. Total process memory can exceed that target.</p>
+<div class="controls"><label>Compare <select id="metric"><option value="peak">Peak resident memory (MiB)</option><option value="wall">Elapsed time (s)</option><option value="cpu">CPU time (s)</option><option value="opens">Hill file opens</option></select></label></div>
+<div id="cost" class="cost" aria-live="polite"></div>
+<div class="scroll" tabindex="0" id="timing"></div>
+<p class="small">One local run per combination. Each catchment replay used ten threads. The two soil cases ran concurrently on separate cores. These measurements screen memory and speed. Repeated isolated runs are needed to decide the runtime budget.</p>
+<details><summary>How many years fit at a different memory target?</summary>
+<div class="controls"><label>Pass target <select id="mib"><option>512</option><option>1024</option><option>2048</option><option selected>4096</option></select> MiB</label></div>
+<div id="plan" class="scroll" tabindex="0" aria-live="polite"></div>
+<p class="small">Calculated from the annual blocks. Only 4,096 MiB was measured. The first year comes from validation. Each additional batch costs one extra open per hill. Annual reads always require 24 opens per hill if admitted. The CLI minimum is 512 MiB.</p>
+</details>
+</section>
+<section><h2>03 &nbsp; Where reader time goes</h2>
+<p>During validation the reader checks all 24 years and keeps the first. It later verifies each stored digest and decodes years two through 24 again, even when they are in memory.</p>
+<div id="phases" class="scroll" tabindex="0"></div>
+<p class="small">Separate in-memory diagnostic. Numbers sum elapsed seconds across workers. The two conversion times are alternatives. The compact planner checks eligibility during the initial scan. It can offset the time saved by skipping reductions and copying fewer values.</p>
+</section>
+<section><h2>04 &nbsp; A clean hill pulse can still carry sediment through the channel</h2>
+<p id="clean" aria-live="polite"></p>
+<p>These are simulated totals for days when at least one hill supplied surface water and all hill passes reported zero export. Bed remobilization sums exchanges across all reaches. The same material may settle and move again. Sediment at the gauge can include earlier arrivals and fresh channel erosion.</p>
+<h3>Two examples of hillslope carryover</h3>
+<p>Both D0 examples opened the day with sediment in transit. Neither detached new material that day. The pass reports completed mass, which accounts for carryover, and deposition. Dropping the event would lose that exchange and the water pulse.</p>
+<div id="carry" class="scroll" tabindex="0"></div>
+<p class="note">Across both cases, all 15,147,648 hill-days matched at the routing boundary. The scientific files, channel class ledgers and checkpoint states reproduced the archived runs. Only executable identities and their dependent hashes changed. The pass writer and HBP 3.0 format stayed unchanged.</p>
+</section>
+<section><h2>05 &nbsp; What to carry forward</h2>
+<p><strong>Keep the compact reader for the R4d performance test.</strong> Annual reads delivered the largest memory savings. Keep read-ahead optional for storage where file opens are expensive. In D0 it cut opens from two to one per hill relative to the original buffered reader.</p>
+<p>All four matched runs were faster by 1.7–3.7%. Repeat those timings in isolation before treating the difference as a speedup. Check older HBP 2.x files near a memory limit because the candidate adds eight bytes to each dense event. Hill generation costs remain unchanged by this experiment.</p>
+<div class="controls"><label>Download <select id="dataset"><option value="annual">Annual records</option><option value="routes">Watershed runs</option><option value="admission">Memory plans</option><option value="clean_days">Channel activity</option><option value="carryover">Carryover examples</option></select></label><button id="download">Save CSV</button></div>
+</section>
+</main>
+<script>
+const data=@@DATA@@;
+const el=id=>document.getElementById(id), M=1048576;
+const fmt=(x,n=0)=>Number(x).toLocaleString("en-US",{minimumFractionDigits:n,maximumFractionDigits:n});
+const cut=key=>data[key].filter(r=>r.arm===el("arm").value);
+const sum=(rows,key)=>rows.reduce((n,r)=>n+Number(r[key]),0);
+const label=k=>k==="base"||k==="dense"?"Original":"Compact";
+const table=(id,heads,rows)=>{
+  el(id).innerHTML='<table><thead><tr>'+heads.map(x=>'<th scope="col">'+x+'</th>').join("")+
+    '</tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+r[0]+'</th>'+r.slice(1).map(x=>'<td>'+x+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+};
+function year(){
+  const rows=cut("annual"), i=el("year").value-1980, r=rows[i];
+  el("selected").textContent=r.year;
+  const narrow=el("chart").clientWidth<460, width=narrow?350:620, height=narrow?196:236;
+  const left=43, bottom=height-27, x=j=>left+j*(width-left-21)/23, y=v=>bottom-v*(bottom-12)/1100;
+  let svg='<svg role="img" aria-label="Decoded memory by year in MiB for '+r.arm+' from 1980 to 2003" viewBox="0 0 '+width+' '+height+'" font-size="12" fill="#294551">';
+  for(const v of [0,250,500,750,1000]){
+    svg+='<path stroke="#cedbdd" d="M'+left+' '+y(v)+'H'+(width-16)+'"/><text text-anchor="end" x="37" y="'+(y(v)+4)+'">'+fmt(v)+'</text>';
+  }
+  for(const j of (narrow?[0,6,12,18,23]:[0,4,8,12,16,20,23])){
+    svg+='<text text-anchor="middle" x="'+x(j)+'" y="'+(bottom+19)+'">'+rows[j].year+'</text>';
+  }
+  svg+='<path stroke="#495b66" stroke-dasharray="3 3" d="M'+x(i)+' 5V'+bottom+'"/>';
+  for(const key of ["dense","compact"]){
+    const color=key==="dense"?"var(--amber)":"var(--rust)";
+    svg+='<polyline fill="none" stroke="'+color+'" stroke-width="2.5" points="'+rows.map((d,j)=>x(j)+','+y(d[key]/M)).join(" ")+'"/>';
+    rows.forEach((d,j)=>{
+      const radius=j===i?5:2.6;
+      svg+='<g fill="'+color+'" transform="translate('+x(j)+' '+y(d[key]/M)+')"><title>'+d.year+' · '+label(key)+' · '+fmt(d[key]/M,1)+' MiB</title>'+
+        (key==="dense"?'<circle r="'+radius+'"/>':'<rect transform="rotate(45)" x="-'+radius+'" y="-'+radius+'" width="'+radius*2+'" height="'+radius*2+'"/>')+'</g>';
+    });
+  }
+  el("chart").innerHTML=svg+"</svg>";
+  el("chart").onclick=e=>{
+    const b=el("chart").querySelector("svg").getBoundingClientRect();
+    el("year").value=1980+Math.round(((e.clientX-b.left)*width/b.width-left)*23/(width-left-21));
+    year();
+  };
+  table("yearTable",[r.year,"Value"],[["Surface events",fmt(r.events)],["Zero export",fmt(r.zero)],["Original",fmt(r.dense/M,1)+" MiB"],["Compact",fmt(r.compact/M,1)+" MiB"],["Saved",fmt((r.dense-r.compact)/M,1)+" MiB"]]);
+  const peak=k=>rows.reduce((a,b)=>+a[k]>=+b[k]?a:b);
+  el("caption").textContent="Peak decoded memory fell from "+fmt(peak("dense").dense/M,1)+" MiB in "+peak("dense").year+" to "+fmt(peak("compact").compact/M,1)+" MiB in "+peak("compact").year+". Peak process memory also includes the compressed cache when enabled.";
+}
+function timing(){
+  const rows=cut("routes").sort((a,b)=>a.mode===b.mode?a.build.localeCompare(b.build):b.mode.localeCompare(a.mode));
+  const quantity=r=>({peak:r.peak_kib/1024,wall:+r.wall_s,cpu:+r.user_s + +r.system_s,opens:+r.opens});
+  const k=el("metric").value, max=Math.max(...data.routes.map(r=>quantity(r)[k]));
+  const mode=r=>r.mode==="annual"?"Annual":"Read-ahead";
+  el("cost").innerHTML=rows.map(r=>'<span>'+mode(r)+'<br>'+label(r.build)+'</span><div class="bar"><span class="'+r.build+'" style="width:'+100*quantity(r)[k]/max+'%"></span></div><b>'+fmt(quantity(r)[k],k==="opens"?0:1)+'</b>').join("");
+  table("timing",["Mode","Reader","Peak MiB","Wall s","CPU s","Opens"],rows.map(r=>[mode(r),label(r.build),fmt(quantity(r).peak),fmt(r.wall_s,2),fmt(quantity(r).cpu,2),fmt(r.opens)]));
+}
+function plans(){
+  const rows=cut("admission").filter(r=>r.mib===el("mib").value);
+  table("plan",["Reader","Annual need (MiB)","Read-ahead opens / hill","Years in each batch"],rows.map(r=>[label(r.layout),r.annual_min_mib,r.ahead_opens_per_hill,r.ahead_years||"—"]));
+}
+function draw(){
+  const years=cut("annual"), runs=cut("routes").filter(r=>r.mode==="annual");
+  const base=runs.find(r=>r.build==="base"), compact=runs.find(r=>r.build==="compact");
+  const gain=100*(1-compact.peak_kib/base.peak_kib);
+  const cards=[[fmt(100*sum(years,"zero")/sum(years,"events"),1)+"%","of surface events have zero export"],[fmt(gain,1)+"%","lower process peak · annual reads"],[fmt(base.wall_s,1)+" → "+fmt(compact.wall_s,1)+" s","elapsed time · annual reads"]];
+  el("summary").innerHTML=cards.map(([v,t])=>'<div class="card"><strong>'+v+'</strong><span>'+t+'</span></div>').join("");
+  const phases=[["Initial validation · 24 years","scan_ns"],["Later decoding · 23 years","decode_ns"],["Compact size calculation","plan_ns"],["Original conversion","dense_ns"],["Compact conversion","compact_ns"]];
+  table("phases",["Phase","Worker seconds"],phases.map(([t,k])=>[t,fmt(sum(years,k)/1e9,2)]));
+  const clean=cut("clean_days"), top=clean.reduce((a,b)=>+a.peak_gauge_kg>=+b.peak_gauge_kg?a:b);
+  el("clean").textContent="In "+top.arm+", the outlet delivered "+fmt(sum(clean,"gauge_kg")/1000,2)+" tonnes across "+fmt(sum(clean,"days"))+" such days. On "+top.peak_date+", "+top.peak_flowing_hills+" hills supplied surface water. The channel network remobilized "+fmt(top.peak_remobilized_kg,2)+" kg from its beds and "+fmt(top.peak_gauge_kg,2)+" kg passed the gauge.";
+  year();timing();plans();
+}
+table("carry",["D0 hill","Date","Runoff m³","Recharge m³","Deposition µg","Export µg"],data.carryover.map(r=>[r.hill,r.date,fmt(r.runoff_m3,2),fmt(r.recharge_m3,2),fmt(r.deposited_kg*1e9),0]));
+el("arm").onchange=draw;
+el("mib").onchange=plans;
+el("metric").onchange=timing;
+el("year").oninput=year;
+el("download").onclick=()=>{
+  const name=el("dataset").value, link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([data[name+"Csv"]],{type:"text/csv"}));
+  link.download=name+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+};
+window.addEventListener("resize",year);
+draw();
+</script>
+</body>
+</html>

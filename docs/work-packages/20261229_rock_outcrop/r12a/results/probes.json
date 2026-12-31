@@ -1,0 +1,26 @@
+[
+  {
+    "model": "F",
+    "tagged": "d20c8ab133aecdc0bd0e09c2edf3e01da384d493af8844b8f55f4c411325f7ba",
+    "original": "9be0e91bc8fd0547a16ac2885b913b464e937187d49062691722799b63fb1cd4",
+    "probe": "c11bfb7dda3f1c9b1e5197d11e27b36677b3b4809f9238c792af504d3164c506",
+    "identical": 20,
+    "identity_only": 48
+  },
+  {
+    "model": "E",
+    "tagged": "899e3ccff8f7db4f519b5580661935fdd6a3611a956f7213face2a7180963b0d",
+    "original": "c1565f8f1499d9faef70e00756398c62a3ec2eefddb6adb66496ffeee07aceb3",
+    "probe": "c11bfb7dda3f1c9b1e5197d11e27b36677b3b4809f9238c792af504d3164c506",
+    "identical": 20,
+    "identity_only": 48
+  },
+  {
+    "model": "C",
+    "tagged": "1585e0ea53132e0103669ed32c42a003b20c46bcb9183d4bacdb17bdc188516f",
+    "original": "518c287a573f8f6f663fe39b62fe4e2080f3cf4a7e032023daf6dd57fed5f1c0",
+    "probe": "c11bfb7dda3f1c9b1e5197d11e27b36677b3b4809f9238c792af504d3164c506",
+    "identical": 20,
+    "identity_only": 48
+  }
+]

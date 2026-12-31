@@ -1,0 +1,24 @@
+mukey,cokey,compname,comppct_r,albedodry_r,hydricrating,drainagecl,muname,wtdepannmin,flodfreqdcd,aws025wta,aws0150wta,hydgrpdcd,drclassdcd,taxclname,geomdesc,taxorder,taxsuborder
+61718,27029120,Rubble land,100,,No,Excessively drained,Rubble land,,None,,,A,Excessively drained,,,,
+61768,26818632,Cryofibrists,1,,Yes,Very poorly drained,"Cryofibrists, nearly level",15,None,10,60,B/D,Very poorly drained,Cryofibrists,mountains,Histosols,Fibrists
+61768,26818633,Cryofibrists,95,0.09,Yes,Very poorly drained,"Cryofibrists, nearly level",15,None,10,60,B/D,Very poorly drained,Cryofibrists,depressions on mountains,Histosols,Fibrists
+61784,26818597,Cryofibrists,3,,Yes,Very poorly drained,"Kinzel-Divers-Goodlow association, moderately steep",,None,6.55,19.51,B,Well drained,Cryofibrists,mountains,Histosols,Fibrists
+61784,26818598,Divers,20,0.23,No,Well drained,"Kinzel-Divers-Goodlow association, moderately steep",,None,6.55,19.51,B,Well drained,Medial-skeletal Andic Cryochrepts,mountains,Inceptisols,Ochrepts
+61784,26818599,Goodlow,20,0.23,No,Well drained,"Kinzel-Divers-Goodlow association, moderately steep",,None,6.55,19.51,B,Well drained,"Loamy-skeletal, mixed Typic Cryumbrepts",mountains,Inceptisols,Umbrepts
+61784,26818600,Kinzel,40,0.16,No,Well drained,"Kinzel-Divers-Goodlow association, moderately steep",,None,6.55,19.51,B,Well drained,Medial-skeletal Andic Cryumbrepts,mountains,Inceptisols,Umbrepts
+61786,26818590,Kinzel,40,0.16,No,Well drained,"Kinzel-Lastance-Rubble land association, very steep",,None,6.35,21.38,A,Well drained,Medial-skeletal Andic Cryumbrepts,mountains,Inceptisols,Umbrepts
+61786,26818591,Lastance,20,0.3,No,Well drained,"Kinzel-Lastance-Rubble land association, very steep",,None,6.35,21.38,A,Well drained,"Loamy-skeletal, mixed Typic Cryorthods",mountains,Spodosols,Orthods
+61786,26818592,Rubble land,20,,No,Excessively drained,"Kinzel-Lastance-Rubble land association, very steep",,None,6.35,21.38,A,Well drained,,,,
+61787,26818527,Lastance,80,0.3,No,Well drained,"Lastance stony fine sandy loam, 5 to 30 percent slopes",,None,3.36,12.11,A,Well drained,"Loamy-skeletal, mixed Typic Cryorthods",mountains,Spodosols,Orthods
+61788,26818528,Lastance,80,0.3,No,Well drained,"Lastance stony fine sandy loam, 30 to 60 percent slopes",,None,3.36,12.11,A,Well drained,"Loamy-skeletal, mixed Typic Cryorthods",mountains,Spodosols,Orthods
+61825,26818654,Aschoff,80,0.16,No,Well drained,"Aschoff cobbly loam, 30 to 60 percent slopes",,None,5.85,17.1,B,Well drained,"Medial-skeletal, mesic Andic Haplumbrepts",mountain slopes,Inceptisols,Umbrepts
+61829,26818660,Rock outcrop,55,,No,,"Rock outcrop-Rubble land complex, very steep",,None,,,D,,,,,
+61829,26818661,Rubble land,30,,No,Excessively drained,"Rock outcrop-Rubble land complex, very steep",,None,,,D,,,,,
+61837,26818682,Lastance,20,0.3,No,Well drained,"Talapus-Lastance association, moderately steep",,None,5.45,18.43,B,Well drained,"Loamy-skeletal, mixed Typic Cryorthods",mountains,Spodosols,Orthods
+61837,26818683,Talapus,60,0.16,No,Well drained,"Talapus-Lastance association, moderately steep",,None,5.45,18.43,B,Well drained,Medial-skeletal Andic Cryumbrepts,mountains,Inceptisols,Umbrepts
+61857,26818724,Zygore,80,0.16,No,Well drained,"Zygore gravelly loam, 5 to 30 percent slopes",,None,6.32,18.69,B,Well drained,"Medial-skeletal, frigid Andic Haplumbrepts",mountains,Inceptisols,Umbrepts
+61858,26818725,Zygore,80,0.16,No,Well drained,"Zygore gravelly loam, 30 to 60 percent slopes",,None,6.32,18.69,B,Well drained,"Medial-skeletal, frigid Andic Haplumbrepts",mountains,Inceptisols,Umbrepts
+61859,26818726,Zygore,55,0.16,No,Well drained,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",,None,6.32,18.69,B,Well drained,"Medial-skeletal, frigid Andic Haplumbrepts",mountains,Inceptisols,Umbrepts
+61859,26818727,Rock outcrop,25,,No,,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",,None,6.32,18.69,B,Well drained,,,,
+61862,26818730,Bull Run,85,0.09,No,Well drained,"Bull Run silt loam, 15 to 30 percent slopes",,None,6.45,37.5,B,Well drained,"Medial, mesic Umbric Vitrandepts",mountain slopes,Inceptisols,Andepts
+61880,26818753,Water,100,,Unranked,,Water,,,,,,,,,,

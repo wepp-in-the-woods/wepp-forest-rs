@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R12 · 30 Dec 2026 · Cedar Creek · 1980–2003 · Forest 0d130a8b and 5c7f9717 · archived gridMET">
+<title>Cedar Creek | Rock, runoff and sediment</title>
+<style>
+@@THEME@@
+header{background:var(--mast);color:white} header>div,main{max-width:1130px;margin:auto;padding:24px 18px} header a{color:#a5ece1}header p{margin:5px 0;color:#dcebea}h1{margin:10px 0}main{padding-top:10px}section{background:white;border:1px solid var(--rule);padding:18px 20px;border-radius:9px;margin:14px 0}h2{margin:0 0 10px;font-size:19px}h3{font-size:14px;margin:14px 0 4px}p{max-width:94ch}small,.sub{color:var(--muted)}.controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px}label{display:grid;gap:4px;font-weight:600;max-width:100%}select{min-width:0;width:100%}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.grid>div{min-width:0}svg{display:block;width:100%}.scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:13px;text-align:right;white-space:nowrap}td,th{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:right}th{background:#f1f6f6}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#f1f6f6}td:first-child{font-weight:600}.selected td{background:#e6f5f1}.tag{display:inline-flex;gap:6px;align-items:center;margin:4px 16px 0 0;font-weight:600}.line{display:inline-block;width:22px;border-top:3px solid}.read{margin:6px 0;min-height:2em}input[type=range]{width:100%;accent-color:var(--rust)}.eyebrow{letter-spacing:.09em;font-weight:650;font-size:12px;text-transform:uppercase}.notice{border-left:3px solid var(--amber);padding-left:10px}summary{cursor:pointer;font-weight:600}button{font-weight:550}#hill{max-width:180px}#context{margin:10px 0 0}.block{margin-top:18px}
+.summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.summary h3{font-size:14px;margin-bottom:8px}.bar{display:grid;grid-template-columns:9.2em 1fr 5.1em;gap:6px;align-items:center;margin:.35em 0;font-size:13px}.bar b{text-align:right}.bar span{display:block;background:#ebf1f2;height:11px}.bar i{display:block;background:#758c95;height:100%}.bar:first-of-type i{background:var(--amber)}.bar:last-child i{background:var(--rust)}
+@media(max-width:790px){.summary{grid-template-columns:1fr;gap:0}.bar{font-size:12px}}
+@media(max-width:790px){.grid{grid-template-columns:1fr}section{padding:15px 12px}main{padding-inline:9px}h1{font-size:23px}.controls label{min-width:0}td,th{padding:6px}}
+</style>
+</head>
+<body>
+<header><div><div class="eyebrow">WEPP Forest · R12 / Cedar Creek, Oregon · 30 December 2026</div>
+<h1>How much did exposed rock change the flood response?</h1>
+<p>864 hillslopes · 1,904 soil profiles · 371 reaches · 1980–2003 · archived gridMET</p>
+<p><a href="../package.md">Campaign</a> &nbsp; <a href="README.md">Findings</a> &nbsp; <a href="methods.md">Methods</a> &nbsp; <a href="../r4/cedar.html">Earlier experiment</a></p></div></header>
+<main>
+<section>
+<h2>01 &nbsp; Where the results diverge</h2>
+<p><strong>The revised soils delivered less water during autumn floods. Changing only the erosion lookup increased outlet sediment 11.3-fold at the same discharge.</strong> Counting half the rubble as exposed changed both results less. The bars show successive changes from the earlier outcrop experiment.</p>
+<div class="summary">
+<div><h3>23 autumn weeks · share of observed volume</h3><div id="barsQ"></div></div>
+<div><h3>Simulated outlet sediment · tonnes/year, 1982–2003</h3><div id="barsSed"></div></div>
+</div>
+<p>The gauge recorded 4,218 mm across the 23 weeks. Cedar has no matched sediment observations here. Choose a comparison to explore the floods, annual budgets and individual hills below.</p>
+<div class="controls"><label>Reference → comparison<select id="pair"></select></label><label>Flood sample<select id="group"><option value="autumn">October–November</option><option value="autumn_no_flags">Autumn without estimated days</option><option value="all">All 100 floods</option><option value="other">Other months</option></select></label></div>
+<p id="context"></p><div id="flood"></div>
+<p class="sub" id="obs"></p>
+<details><summary>Model key and comparison limits</summary>
+<p>A uses the historical hill assignments. B assigns the leading survey unit by OFE. M replaces the mineral profile for 61829 with the historical Aschoff proxy. D0 adds surveyed outcrop, admits lateral water to remaining soil and allows reinfiltration downslope.</p>
+<p>F uses the new mineral and hydraulic inputs with the earlier erosion parameters. E applies the new erosion lookup. C also counts half the rubble area as exposed. Z applies the hillslope-wide land-use code to the soil lookup in C. All use the original management files. The contrasts follow one sequence, so they include interactions with earlier changes.</p>
+<p>A, B, M and D0 use Forest 0d130a8b. The other cases use candidate 5c7f9717. The original executable stopped on hills 741 and 822 when a coarse numerical step requested more sediment than was available. The correction retries a failed calculation on a finer grid under the same balance limits. The native reference is wepp_260430.</p></details>
+</section>
+<section>
+<h2>02 &nbsp; Inspect an observed flood</h2>
+<div class="controls"><label>Peak date · observed daily flow<select id="event"></select></label><button id="csv">Download week CSV</button></div>
+<div id="legend"></div>
+<div class="grid">
+<div><h3>Daily mean discharge · m³/s</h3><div id="water"></div></div>
+<div><h3>Modeled outlet sediment · tonnes/day</h3><div id="load"></div></div>
+</div>
+<label>Day of flood window<input type="range" min="0" max="6" value="3" id="day"></label>
+<div id="read" class="read" aria-live="polite"></div>
+<p class="sub">Select a point on either chart or move the day slider. Each seven-day window centers on a gauge peak. Estimated discharge is flagged in the readout. Cedar has no paired sediment observations in this study.</p>
+</section>
+<section>
+<h2>03 &nbsp; Compare annual pathways and event frequency</h2>
+<div class="grid"><div><h3>Mean annual water depth · mm</h3><div id="budget"></div></div><div><h3>Sediment at hillslope and outlet</h3><div id="mass"></div></div></div>
+<p id="threshold" class="sub"></p>
+<h3>Daily discharge skill · 7,942 matched days</h3><div id="skill"></div>
+<p class="sub">Weather runs from 1980 to 2003. Simulated annual budgets cover 1982–2003. Discharge comparisons end 29 September 2003. Annual fluxes can compensate between pathways. Examine the flood and summer biases separately.</p>
+</section>
+<section>
+<h2>04 &nbsp; Trace a hillslope to the soil survey</h2>
+<div class="controls"><label>WEPP hillslope<select id="hill"></select></label><button id="contrast">Largest sediment change</button></div>
+<h3>Water and sediment leaving the hill · complete 1980–2003 history</h3><div id="toe"></div>
+<h3>Input changes from D0 to C by overland flow element</h3><div id="material"></div>
+<p class="sub">The first survey key is the earlier map unit. The second is the unit selected for the mineral profile. Exposed shares include contributions from every survey unit in the OFE. K is saturated conductivity in mm/h. Critical shear is in Pa. The forest canopy can extend over exposed rock.</p>
+<p class="notice">In five OFEs, changes in soil ice shifted precipitation across midnight. The largest daily change was 12.05 mm locally and 0.0084 mm over the basin. The survey locates mixtures within map units. It cannot tell us exactly where water crosses exposed bedrock. The half-rubble assumption remains provisional. No Cedar OFE in this build was fully exposed.</p>
+</section>
+</main>
+<script>
+const data=@@DATA@@;
+const el=id=>document.getElementById(id);
+const pairs=[
+ ['D0','C','Complete soil revision','This comparison includes every soil change. Select a narrower pair to attribute the response.'],
+ ['A','B','Spatial assignment','Change the assigned survey unit on individual OFEs.'],
+ ['B','M','Historical proxy','Replace the mineral profile for the outcrop–rubble complex.'],
+ ['M','D0','Surveyed outcrop','Remove mineral storage and fresh mineral supply from the outcrop fraction.'],
+ ['D0','F','Mineral and hydraulic revision','Hold outcrop share and erosion settings fixed. Change mineral selection, layer properties and conductivity together.'],
+ ['F','E','Erosion parameters','Change only interrill and rill erodibility and critical shear. The water histories remain identical.'],
+ ['E','C','Half-rubble assumption','Count half the surveyed rubble area as additional exposure.'],
+ ['Z','C','Local land-use codes','Six OFEs use a different local code for the soil lookup. The vegetation files stay fixed.'],
+ ['A','C','Historical to current','Compare the historical Cedar setup with the complete continental soil recipe.']
+];
+function options(id,items){el(id).replaceChildren(...items.map(([val,label])=>new Option(label,val)))}
+options('pair',pairs.map(([a,b,text],i)=>[i,a+' → '+b+' · '+text]));
+options('hill',Object.keys(data.toe).map(h=>[h,'Hill '+h]));
+el('hill').value='741';
+const f=(v,n=2)=>v.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+function table(id,headers,rows){
+ el(id).innerHTML='<div class="scroll" tabindex="0"><table><thead><tr>'+headers.map(s=>'<th scope="col">'+s+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+const steps=[['D0','Outcrop'],['F','New hydraulics'],['E','Erosion lookup'],['C','Half of rubble']];
+for (const key of ['barsQ','barsSed']){
+ const water=key==='barsQ',values=steps.map(([k])=>water?100+data.metrics.autumn[k].volume_pct:data.budget[k].outlet_t);
+ const scale=water?100:Math.max(...values);
+ el(key).innerHTML=steps.map(([k,label],i)=>'<div class="bar"><strong>'+k+' · '+label+'</strong><span aria-hidden="true"><i style="width:'+100*values[i]/scale+'%"></i></span><b>'+f(values[i],1)+(water?'%':'')+'</b></div>').join('');
+}
+const pair=()=>pairs[+el('pair').value];
+function hill(){
+ const i=el('hill').value;
+ const keys=pair().slice(0,2);
+ table('toe',['Case','Surface m³','Lateral m³','Recharge m³','Sediment t'],keys.map(k=>[k,...data.toe[i][k].map((v,j)=>j===3?f(v/1000,3):f(v,1))]));
+ table('material',['OFE','Map unit','Component','Cover lookup','Exposed %','Surface K','Bottom K','Shear'],data.soil[i].map(([j,p,q,c,u,r,s,k,l,m,n,t,v])=>[j,p+' → '+q,c,u,f(r*100,1)+' → '+f(s*100,1),f(k,1)+' → '+l,f(m,4)+' → '+n,f(t,2)+' → '+v]));
+}
+function redraw(){
+ const [a,b,,text]=pair(),g=el('group').value,metrics=data.metrics[g],v=metrics[a];
+ el('context').textContent=text;
+ table('flood',['Model','All weeks mm','Bias %','Peak day bias %','Recession bias %','Daily MAE m³/s','Missed','Days ≥ ½ peak'],['wepp_260430',a,b].map(k=>{const r=metrics[k];return [k,f(r.delivery_mm,1),f(r.volume_pct,1),f(r.same_pct,1),f(r.recession_pct,1),f(r.mae),r.misses+' / '+r.count,f(r.sim_days)]}));
+ el('obs').textContent='Gauge total '+f(v.observed_mm,1)+' mm over '+v.count+' weeks. Flow reached half the observed peak on '+f(v.observed_days)+' days per week. A miss means the simulated maximum within one day of the peak was below half the measured peak.';
+ const prev=el('event').value||'1999-11-25';
+ const list=Object.entries(data.weeks).filter(([d,w])=>{const fall=['10','11'].includes(d.slice(5,7));return g==='all'||(g==='other'?!fall:fall&&(g!=='autumn_no_flags'||!w.some(p=>p.estimated)))});
+ options('event',list.map(([d,w])=>[d,d+' · '+f(w[3].obs)+' m³/s']));
+ if(list.some(([d])=>d===prev))el('event').value=prev;
+ const values=(id,fields)=>table(id,['Measure',a,b],fields.map(([label,key,n=1])=>[label,...[a,b].map(k=>f(data.budget[k][key],n))]));
+ values('budget',[['Surface at toe','surface'],['Lateral at toe','lateral'],['Bottom recharge','recharge'],['ET','et'],['Soil on 30 Sep','september'],['Soil on 30 Nov','november'],['Mean SWE','mean_swe'],['Spring flow','spring'],['Gauge','gauge']]);
+ values('mass',[['Toe supply t/yr','hills_t',2],['Channel detachment t/yr','detached_t',2],['Net bed gain t/yr','bed_change_t',2],['Gauge t/yr','outlet_t',2],['Episodes','episodes',0],['Mean length d','mean_days',2],['Largest day t','largest_t',2],['Ten largest days %','top10_pct']]);
+ el('threshold').textContent='Sediment episodes group consecutive days above '+f(data.budget.A.cut_t,3)+' tonnes/day, the 99th percentile of A. Counts cover all 22 evaluation years. Simulated soil stocks are sampled at the end of each named month.';
+ table('skill',['Model','Mean m³/s','NSE','KGE','Bias %','Jul–Sep bias %'],[a,b].map(k=>{const r=data.budget[k];return [k,f(r.q,3),f(r.nse,3),f(r.kge,3),f(r.bias_pct,1),f(r.summer_pct,1)]}));
+ draw();hill();
+}
+function draw(){
+ const w=data.weeks[el('event').value],j=+el('day').value,r=w[j],[a,b]=pair();
+ const series=[['obs','Gauge','#26343c',''],['wepp_260430','wepp_260430','#3e54a9','3 4'],[a,a,'#ab4606','9 4'],[b,b,'#00745d','']];
+ el('legend').innerHTML=series.map(([,l,c,d])=>'<span class="tag" style="color:'+c+'"><i class="line" style="border-top-style:'+(d?'dashed':'solid')+'"></i>'+l+'</span>').join('');
+ for(const id of ['water','load']){
+  const sediment=id==='load',fields=sediment?series.slice(2):series;
+  const get=(p,k)=>p[k+(sediment?'_t':'')];
+  const max=Math.max(...w.flatMap(p=>fields.map(([k])=>get(p,k))))||1;
+  const x=i=>57+i*68,y=q=>206-178*q/max;
+  let s='<svg viewBox="0 0 500 245" role="img" aria-label="'+(sediment?'Daily sediment':'Daily discharge')+' for '+w[3].date+'">';
+  for(let i=0;i<=4;i++){
+   const q=max*i/4;
+   s+='<path stroke="#d3dfe1" d="M57 '+y(q)+'H465"/><text x="50" y="'+(y(q)+5)+'" text-anchor="end">'+(max<.1?q.toPrecision(2):f(q,max<10?2:1))+'</text>';
+  }
+  s+='<path stroke="#849798" d="M'+x(j)+' 18V206"/>';
+  fields.forEach(([k,l,c,d])=>{
+   s+='<polyline stroke="'+c+'" stroke-dasharray="'+d+'" fill="none" stroke-width="3" points="'+w.map((p,i)=>x(i)+','+y(get(p,k))).join(' ')+'"/>';
+   s+='<circle cx="'+x(j)+'" cy="'+y(get(r,k))+'" r="4.5" stroke="white" fill="'+c+'"/>';
+  });
+  el(id).innerHTML=s+w.map((p,i)=>'<text text-anchor="middle" x="'+x(i)+'" y="231">'+p.date.slice(5).replace('-','/')+'</text>').join('')+'</svg>';
+ }
+ el('read').textContent=r.date+' · Gauge '+f(r.obs)+(r.estimated?' (estimated)':'')+' · wepp_260430 '+f(r.wepp_260430)+' · '+a+' '+f(r[a])+' · '+b+' '+f(r[b])+' m³/s. Sediment '+a+' '+f(r[a+'_t'],3)+' · '+b+' '+f(r[b+'_t'],3)+' tonnes.';
+}
+for(const id of ['water','load'])el(id).onclick=e=>{
+ const box=el(id).querySelector('svg').getBoundingClientRect();
+ el('day').value=Math.round(((e.clientX-box.left)*500/box.width-57)/68);draw();
+};
+el('contrast').onclick=()=>{
+ const [a,b]=pair(),d=h=>Math.abs(data.toe[h][a][3]-data.toe[h][b][3]);
+ el('hill').value=Object.keys(data.toe).sort((i,j)=>d(j)-d(i))[0];hill();
+};
+el('csv').onclick=()=>{
+ const w=data.weeks[el('event').value],cols=Object.keys(w[0]);
+ const url=URL.createObjectURL(new Blob([[cols,...w.map(r=>cols.map(k=>r[k]))].map(row=>row.join(',')).join('\n')+'\n'],{type:'text/csv'}));
+ const a=document.createElement('a');a.href=url;a.download='Cedar-'+w[3].date+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+for(const id of ['pair','group'])el(id).onchange=redraw;
+el('event').onchange=()=>{el('day').value=3;draw()};
+el('day').oninput=draw;el('hill').onchange=hill;redraw();
+</script>
+</body></html>

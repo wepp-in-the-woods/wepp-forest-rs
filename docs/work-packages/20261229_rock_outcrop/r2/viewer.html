@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="R2 · 29 Dec 2026 · Forest-RS babcf255 with experimental transfers · Cedar GW8 Map · 1980–2003">
+<title>Cedar Creek · Does water from exposed rock reach the channel?</title>
+<style>
+@@STYLE@@
+.wrap,main{width:min(1150px,94%);margin:auto}
+header{background:var(--mast);color:white;padding:18px 0 30px}
+header h1{font-size:clamp(28px,4vw,41px);max-width:880px;line-height:1.13;margin:26px 0 12px}
+header a,header a:hover{color:#aff0de}header p{color:#d4e9ef}
+p{max-width:95ch;margin:.65em 0}nav,.controls,.key,.flex{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.controls{margin:15px 0;align-items:end}
+.controls label{display:grid;gap:4px;font-size:13px;font-weight:600;max-width:100%}
+select{font-weight:400;font-size:14px}
+section{background:white;padding:clamp(14px,2vw,26px);border:1px solid var(--rule);border-radius:10px;margin:16px auto;scroll-margin-top:12px}
+h2{font-size:22px;letter-spacing:-.02em;margin:0 0 12px}h3{margin:20px 0 6px;font-size:16px}
+.kicker{font-size:12px;font-weight:bold;letter-spacing:.12em;color:var(--pine);text-transform:uppercase;margin-bottom:8px}
+.note,small,figcaption{color:var(--muted);font-size:13px}
+.call{padding:10px 14px;border-left:4px solid var(--pine);background:#edf8f5;max-width:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin:12px 0}
+.cards div{border:1px solid var(--rule);border-radius:6px;padding:13px}
+.cards strong{display:block;font-size:26px;color:var(--pine)}
+.scroll{overflow-x:auto;margin:10px 0}
+table{border-collapse:collapse;font-size:13px;width:100%;white-space:nowrap}
+th,td{border-bottom:1px solid #dce5e7;text-align:right;padding:7px 9px}
+thead th{background:#edf3f4;color:#375461}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#f1f6f6}
+tbody tr:hover,tbody tr:focus-within{background:#e5f5ef}
+button[aria-pressed=true],.active{background:#006755;color:#fff}
+.path{display:flex;overflow:auto;gap:5px;padding:6px 4px 15px;align-items:start}
+.path button{padding:0;text-align:left;min-width:147px;flex:1;overflow:hidden}
+.path button b,.path span{display:block;padding:6px 9px}
+.path button b{background:var(--mast);color:white}
+.path .air{background:#eaf4fb;color:#24445c}
+.path .rock{background:#f4e8d5;color:#683701;border-top:3px solid #b27122}
+.path .soil{background:#e1f1ec;color:#075847}
+.path .dry{background:#eee;color:#474747}
+.path button[aria-pressed=true]{outline:3px solid var(--pine);outline-offset:1px}
+input[type=range]{accent-color:var(--pine);width:min(380px,72vw)}
+.stack{display:flex;overflow:hidden;background:#eee;border-radius:4px;height:21px}
+.stack span:nth-child(1){background:var(--rust)}
+.stack span:nth-child(2){background:repeating-linear-gradient(45deg,#ad530b 0 5px,#d77d38 5px 8px)}
+.stack span:nth-child(3){background:var(--ink)}
+.barline{display:grid;grid-template-columns:85px 1fr 68px;align-items:center;gap:9px;margin:8px 0}
+.key{color:var(--muted);font-size:13px;margin:8px 0}
+.key b{font-size:14px}
+.plots{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+svg{display:block;width:100%;height:auto}
+svg text{fill:#375461;font:12px system-ui}
+svg [tabindex]:focus rect,svg [tabindex]:hover rect{fill:#07584718}
+#track{min-width:610px}
+summary{font-weight:600;cursor:pointer;margin:8px 0}
+footer{padding:10px 0 40px}
+@media(max-width:700px){.plots{grid-template-columns:1fr}nav{font-size:13px}.cards strong{font-size:22px}h2{font-size:20px}.cards{grid-template-columns:1fr 1fr}.cards div{padding:8px}.barline{grid-template-columns:70px 1fr 48px}}
+</style></head>
+<body>
+<header><div class="wrap"><nav><b>WEPP FOREST &nbsp; / &nbsp; R2</b><a href="../package.md">Rock outcrop campaign</a><a href="../r1/hillslopes.html">R1 hillslopes</a><a href="#pulse">Water paths</a><a href="#flow">Hourly transfers</a><a href="#group">Cohort</a><a href="#flood">Floods</a><a href="README.md">Methods</a></nav>
+<h1>Does water from exposed rock reach the channel?</h1>
+<p>Cedar Creek, Oregon · 102 hillslopes · 410 overland flow elements · 23 autumn floods</p>
+<p>29 December 2026 &nbsp; / &nbsp; Forest-RS babcf255 with experimental transfers &nbsp; / &nbsp; 1980–2003</p>
+</div></header>
+<main>
+<p id="loading" role="status">Opening the embedded measurements…</p>
+<div id="report" hidden>
+<section>
+<div class="kicker">01 &nbsp; / &nbsp; The role of location</div>
+<h2>Downslope soil can take the water back</h2>
+<p>On hill 149, lateral water forced to the surface at the last overland flow element (OFE) has a direct path to the channel. On hill 793 three more OFEs lie below the interception point. In the November 1999 flood week the model sent most of that water back into soil.</p>
+<div id="metrics" class="cards"></div>
+<p id="headline" class="call"></p>
+<p>These are hillslope experiments. The survey estimates how much rock a map unit contains. It cannot tell us where the rock lies or whether it intercepts a subsurface flow path. Keep the same forest cover, weather and drainage physics and test two extreme connections.</p>
+<details open><summary>What changed in each run?</summary>
+<div class="scroll"><table><thead><tr><th>Run</th><th>Soil representation</th><th>Lateral water at the receiver</th></tr></thead><tbody>
+<tr><th>B · Spatial reference</th><td>R1 leading map unit per OFE</td><td>Enters soil, including the artificial rock profile</td></tr>
+<tr><th>C · Whole rock</th><td>Remove all mineral soil in 14 OFEs led by unit 61829</td><td>Returns at the toe of each soil-free OFE</td></tr>
+<tr><th>M · Proxy only</th><td>Replace those 14 profiles with full-area Aschoff</td><td>Enters soil as in B</td></tr>
+<tr><th>D0 · Fractional</th><td>Remove the survey rock share from M</td><td>All lateral inflow enters remaining soil</td></tr>
+<tr><th>D1 · Intercept</th><td>Same soil and rock area as D0</td><td>All lateral inflow resurfaces at 71 selected entries</td></tr>
+</tbody></table></div>
+<p class="note">A is the archived historical assignment. <a href="../r1/hillslopes.html">R1</a> measured A → B. Use B → M to check the proxy, M → D0 for the exposed share and D0 → D1 for connectivity. C exaggerates exposure within 61829 and omits it elsewhere. Aschoff is a proxy for the remainder, including rubble. Neither extreme defines a recommended setting.</p>
+</details></section>
+<section id="pulse">
+<div class="kicker">02 &nbsp; / &nbsp; Follow a release</div><h2>Where did the seven days of water go?</h2>
+<div class="controls">
+<label>Hillslope<select id="focus"><option value="793">793 · Interior</option><option value="149">149 · Terminal</option><option value="790">790 · Two contacts</option><option value="396">396 · Plurality</option></select></label>
+<label>Flood week<select id="week"><option value="1999-11-25">22–28 Nov 1999</option><option value="1994-10-27">24–30 Oct 1994</option></select></label>
+<label>Run<select id="arm"><option>D1</option><option>D0</option><option>C</option><option>M</option><option>B</option></select></label>
+<label>Follow until<select id="stop"><option value="7">Day 7</option><option value="14">Day 14</option></select></label>
+</div>
+<p>At hour close, liquid from exposed rock, intercepted lateral water and ordinary soil return enter the surface route at each OFE toe. We tag these releases for seven days, then follow them for another week. Each tag stops at its first soil intake or the hill outlet.</p>
+<div class="key"><b style="color:var(--pine)">■ At hill outlet</b><b style="color:var(--amber)">▨ Infiltrated</b><b style="color:var(--ink)">■ Still on slope or queued</b> &nbsp; Each bar is one origin, scaled to 100%</div>
+<div id="paths"></div><div id="fates"></div><p id="fateNote" class="call"></p>
+<p id="netEffect"></p><p class="note">A later soil release gets a new tag. The sum of releases can include the same water more than once. “At outlet” includes water released at the final toe. The experiment ends at the channel entrance.</p>
+<h3>How much could the receiving soil accept in the next hour?</h3>
+<p>Replay each D0 hour twice with the same opening water, intake and hydraulic properties. Admit the simulated lateral supply once and leave it outside the receiver once. If diverted, that entire supply would go to the surface. The columns show the summed immediate effects of admission.</p>
+<div id="fork"></div>
+<p class="note">This comparison resets after every hour. Its storage column sums one-hour changes before redistribution and uptake. The continuous histories below keep all earlier changes.</p>
+</section>
+<section id="flow">
+<div class="kicker">03 &nbsp; / &nbsp; Inside the hillslope</div>
+<h2 id="flowTitle">Hourly water movement</h2>
+<div class="controls"><label>Model hour <input type="range" min="0" max="167" value="84" id="clock"></label>
+<button id="back" aria-label="Previous hour">−1 h</button><button id="next" aria-label="Next hour">+1 h</button><button id="high">Largest transfer</button>
+<label>Show volumes<select id="span"><option value="hour">One hour</option><option value="to">Through this hour</option><option value="week">Whole week</option></select></label></div>
+<div class="flex"><strong id="stamp"></strong><a href="#pulse">Change hill, week or run</a></div>
+<div class="scroll"><div id="track"></div></div>
+<p class="note">Hourly volume in m³. Select a position on the plot or use the slider. The highlighted hour marks the selected time even when the diagram shows cumulative volumes.</p>
+<div id="profile" class="path"></div><p class="note">Flow goes left to right. Each card represents one OFE. Select a card for its soil cells. The rock path sends local net liquid directly to the toe without contact with soil inside that OFE. Upstream surface water can infiltrate on the remaining soil.</p>
+<div id="ledger"></div><h3 id="cellTitle"></h3><div id="cells"></div>
+<p class="note">Cell water is liquid above wilting point. Downward flux enters the cell below or leaves the profile as recharge. Other changes reconcile the gaps between successive drainage steps, including redistribution, freeze–thaw, soil return and daily uptake. The last stock precedes those adjustments. OFE stock includes ice and water at wilting point after the hour closes.</p>
+<button id="download">Download displayed ledgers · CSV</button>
+</section>
+<section id="group"><div class="kicker">04 &nbsp; / &nbsp; All 102 hills</div>
+<h2>Does the extra surface water increase delivery?</h2>
+<p>Compare surface generation anywhere on a hill with water that leaves its last OFE. Delivery here means surface plus lateral water. Recharge enters a separate groundwater account. Only the archived control has been routed through Cedar’s channels.</p>
+<div class="controls"><label>Sample<select id="sample"><option value="candidate">68 transition hills</option><option value="majority">64 majority</option><option value="plurality">4 plurality</option><option value="proxy">9 with whole rock</option><option value="control">33 controls</option><option value="diagnostic">Hill 1</option></select></label>
+<label>Period<select id="period"><option value="autumn">All 23 autumn weeks</option><option value="annual">Mean year · 1982–2003</option></select></label>
+<button id="summaryCSV">Download comparison · CSV</button></div>
+<div id="totals"></div><p id="groupNote" class="call"></p>
+<h3>Why can more resurfacing mean less flood water?</h3>
+<p>Across the 68 hills, the two fractional runs have identical capacity. D1 starts each flood week with 33.4 mm less soil water on average. Across the 23 weeks it adds 311.2 mm more to soil storage and delivers 312.4 mm less water than D0. The shift in storage accounts for nearly the whole difference. Every one of the 68 hills delivered less in D1 than D0 across the 23 weeks, even the 13 with a selected contact at the toe.</p>
+<p class="note">Each pair of bars below compares the selected sample with B. Select a week to inspect its balance. A negative bar means less delivery than B.</p>
+<div class="key"><b style="color:#057a91">■ D0 · Fractional</b><b style="color:#006755">▨ D1 · Intercept</b> Change in delivery · mm</div>
+<div class="scroll"><div id="contrasts" style="min-width:760px"></div></div>
+<p id="weekRead" aria-live="polite"></p>
+<h3>What changed in the average year?</h3><div id="annual"></div>
+<p class="note">Water depths use area weights. Sediment is summed over the sample. Gross generation includes surface excess, ordinary return, local rock release and diverted lateral flow. It can include recycled water. Annual stocks show mean September soil water and annual mean snow and soil ice. Mineral detachment is limited to the soil share. R3 will investigate armor.</p>
+</section>
+<section id="flood"><div class="kicker">05 &nbsp; / &nbsp; Compare flood weeks</div>
+<h2>Match a hill to an observed flood</h2>
+<div class="controls"><label>Hill<select id="hill"></select></label><label>Observed peak<select id="storm"></select></label>
+<button id="pair">Use hill and week from the trace</button></div>
+<p id="gauge"></p><div class="plots"><div id="gplot"></div><div id="hplot"></div></div>
+<p id="dayread" aria-live="polite"></p><div id="response"></div>
+<p class="note">USGS 14139700 supplies the flood dates. Asterisks identify weeks containing estimated gauge values. Observations describe the basin outlet, while R2 measures individual hill exports. Only the two detailed weeks have daily hill traces. Flood peak here means highest daily surface export. Storage includes soil ice. All hill depths use whole hill area.</p>
+</section>
+<section><div class="kicker">06 &nbsp; / &nbsp; Interpretation</div><h2>Keep the connection explicit</h2>
+<p id="decision"></p>
+<p>The whole-rock test eliminates artificial soil storage but treats every patch in 14 OFEs as impermeable. The fractional cases preserve soil between outcrops. Compare them first. In particular, the proxy substitution alone cuts annual sediment delivery from 24.68 to 14.20 tonnes on the 68 hills. Sediment changes cannot identify an armor effect here.</p>
+<p>Daily canopy cover and closing snow water matched B. Four hills showed appreciable changes in the timing of liquid input around midnight on 31 December 1995, up to 12.05 mm. They balanced the following day. No autumn study window changed daily liquid supply.</p>
+<p>These experiments hold gridMET ×1.00, D6, Harder–Pomeroy with the hourly pack, frost on mineral soil and Kcb 0.80 fixed. They preserve vegetation assignments. A zero-soil receiver stores no mineral water and has no soil roots or soil frost. The experiment assumes impermeable exposed rock, no fracture flow and no delay across the local rock patch.</p>
+<p>USGS comparisons use the prior GW8 Map control with hillslope revision babcf255 and router 831319f3. Each new history starts in January 1980 with two initialization years. The scratch implementation adds no routing domains. Its pass files remain research artifacts.</p>
+<a href="README.md">Methods, checks and data</a> · <a href="../package.md">Campaign decisions</a> · <a href="../r0/inventory.html">Cedar control</a></section>
+</div><footer>WEPP Forest · Cedar Creek · Experimental R2 study, 29 December 2026</footer></main>
+<script>
+
+const $=id=>document.getElementById(id), val=id=>$(id).value, set=(id,s)=>$(id).innerHTML=s;
+const fmt=(n,d=2)=>n==null?'—':Number(Math.abs(n)<.5*10**(-d)?0:n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const delta=(n,d=2)=>(n>=.5*10**(-d)?'+':'')+fmt(n,d);
+const arms=['B','C','M','D0','D1'], teal='#00745d',amber='#ab4606',ink='#172f39';
+const colors=['#ab4606','#89477a','#566f83','#057a91',teal],dash=['','6 3','2 2','8 2 2 2',''];
+let D,j=2,downloads=[],overview=[];
+function table(cols,rows,precision=2){
+ const cell=(s,i)=>`<${i?'td':'th'}>${typeof s==='number'?fmt(s,precision):s??'—'}</${i?'td':'th'}>`;
+ return `<div class="scroll" tabindex="0"><table><thead><tr>${cols.map(v=>'<th>'+v+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(cell).join('')+'</tr>').join('')}</tbody></table></div>`
+}
+function csv(name,rows){
+ const file=new Blob([rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+const list=(id,arr)=>set(id,arr.map(([v,t])=>`<option value="${v}">${t}</option>`).join(''));
+const pick=(ar,h,a,e)=>ar.filter(r=>r.hill==h&&r.arm===a&&r.event===e);
+const getTrace=(i=j)=>D.trace[[val('focus'),val('week').slice(0,4),val('arm'),i].join('-')];
+const rows=()=>pick(D.geo,val('focus'),val('arm'),val('week')).sort((a,b)=>a.ofe-b.ofe);
+const ord=ar=>[...ar].sort((a,b)=>arms.indexOf(a.arm)-arms.indexOf(b.arm));
+const windowRow=e=>D.windows.find(r=>r.date===e);
+const label=(t)=>new Date(Date.parse(windowRow(val('week')).first)+t*3600000).toISOString().slice(0,13).replace('T',' ')+':00';
+function chart(id,xs,lines,cb,selected=-1){
+ const width=xs.length>7?960:510,h=194,L=50,R=16,W=width-L-R,H=139,n=xs.length;
+ const max=Math.max(.01,...lines.flatMap(l=>l[1]))*1.06;
+ const x=i=>L+W*i/(n-1),y=v=>H+13-H*v/max;
+ let s=`<svg role="group" aria-label="${id} time series" viewBox="0 0 ${width} ${h}">`;
+ for(let k=0;k<=4;k++){
+  let a=max*k/4;s+=`<path stroke="#d8e3e5" d="M${L} ${y(a)}h${W}"/><text text-anchor="end" x="44" y="${y(a)+4}">${fmt(a,max<5?2:1)}</text>`
+ }
+ if(selected>=0)s+=`<path stroke="#243c46" stroke-dasharray="3 2" d="M${x(selected)} 6V${H+15}"/>`;
+ for(const [name,vs,c,pattern] of lines){
+  s+=`<polyline stroke="${c}" fill="none" stroke-width="2.5" stroke-dasharray="${pattern}" points="${vs.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
+  if(n===7)s+=vs.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${c}"/>`).join('');
+ }
+ xs.forEach((v,i)=>{
+  if(v)s+=`<text x="${x(i)}" text-anchor="${i===n-1?'end':'middle'}" y="174">${v}</text>`;
+  const desc=(n>7?label(i):v)+' · '+lines.map(([name,vs])=>name+' '+fmt(vs[i])).join(' · ');
+  s+=`<g tabindex="${n>7?-1:0}" aria-label="${desc}"><title>${desc}</title><rect style="cursor:pointer" x="${x(i)-W/(n-1)/2}" y="5" width="${W/(n-1)}" height="149" fill="transparent"/></g>`
+ });
+ set(id,`<div class="key">${lines.map(([name,v,c,p])=>'<b style="color:'+c+'">'+(p?'┄ ':'━ ')+name+'</b>').join('')}</div>`+s+'</svg>');
+ $(id).querySelectorAll('g').forEach((g,i)=>{
+  g.onclick=()=>cb(i);
+  if(n===7)g.onfocus=g.onmouseenter=()=>cb(i)
+ })
+}
+function fates(){
+ const [h,a,e,t]=['focus','arm','week','stop'].map(val);
+ const data=pick(D.pulses,h,a,e).filter(r=>r.day==t);
+ const names={rock:'Local rock',cut:'Diverted',pore:'Soil return'};
+ set('paths',data.filter(r=>r.issued>0).map(r=>`<div class="barline"><b>${names[r.origin]}</b><div class="stack">${[r.arrived,r.taken,r.retained+r.queued].map(v=>'<span style="width:'+Math.max(0,v/r.issued*100)+'%"></span>').join('')}</div>${fmt(r.arrived*100/r.issued,1)}%</div>`).join(''));
+ set('fates',data.length?table(['Origin · m³','Released','At outlet','Of which local to toe','Infiltrated','On surface','Queued'],data.map(r=>[names[r.origin],r.issued,r.arrived,r.terminal_local,r.taken,r.retained,r.queued])):'');
+ const r=data.find(r=>r.origin==='cut'&&r.issued>0)||data[0];
+ set('fateNote',r?`${names[r.origin]} · By day ${t}, ${fmt(r.arrived,1)} of ${fmt(r.issued,1)} m³ reached the outlet (${fmt(100*r.arrived/r.issued,1)}%). ${fmt(r.taken,1)} m³ infiltrated and ${fmt(r.queued+r.retained,1)} m³ remained in transit or surface storage. Bar labels give the fraction delivered.`:'Origin tracing covers D0, D1 and the three hills with a whole-rock case. The hourly ledgers below cover all five runs.');
+ const both=['D0','D1'].map(k=>pick(D.events,h,k,e)[0]);
+ const [l,u]=both;
+ set('netEffect','<b>How much extra water reached the channel?</b> Over the original seven days, total surface plus lateral delivery from hill '+h+' was '+fmt(l.surface+l.lateral)+' mm in D0 and '+fmt(u.surface+u.lateral)+' mm in D1 ('+delta(u.surface+u.lateral-l.surface-l.lateral)+' mm). D1 started with '+delta(u.opening-l.opening)+' mm of soil water relative to D0. Traced releases are part of this total. They cannot be added to the D0 hydrograph.');
+ const forks=D.forks.filter(r=>r.hill==h&&r.event===e);
+ set('fork',table(['D0 receiver · m³','Lateral supply','Extra storage','Extra lateral out','Extra basal'],forks.map(r=>['OFE '+r.ofe,r.arrival,r.delta_stock,r.full_side-r.local_side,r.full_deep-r.local_deep]),3))
+}
+function sum(series,fields,b,e,n=1,k=0){
+ return Object.fromEntries(fields.map((name,f)=>{
+ let amount=0;
+ for(let t=b;t<=e;t++)amount+=series[t*n+k][f];
+ return [name,amount]
+ }))
+}
+function highest(){
+ let vs=getTrace().hours.map(x=>x[D.hours.indexOf('incoming')]);
+ if(Math.max(...vs)===0)vs=getTrace().hours.map(x=>x[D.hours.indexOf('out')]);
+ $('clock').value=vs.indexOf(Math.max(...vs));flow()
+}
+function flow(){
+ const t=+val('clock'),mode=val('span'),b=mode==='hour'?t:0,e=mode==='week'?167:t,items=rows(),s=getTrace();
+ set('flowTitle',`Hill ${val('focus')} · ${val('arm')} · OFE ${j} of ${items.length}`);
+ set('stamp',label(b)+' → '+label(e+1)+' · m³');
+ $('back').disabled=t===0;$('next').disabled=t===167;
+ chart('track',s.hours.map((_,i)=>i%24?'':label(i).slice(5,10)),[['Lateral in','incoming',ink,'6 3'],['Diverted','cut','#89477a','2 3'],['Surface out','out',teal,''],['Intake','intake',amber,'8 4']].map(([name,f,c,p])=>[name,s.hours.map(r=>r[D.hours.indexOf(f)]),c,p]),i=>{$('clock').value=i;flow()},t);
+ const volumes=items.map(r=>{
+  const m=getTrace(r.ofe),v=sum(m.hours,D.hours,b,e);
+  for(const name of ['end','film'])v[name]=m.hours[e][D.hours.indexOf(name)];
+  return v
+ });
+ set('profile',items.map((r,k)=>{
+  const v=volumes[k];
+  return `<button aria-pressed="${r.ofe===j}" data-j="${r.ofe}"><b>OFE ${r.ofe} · ${fmt(r.length_m,1)} m</b><span class="air">↓ Net ${fmt(v.net)}<br>→ Runon ${fmt(v.runon)}</span><span class="rock">${fmt(100-100*r.f,1)}% rock<br>Release ${fmt(v.rock)}<br>↑ Cut ${fmt(v.cut)}</span><span class="${r.f?'soil':'dry'}">${r.f?'↓ Intake '+fmt(v.intake):'No soil'}<br>→ Lateral ${fmt(v.side)}<br>↓ Base ${fmt(v.deep)}</span><span>Surface ${fmt(v.out)} ${k+1===items.length?'↘':'→'}</span></button>`
+ }).join(''));
+ $('profile').querySelectorAll('button').forEach(button=>button.onclick=()=>{
+ j=+button.dataset.j;flow();$('profile').children[j-1].focus({preventScroll:true})
+ });
+ const heads=['OFE · m³','Net','Rock','Runon','Intake','Lateral in','Diverted','Soil return','Surface out','Lateral out','Basal','Soil ET','End soil','End film'];
+ const body=volumes.map((v,k)=>[String(k+1),v.net,v.rock,v.runon,v.intake,v.incoming,v.cut,v.pore,v.out,v.side,v.deep,v.soil_et,v.end,v.film]);
+ set('ledger',table(heads,body,3));
+ const g=items[j-1],n=s.depths?.length||0;
+ set('cellTitle',`OFE ${j} · ${fmt(g.area*g.f,0)} m² soil · ${fmt(g.area*(1-g.f),0)} m² rock · ${g.specialization}`);
+ const cols=['Depth mm','Open m³','Intake','Lateral in','From above','Down','Lateral out','Other Δ','Close m³','Ice m³'];
+ let down=0;
+ const cells=Array.from({length:n},(_,k)=>{
+  const v=sum(s.cells,D.cells,b,e,n,k),start=s.cells[b*n+k][0],end=s.cells[e*n+k][5],ice=s.cells[e*n+k][6];
+  const row=[(s.depths[k-1]||0)+'–'+s.depths[k],start,v.rain,v.credit,down,v.percolation,v.side,end-start-v.rain-v.credit-down+v.percolation+v.side,end,ice];
+  down=v.percolation;return row
+ });
+ set('cells',n?table(cols,cells,4):'<p class="call">No mineral cells. Incoming lateral volume leaves as surface return at hour close. The next OFE can accept it in the following hour.</p>');
+ downloads=[['Hill',g.hill,'Run',g.arm,'Start',label(b),'End',label(e+1)],heads,...body,[],['OFE',j],cols,...cells]
+}
+
+function group(g,p){return ord(D.groups.filter(r=>r.group===g&&r.period===p))}
+function contrasts(sample){
+ const seq=D.windows.map(w=>group(sample,w.date)),height=85,zero=112;
+ const peak=Math.max(1,...seq.flatMap(r=>r.slice(3).map(v=>Math.abs(v.delta_area))));
+ let s='<svg viewBox="0 0 1010 230" role="group" aria-label="Autumn changes in hill delivery"><defs><pattern id="stripe" patternUnits="userSpaceOnUse" width="6" height="6"><rect width="6" height="6" fill="#006755"/><path stroke="#9fd3c4" d="M0 6L6 0"/></pattern></defs>';
+ for(const x of [-1,0,1])s+=`<path d="M57 ${zero-height*x}h939" stroke="#b7cbcc"/><text x="50" y="${zero+4-height*x}" text-anchor="end">${fmt(x*peak,1)}</text>`;
+ seq.forEach((r,i)=>{
+ const left=60+i*40.5,w=r[3].period,caption=w+' · D0 '+delta(r[3].delta_area)+' mm · D1 '+delta(r[4].delta_area)+' mm';
+ s+=`<g role="button" tabindex="0" aria-label="${caption}" style="cursor:pointer"><title>${caption}</title><rect width="40" height="218" x="${left}" fill="transparent"/>`;
+ for(let q=0;q<2;q++){
+  const h=r[q+3].delta_area*height/peak;
+  s+=`<path fill="${q?'url(#stripe)':'#057a91'}" d="M${left+5+15*q} ${zero}v${-h}h13v${h}z"/>`
+ }
+ s+=`<text text-anchor="middle" x="${left+19}" y="216">${w.slice(2,4)}/${w.slice(5,7)}</text></g>`
+ });
+ set('contrasts',s+'</svg>');
+ const show=i=>{const r=seq[i],a=r[3],b=r[4];set('weekRead',a.period+' · D0 vs B '+delta(a.delta_area)+' mm · D1 vs B '+delta(b.delta_area)+' mm. D1 vs D0 changes opening soil water by '+delta(b.opening-a.opening)+' mm and storage gain by '+delta((b.closing-b.opening)-(a.closing-a.opening))+' mm.')};
+ $('contrasts').querySelectorAll('g').forEach((el,i)=>{
+ el.onmouseenter=el.onfocus=()=>show(i);
+ el.onclick=()=>{$('period').value=seq[i][3].period;cohort();$('contrasts').querySelectorAll('g')[i].focus({preventScroll:true})};
+ el.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();el.onclick()}}
+ });
+ show(Math.max(0,D.windows.findIndex(w=>w.date===val('period'))))
+}
+function cohort(){
+ const [s,p]=['sample','period'].map(val),r=group(s,p),a=group(s,'annual');
+ contrasts(s);
+ const cols=['Run · mm','Generated','Rock','Diverted','Intake','Surface','Lateral','Delivery','Recharge','Δ vs B','Higher / lower'];
+ const body=r.map(v=>[v.arm,v.generated,v.rock,v.cut,v.intake,v.surface,v.lateral,v.quick,v.recharge,v.delta_area,v.higher+' / '+v.lower]);
+ set('totals',table(cols,body));
+ const c=['Run · mm','Pore capacity','Sep stock','ET','Mean SWE','Mean ice','Surface','Lateral','Recharge','Sediment kg'];
+ const q=a.map(v=>[v.arm,v.capacity,v.september,v.et,v.mean_swe,fmt(v.mean_ice,4),v.surface,v.lateral,v.recharge,v.sediment]);
+ set('annual',table(c,q));
+ overview=[['Sample',s,'Period',p],cols,...body,[],['Annual'],c,...q];
+ const [B,C,M,L,U]=r;
+ set('groupNote',`${B.hills} hills · ${fmt(B.area/10000,1)} ha. Delivery changes by ${delta(M.quick-B.quick)} mm from the proxy alone, ${delta(L.quick-M.quick)} mm from fractional exposure and ${delta(U.quick-L.quick)} mm from interception. With each hill weighted equally, D1 differs from B by ${delta(U.delta_equal)} mm. Higher and lower counts compare each hill with B.`)
+}
+function floods(){
+ const h=+val('hill'),e=val('storm'),w=windowRow(e);
+ const r=ord(D.events.filter(v=>v.hill===h&&v.event===e)),a=D.prev.find(v=>v.hill===h&&v.event===e);
+ const d=D.usgs.filter(v=>v.date>=w.first&&v.date<=w.last),t=d.map(v=>v.date.slice(5)),ds=arms.map(k=>D.days.filter(v=>v.hill===h&&v.arm===k&&v.date>=w.first&&v.date<=w.last));
+ set('gauge',`${w.first} to ${w.last} · ${w.estimated} estimated days · Basin outlet volume over Cedar <b>${fmt(w.obs_mm,1)} mm observed</b> and ${fmt(w.gw8_mm,1)} mm in GW8. Hill ${h} covers ${fmt(D.cases.find(r=>r.hill===h).area/10000,2)} ha.`);
+ function day(i){set('dayread',`${d[i].date} · Gauge ${fmt(d[i].obs)}${d[i].estimated?' (estimated)':''} · GW8 ${fmt(d[i].GW8)} m³/s`+(ds[0].length?' &nbsp; | &nbsp; Hill mm · '+arms.map((k,n)=>k+' '+fmt(ds[n][i].quick)).join(' · '):''))}
+ chart('gplot',t,[['USGS · m³/s',d.map(v=>v.obs),ink,''],['GW8',d.map(v=>v.GW8),amber,'5 3']],day);
+ if(ds[0].length)chart('hplot',t,arms.map((k,n)=>[k+(n===0?' · hill mm/d':''),ds[n].map(v=>v.quick),colors[n],dash[n]]),day);
+ else set('hplot','<p class="call">Use the table for this flood week. For daily hill response choose October 1994 or November 1999.</p>');
+ day(3);
+ const body=r.map(v=>[v.arm,v.opening,v.closing,v.generated,v.rock,v.cut,v.surface,v.lateral,v.surface+v.lateral,v.peak,v.recharge,v.sediment]);
+ set('response',table(['Run · mm','Open','Close','Generated','Rock','Diverted','Surface','Lateral','Delivery','Peak mm/d','Recharge','Sediment kg'],body)+`<p>Historical assignment A delivered ${fmt(a.surface_A+a.lateral_A)} mm, including ${fmt(a.surface_A)} mm of surface runoff. B delivered ${fmt(r[0].surface+r[0].lateral)} mm.</p>`);
+}
+function init(){
+ const p=D.pulses.filter(r=>r.event==='1999-11-25'&&r.arm==='D1'&&r.origin==='cut'&&r.day===7);
+ const [i,z]=[793,149].map(h=>p.find(r=>r.hill===h));
+ const [B,C,M,L,U]=group('candidate','autumn');
+ const cards=[[fmt(z.issued,0)+' m³','Diverted at hill 149'],[fmt(100*z.arrived/z.issued,0)+'%','Reached the toe of 149'],[fmt(i.issued,0)+' m³','Diverted on hill 793'],[fmt(100*i.arrived/i.issued,1)+'%','Reached the toe of 793']];
+ set('metrics',cards.map(([n,l])=>`<div><strong>${n}</strong>${l}</div>`).join(''));
+ set('headline',`Across 68 transition hills, fractional exposure changed cumulative surface plus lateral delivery by <b>${delta(L.delta_area)} mm</b> over 23 autumn weeks relative to B. Diverting all lateral inflow at the selected entries changed that by a further <b>${delta(U.quick-L.quick)} mm</b>. These totals use the area of the tested hills.`);
+ set('decision',`Spread over the full basin, the D0 and D1 changes relative to B amount to ${delta(L.delta_m3/19258.14332)} and ${delta(U.delta_m3/19258.14332)} mm over 23 weeks, before routing. These are contributions from the 68 hills alone. Retain both connections for a fixed-geology armor test. Use the measured range to judge the influence of contact location before assigning a preferred connection.`);
+ list('hill',D.cases.map(r=>[r.hill,r.hill+' · '+r.role]));
+ list('storm',D.windows.map(r=>[r.date,r.date+(r.estimated?' *':'')]));
+ for(const v of D.windows)$('period').add(new Option(v.date+(v.estimated?' *':''),v.date));
+ function link(){$('hill').value=val('focus');$('storm').value=val('week');floods()}
+ function refresh(){j=D.contacts.find(v=>v.hill==val('focus')).ofe;fates();highest();link()}
+ for(const id of ['focus','week','arm'])$(id).onchange=refresh;
+ $('stop').onchange=fates;$('clock').oninput=flow;$('span').onchange=flow;
+ $('next').onclick=()=>{$('clock').stepUp();flow()};
+ $('back').onclick=()=>{$('clock').stepDown();flow()};
+ $('high').onclick=highest;$('storm').onchange=$('hill').onchange=floods;
+ $('pair').onclick=link;$('period').onchange=$('sample').onchange=cohort;
+ $('download').onclick=()=>csv('Cedar-'+val('focus')+'-'+val('arm')+'-'+val('week'),downloads);
+ $('summaryCSV').onclick=()=>csv('Cedar-'+val('sample')+'-'+val('period'),overview);
+ refresh();cohort();$('report').hidden=false;$('loading').hidden=true;
+ if(location.hash)$(location.hash.slice(1))?.scrollIntoView()
+}
+(async()=>{
+ const data=Uint8Array.from(atob('@@DATA@@'),c=>c.charCodeAt(0));
+ const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+ D=await new Response(stream).json();init()
+})().catch(error=>{$('loading').textContent='Could not open the embedded data. Use a current browser with gzip stream support. '+error;throw error})
+</script></body></html>

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="29 December 2026 · RS1 v1 · SSURGO 2026-10-01 · wepppyo3 9a3b669 · Rosetta PTF 0.1.0 · Offline study">
+<title>When a soil survey has no horizons</title>
+<style>
+/*THEME*/
+main,.wrap{max-width:1160px;margin:auto;padding:0 20px}
+.mast{padding:24px 0 15px}
+.mast p{color:#cfe4df}
+h1{margin:.3em 0}
+h2{font-size:20px;margin:0 0 .5em}
+h3,.tag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+h3{color:var(--pine);margin:0 0 7px}
+section{background:white;border:1px solid var(--rule);padding:20px;margin:16px auto;border-radius:8px}
+p{max-width:98ch;margin:8px 0 12px}
+.lead{font-size:16px;max-width:95ch;margin:20px 0}
+.metrics,.row,.two{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.metrics div{flex:1 1 190px;background:white;border:1px solid var(--rule);border-top:3px solid var(--rust);border-radius:6px;padding:10px 14px}
+.metrics b{font-size:24px;display:block}
+.two{align-items:start;gap:20px}
+.two>div{flex:1 1 375px;min-width:0}
+label{display:grid;font-weight:600;gap:4px;max-width:100%}
+select,input{min-width:0;font-weight:400}
+.scroller{overflow:auto;max-height:420px}
+table{width:100%;border-spacing:0;font-size:13px;white-space:nowrap}
+th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right}
+th{position:sticky;top:0;background:#edf3f4;z-index:1}
+th:first-child,td:first-child{text-align:left}
+tbody tr:hover{background:#f0faf7}
+.note,footer{color:var(--muted);font-size:13px}
+footer{padding-bottom:45px}
+.callout{border-left:4px solid var(--rust);padding:12px 16px;background:#edf7f4;margin:14px 0}
+.line{display:grid;grid-template-columns:185px auto 94px;gap:12px;align-items:center;margin:9px 0}
+.line b{text-align:right}
+.track{background:#edf2f2;border-radius:4px;overflow:hidden;height:15px}
+.track i{display:block;height:100%;background:var(--rust)}
+.line .amber{background:var(--amber)}
+.line .ink{background:#4a6172}
+summary{cursor:pointer;font-weight:600;padding:10px 0}
+@media(max-width:660px){section{padding:12px}main,.wrap{padding:0 10px}.metrics div{flex-basis:125px;padding:8px}.row{gap:7px}.line{grid-template-columns:1fr 95px;gap:2px}.track{grid-column:1/-1;grid-row:2}.line b{grid-column:2;grid-row:1}}
+</style></head><body>
+<header class="mast"><div class="wrap"><div class="tag">Forest-RS &nbsp; / &nbsp; National soil builder &nbsp; / &nbsp; RS1</div>
+<h1>When a soil survey has no horizons</h1><p>29 December 2026 · US SSURGO, 1 October 2026 · wepppyo3 9a3b669 · Rosetta PTF 0.1.0</p>
+<nav><a href="#gaps">Missing profiles</a><a href="#test">Prediction errors</a><a href="#contact">Contact depths</a><a href="#examples">Case explorer</a><a href="#inventory">National coverage</a></nav></div></header>
+<main>
+<p class="lead"><strong>Keep the fallback specific to the material.</strong> Most map units with a missing soil profile already have a mineral candidate. Where a substitute is needed, a local series match usually reproduces the survey better than a single national profile. Exposed rock and rubble raise different questions.</p>
+<div class="metrics"><div><b>331,762</b>Map units screened</div><div><b>10,327</b>No horizons on any component</div><div><b>86,310</b>Withheld soil profiles</div><div><b>800</b>Test survey areas</div></div>
+<section id="gaps"><h3>01 &nbsp; Actual gaps</h3><h2>How often would we reach a national default?</h2>
+<p>SSURGO reports 251,810 components without horizons. The screen identifies 124,003 with positive shares and soil identity after excluding unresolved, organic, rock and other special materials. Many are minor inclusions.</p>
+<div class="row"><label>Count by<select id="basis"><option value="fallback_units">Map unit</option><option value="fallback">Component</option></select></label><button id="gapCsv">Download counts</button></div>
+<div class="two"><div><div id="flow"></div><p class="note" id="flowNote"></p></div>
+<div class="callout" id="gapText" aria-live="polite"></div></div>
+<p>These are opportunities for a lookup. They do not establish that a substitute is suitable. A complete profile in the unit may represent a small fraction. Another 72,236 horizon-free components with uncertain identity need a separate review.</p>
+<details><summary>What can names and restrictions tell us without a horizon?</summary>
+<p>In records where horizons exist, hide the horizon and compare two remaining cues with the recorded surface R. The missing-record population may differ. This is agreement between fields in one database.</p><div class="scroller" id="hidden"></div></details>
+</section>
+<section id="test"><h3>02 &nbsp; Controlled withholding</h3><h2>What is lost when we borrow soil properties?</h2>
+<p>Each test hides reported properties on known soil profiles. The reference is SSURGO, which can contain estimates. Errors describe recovery of those values. No observed discharge or sediment was fitted.</p>
+<div class="row"><button id="fair">Matched series</button><button id="hard">Without a series match</button><button id="hydro">Rosetta comparison</button><button id="cedar">Cedar missing fields</button></div>
+<div class="row"><label>Withheld data<select id="mask"></select></label><label>Profile subset<select id="group"></select></label><label>Quantity<select id="metric"></select></label><label>Chart statistic<select id="stat"><option value="mae">Mean absolute error</option><option value="p90_abs">90th absolute percentile</option><option value="p99_abs">99th absolute percentile</option></select></label></div>
+<div id="sample" class="note" aria-live="polite"></div>
+<div id="graph"></div><div class="scroller" tabindex="0" id="scores" aria-label="Withholding scores"></div>
+<p class="note">Bias is estimate minus reference. MAE is mean absolute error. P90 and P99 summarize absolute errors. A dash means no predictions. Compare like coverage. Unavailable methods can have lower errors on easier cases.</p>
+<div class="row"><button id="scoresCsv">Download displayed scores</button></div>
+<details open><summary>How the comparisons work</summary>
+<p><b>Local series</b> uses another profile of the same series in the survey. <b>External series</b> draws on other surveys. Exact repeated soil templates are excluded. <b>Series in order</b> tries local and then external. <b>Survey center</b> uses a representative record selected from a separate half of the same survey. <b>National center</b> uses one actual profile, Rothican, COKEY 29012380. <b>Group center</b> uses one per hydrologic group. <b>Full sequence</b> tries series, survey center and finally national center.</p>
+<p>The whole-profile test hides every horizon. Other tests use the top mineral interval. The Cedar bundle hides total sand, very fine sand and both retention endpoints together. The hydraulic bundle hides conductivity and both retention endpoints. H2 uses texture. H3 adds reported density. Kf is the survey fine-earth erosion factor. Ki is the derived WEPP interrill coefficient.</p>
+<p>Survey prefixes identify geographic subsets. The withheld profiles are complete series records. Many genuinely missing entries are less specific. A missing component has no observation against which to verify a transfer.</p></details>
+</section>
+<section id="contact"><h3>03 &nbsp; Physical constraint</h3><h2>Keep the recipient’s mapped contact</h2>
+<p>Where the recipient has an explicit buried bedrock restriction, trim the borrowed mineral intervals at that depth. A shorter donor stays short. No lower layer is added. These tests keep the same paired records on both sides.</p>
+<div class="row"><label>Profile source<select id="method"></select></label><label>Quantity<select id="quantity"><option value="depth">Depth · mm</option><option value="pore">Pore volume · mm</option><option value="paw">Plant-available water · mm</option><option value="k">Conductivity · mm/h</option></select></label></div>
+<div id="capBars"></div><p id="capNote" class="note"></p>
+<p class="callout">A surface lithic contact limits mineral thickness to zero. Conductivity alone cannot determine that thickness. The comparison estimates storage effects only. It does not identify fracture leakage or how rubble drains.</p>
+</section>
+<section id="examples"><h3>04 &nbsp; Component evidence</h3><h2>What the existing producer selects</h2>
+<div class="row"><label>Map unit<select id="case"></select></label><button id="caseCsv">Download components</button></div>
+<div id="detail" aria-live="polite"></div><div class="scroller" tabindex="0" id="components" aria-label="Map unit components"></div>
+<p class="note">Depth sums mineral intervals above the contact. A dash means no calculation. A reported zero remains zero. Conductivity is a thickness-weighted descriptor. The native control shows the last accepted survey bottom before export. The native and mineral depth references can differ.</p>
+<div id="caseNote" class="callout"></div><div id="sensitivity" class="scroller"></div>
+<p id="scale" class="note"></p>
+</section>
+<section id="inventory"><h3>05 &nbsp; National inventory</h3><h2>Trace the exceptions</h2>
+<div id="materials" class="scroller" tabindex="0" aria-label="Material screens"></div>
+<p class="note">Categories partition components. Multiple categories can occur on one map unit. Review flags take precedence. “Complete” requires usable reported mineral inputs under this study’s screen. Production support remains untested.</p>
+<div class="row"><label>Survey code or prefix<input type="search" id="area" placeholder="e.g. OR051 or CA"></label><button id="areaCsv">Download matching surveys</button></div>
+<div id="areaCount"></div><div class="scroller" id="areas" tabindex="0" aria-label="Survey summary"></div>
+</section>
+<footer>RS1 · Study and documentation revision 1, 29 December 2026. Source inventory d018e614. Experimental offline analysis only. The production builder and service are unchanged. <a href="https://github.com/wepp-in-the-woods/wepp-forest-rs/tree/feature/distributed-hillslope-hydrology/docs/work-packages/20261229_rock_soil_builder">Package and reproducible methods</a></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const fmt=v=>v===''?'—':Number(v).toLocaleString('en-US',{maximumSignificantDigits:6});
+const rows=name=>data[name].slice(1).map(r=>Object.fromEntries(r.map((v,i)=>[data[name][0][i],v])));
+const scores=rows('scores'),cases=rows('cases'),contacts=rows('contacts'),areas=rows('area');
+const names={existing:'Within unit',local:'Local series',external:'External series',group:'Group center',survey:'Survey center',universal:'National center',series:'Series in order',cascade:'Full sequence',H2:'Rosetta H2',H3:'Rosetta H3'};
+const metrics={depth_mm:'Mineral depth · mm',pore_mm:'Pore volume · mm',paw_mm:'Available water · mm',fc_mm:'Field capacity · mm',wp_mm:'Wilting point · mm',k_mm_h:'Profile K · mm/h',top_kf:'Kf · survey units',fc_pp:'Field capacity · pp',wp_pp:'Wilting point · pp',K_mm_h:'Top K · mm/h',Ki_kg_s_m4:'Ki · kg s/m⁴',sand_pp:'Sand · pp',density_g_cm3:'Density · g/cm³'};
+function options(id,items,labels={}){
+ const el=$(id);el.replaceChildren();
+ for(const k of new Set(items))el.add(new Option(labels[k]||k,k));
+}
+function table(id,heads,body){
+ $(id).innerHTML=body.length?'<table><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+ body.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v===''?'—':v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'';
+}
+function bars(id,lines){
+ const max=Math.max(0,...lines.map(r=>+r[1]));
+ $(id).innerHTML=lines.map(([label,v,color])=>'<div class="line"><span>'+esc(label)+'</span><div class="track"><i class="'+color+'" style="width:'+(max?100*v/max:0)+'%"></i></div><b>'+fmt(v)+'</b></div>').join('');
+}
+function download(name,list){
+ if(!list.length)return;
+ const cols=Object.keys(list[0]);
+ const csv=[cols,...list.map(r=>cols.map(k=>r[k]))].map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='rs1-'+name+'.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function gap(){
+ const unit=$('basis').value==='fallback_units',field=unit?'units':'components',list=rows($('basis').value);
+ const paths=['existing','local','external','survey','universal'].filter(p=>unit||p!=='existing');
+ bars('flow',paths.map(p=>[names[p],list.find(r=>r.path===p)[field],p==='universal'?'amber':'']));
+ $('flowNote').textContent=unit?'49,547 distinct units with a positive soil share lacking horizons. Counts use the first available source for any such component.':'124,003 soil components with a positive share and no horizons. Each is checked independently, even if another component could represent the unit.';
+ $('gapText').textContent=unit?'45,236 units already have a complete candidate. Of the 4,311 remaining, 2,411 have a same-series option and 1,899 have another profile in the survey. Only map unit 500960 reaches the national default. It is 90% Dune land and 10% Entisols. A soil substitute could address only the 10%.':'127 components have neither a series match nor any eligible profile in their survey. None is marked major. Separately, 23,533 would require borrowing outside the series within their survey. Availability alone provides no evidence of similarity.';
+ $('gapCsv').onclick=()=>download('coverage',list);
+}
+function quantities(){options('metric',scores.filter(r=>r.mask===$('mask').value).map(r=>r.metric),metrics)}
+function preset(mask,group,metric){
+ $('mask').value=mask;quantities();$('group').value=group;$('metric').value=metric;$('stat').value='mae';draw();
+}
+function draw(){
+ const subset=scores.filter(r=>r.mask===$('mask').value&&r.group===$('group').value&&r.metric===$('metric').value);
+ const stat=$('stat').value;
+ $('sample').textContent=fmt(subset[0].targets)+' target profiles · '+metrics[subset[0].metric]+' · pp = percentage points · shorter bars indicate smaller errors';
+ bars('graph',subset.map(r=>[names[r.method],r[stat],r.method==='universal'?'amber':r.method.startsWith('H')?'ink':'']));
+ table('scores',['Method','Predicted','Abstained','Bias','MAE','P90','P99'],subset.map(r=>[names[r.method],...[r.predicted,r.abstained,r.bias,r.mae,r.p90_abs,r.p99_abs].map(fmt)]));
+ $('scoresCsv').onclick=()=>download('scores',subset);
+}
+function caps(){
+ const list=contacts.filter(r=>r.method===$('method').value&&r.metric===$('quantity').value);
+ const r=list[0];
+ bars('capBars',['raw','cap'].map(k=>[k==='raw'?'Borrowed as supplied':'Trimmed at contact',list.find(v=>v.treatment===k).mae,k==='raw'?'amber':'']));
+ $('capNote').textContent='Mean absolute error for '+fmt(r.pairs)+' paired records. '+fmt(r.crossed)+' donor profiles extended past the mapped contact and '+fmt(r.shorter)+' ended above it.';
+}
+function showCase(){
+ const key=$('case').value,r=cases.find(c=>c.mukey===key),list=rows('candidates').filter(c=>c.mukey===key);
+ const native=r.native_status==='selected'?r.native_name+' · '+r.last_cm+' cm bottom · '+fmt(r.top_k_mm_h)+' mm/h in the first retained layer':r.native_status;
+ $('detail').innerHTML='<p><b>API 1</b> &nbsp;'+esc(native)+'</p><p><b>RS1</b> &nbsp;'+esc(r.decision)+' · '+r.eligible+' complete candidates · '+fmt(r.total_pct)+'% reported share</p>';
+ table('components',['Component','Share %','COKEY','Screen','Depth mm','Pore mm','Available mm','K mm/h','Local donor'],list.map(c=>[c.compname,c.comppct_r,c.cokey,c.outcome,...[c.depth_mm,c.pore_mm,c.paw_mm,c.k_mm_h].map(fmt),c.local_key]));
+ const notes={'61829':'The 4% Aschoff entry lacks sand and retention. Its reported layers span 0–30 and 30–152 cm. Local donors 61824 and 61825 have the same mineral thicknesses below a 10 cm organic cover. Retain the original depth and measured fields. The 30% rubble share is separate.',
+ '1652136':'Four soil series tie at 2% each. Their mineral depths span 130–1,500 mm. The 90% outcrop share has both surface indicators. The native producer retained the rock horizon as soil.',
+ '61859':'Zygore represents 55% of this unit. Keep 25% rock and 6% rubble distinct, even where the canopy is forest.',
+ '464804':'The reported 60% rubble and 30% outcrop leave a 10% gap. Neither has horizons. Normalizing the shares would hide the gap.',
+ '61718':'The survey identifies 100% Rubble land. A generated mineral profile on this unit would require an explicit material assumption.',
+ '500960':'A universal soil profile could fill the missing 10% Entisols share only. The dominant Dune land still needs its own treatment.',
+ '1689919':'Lava flows has both surface indicators. The rock outcrop component has no horizons. Keep the component key when joining evidence.'};
+ $('caseNote').textContent=notes[key]||'A component screen is only a candidate selection. Unresolved material, shares and contacts require review.';
+ const sens=rows('sensitivity').filter(a=>a.mukey===key);
+ table('sensitivity',['Assumed soil','COKEY','Pore without rubble','Pore with soil-like rubble','Available without','Available with'],sens.map(s=>[s.compname,s.cokey,...[s.pore_without_rubble_mm,s.pore_soil_like_rubble_mm,s.paw_without_rubble_mm,s.paw_soil_like_rubble_mm].map(fmt)]));
+ $('scale').textContent=sens.length?'All storage columns in mm over the full map unit. Scenarios assign one mineral profile to the soil share and compare zero mineral storage on rubble with the same storage as soil. These are sensitivities, not measured bounds.':'';
+ $('caseCsv').onclick=()=>download(key,list);
+}
+function area(){
+ const list=areas.filter(r=>r.areasymbol.startsWith($('area').value.toUpperCase().trim()));
+ $('areaCount').textContent=fmt(list.length)+' surveys matched · First 30 shown';
+ table('areas',['Survey','Units','No horizons','Named rock','Paired rock','Incomplete % data','Soil gaps','Gaps without candidate','Ties'],list.slice(0,30).map(r=>[r.areasymbol,...[r.units,r.empty,r.named_rock,r.paired,r.incomplete,r.soil_gaps,r.need_donor,r.ties].map(fmt)]));
+ $('areaCsv').disabled=!list.length;$('areaCsv').onclick=()=>download('areas',list);
+}
+options('mask',scores.map(r=>r.mask));options('group',scores.map(r=>r.group));options('method',contacts.map(r=>r.method),names);
+const first=['61829','1652136','464804','500960','61859','61718','1689919'];
+for(const key of new Set([...first,...cases.map(r=>r.mukey)])){
+ const r=cases.find(v=>v.mukey===key);$('case').add(new Option(key+' · '+r.areasymbol+' · '+r.basin,key));
+}
+table('hidden',['Rock name','Surface lithic','With horizons','Surface R','Buried R','No reported R'],rows('hidden_contact').map(r=>[r.rock_label,r.lithic_zero,...[r.with_horizons,r.surface_r,r.buried_r,r.absent_r].map(fmt)]));
+table('materials',['Screen','Components','Map units','Major','Positive share','No horizons'],rows('materials').map(r=>[r.outcome,...[r.components,r.units,r.major,r.positive,r.no_horizons].map(fmt)]));
+$('basis').onchange=gap;$('mask').onchange=()=>{quantities();draw()};$('group').onchange=$('metric').onchange=$('stat').onchange=draw;
+$('fair').onclick=()=>preset('Whole profile','Matched local + external','paw_mm');
+$('hard').onclick=()=>preset('Whole profile','No series donor','paw_mm');
+$('hydro').onclick=()=>preset('Hydraulic bundle','Matched local + external','K_mm_h');
+$('cedar').onclick=()=>preset('Cedar bundle','Matched local + external','sand_pp');
+$('method').onchange=$('quantity').onchange=caps;$('case').onchange=showCase;$('area').oninput=area;
+gap();$('fair').click();caps();showCase();area();
+</script></body></html>

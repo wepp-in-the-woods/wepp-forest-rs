@@ -1,0 +1,3 @@
+model,change_r,peak_day_mae_m3s,nearby_peak_mae_m3s,early,on_time,late,week_mae_million_m3
+D25,0.6794414296,3.52704659,3.429414533,19,25,6,0.9523533079
+Q25,0.3936578055,4.533437141,3.799437553,5,18,27,0.7451765415

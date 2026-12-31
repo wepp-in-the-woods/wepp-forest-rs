@@ -1,0 +1,7 @@
+# Terminal conductivity on two watersheds
+
+28 December 2026 · [Package](../package.md) · [D7a protection screens](../d7a/plan.md#consequence-screens)
+
+Test the proposed Forest-RS producer default as a controlled substitution in prepared hillslope profiles. Use survey conductivity in mm/h for a mapped restriction, including mapped zeros, and 0.10 mm/h in its absence. Preserve canned soils. Compare with Blackwood D25 and the D7a1 survey run to separate removal of the divisor from the fallback change. Check whether the Cedar project already sets conductivity. If it does, preserve that as the control and label removal of the override as a counterfactual. Keep channel inputs, forcing, vegetation, geometry, recession and initial conditions fixed within each pair.
+
+Use distributed D6 ae3db413 with hourly Harder–Pomeroy, hourly pack and frost. Replay from January 1980, reusing only identical completed histories. Score Blackwood over 1980–2025 and 1982–2025, Cedar separately over 1982–94 and 1995 through 29 September 2003. Keep all available gauge days, examine flagged days separately and use common complete years for annual budgets. Apply the linked screens before recommending adoption. Inspect changes in seasonal runoff, ET, soil water, low flow, spring timing, flood peaks and recession even when efficiency improves. Check snow forcing for invariance. Inspect balances before interpreting partition changes. A literature fraction is a modeled comparison, never a gauge target. No parameter fitting or re-selection of events from model output.

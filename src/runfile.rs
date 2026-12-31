@@ -35,6 +35,8 @@ pub fn same_panel(a: &[Constituent], b: &[Constituent]) -> bool {
 }
 
 pub const VERSION: u32 = 1;
+pub const RECHARGE_WATERSHED: &str = "wepp-forest-watershed-runfile-v3";
+pub const RECHARGE_HILL: &str = "wepp-forest-hillslope-runfile-v2";
 pub const HILLSLOPE: &str = "wepp-forest-hillslope-runfile-v1";
 pub const WATERSHED: &str = "wepp-forest-watershed-runfile-v1";
 
@@ -80,7 +82,7 @@ pub struct Hillslope {
     pub hillslope_id: i32,
     pub years: i32,
     pub water_balance: Balance,
-    #[serde(default)]
+    #[serde(default = "distributed_default")]
     pub distributed_hydrology: bool,
     pub inputs: HillInputs,
     #[serde(skip)]
@@ -100,8 +102,7 @@ pub struct HillOutputs {
     pub format: HillFormat,
     #[serde(default)]
     pub csv_view: CsvView,
-    #[serde(default)]
-    pub pass_layout: PassLayout,
+    pub pass_layout: Option<HillLayout>,
 }
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -114,6 +115,16 @@ pub enum CsvView {
     Harvest,
 }
 
+#[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum HillLayout {
+    #[default]
+    Standard,
+    ForestSources,
+    IntervalRecharge,
+}
+
+// Keep legacy watershed parsing closed to the new hill layout.
 #[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PassLayout {
@@ -156,6 +167,8 @@ pub struct HillInputs {
     pub management: String,
     pub slope: String,
     pub climate: String,
+    // Omission allows embedded hourly air to take precedence over daily reconstruction.
+    pub hourly_temperature: Option<HourlyTemperature>,
     #[serde(default)]
     pub rain_events: Vec<RainEvent>,
     pub soil: String,
@@ -208,23 +221,58 @@ pub enum System {
     Furrow,
 }
 
+fn distributed_default() -> bool {
+    true
+}
+
 impl Hillslope {
+    pub fn recharge(&self) -> bool {
+        self.schema == RECHARGE_HILL
+    }
+
     pub fn read(file: &Path) -> Result<Self> {
         let mut run: Self = read(file, HILLSLOPE)?;
+        // A schema change is explicit. Never reinterpret a v1 project as recharge.
+        let expected = if run.recharge() {
+            if run
+                .outputs
+                .pass_layout
+                .is_some_and(|v| v != HillLayout::IntervalRecharge)
+            {
+                return Err("hillslope v2 requires interval_recharge".into());
+            }
+            RECHARGE_HILL
+        } else {
+            if run.outputs.pass_layout == Some(HillLayout::IntervalRecharge) {
+                return Err("interval_recharge requires hillslope v2".into());
+            }
+            HILLSLOPE
+        };
         check_header(
             &run.schema,
-            HILLSLOPE,
+            expected,
             &run.run_name,
             &run.unit_system,
             run.years,
         )?;
         let i = &run.inputs;
+        if run.recharge()
+            && (!run.distributed_hydrology
+                || run.outputs.pass.is_none()
+                || run.outputs.totalwatsed3
+                || i.gwcoeff.is_some()
+                || i.pollutants.is_some()
+                || run.water_quality.is_some())
+        {
+            return Err("interval_recharge requires distributed hourly hydrology, a pass destination and no gwcoeff, pollutants, water_quality or totalwatsed3".into());
+        }
+        check_snow_precision(i.snow.as_ref(), run.distributed_hydrology)?;
         paths(&[&i.management, &i.slope, &i.climate, &i.soil])?;
         if run.distributed_hydrology
             && (run.water_balance != Balance::Hourly || i.irrigation.is_some())
         {
             return Err(format!(
-                "{}: distributed_hydrology requires hourly water_balance without irrigation",
+                "{}: distributed_hydrology requires hourly water_balance without irrigation. Set distributed_hydrology = false for standard hydrology",
                 file.display()
             )
             .into());
@@ -313,7 +361,7 @@ pub enum SourceSampling {
 #[serde(default, deny_unknown_fields)]
 pub struct Routing {
     pub source_sampling: SourceSampling,
-    pub sediment_mode: SedimentMode,
+    pub sediment_mode: Option<SedimentMode>,
     pub trace_hillslope_sediment: bool,
     pub hillslope_event_threshold_kg: f64,
 }
@@ -337,6 +385,8 @@ pub struct WatershedInputs {
     pub management: String,
     pub slope: String,
     pub climate: String,
+    // Omission allows embedded hourly air to take precedence over daily reconstruction.
+    pub hourly_temperature: Option<HourlyTemperature>,
     pub soil: String,
     pub pmetpara: Option<String>,
     pub gwcoeff: Option<String>,
@@ -500,11 +550,27 @@ impl R3Response {
 }
 
 impl Watershed {
+    pub fn recharge(&self) -> bool {
+        self.schema == RECHARGE_WATERSHED
+    }
+
     pub fn read(file: &Path) -> Result<Self> {
         let mut run: Self = read(file, WATERSHED)?;
+        let expected = if run.recharge() {
+            if run.inputs.gwcoeff.is_some()
+                || run.inputs.pass_layout.is_some()
+                || run.routing.sediment_mode.is_some()
+                || run.outputs.format != Format::Parquet
+            {
+                return Err("recharge requires Parquet with no gwcoeff, pass_layout or sediment_mode override".into());
+            }
+            RECHARGE_WATERSHED
+        } else {
+            WATERSHED
+        };
         check_header(
             &run.schema,
-            WATERSHED,
+            expected,
             &run.run_name,
             &run.unit_system,
             run.years,
@@ -516,6 +582,7 @@ impl Watershed {
             );
         }
         let i = &mut run.inputs;
+        check_snow_precision(i.snow.as_ref(), false)?;
         paths(&[
             &i.structure,
             &i.channel,
@@ -533,12 +600,12 @@ impl Watershed {
         }
         if i.pass_layout == Some(PassLayout::ForestSources) {
             if !matches!(
-                run.routing.sediment_mode,
+                run.routing.sediment_mode.unwrap_or_default(),
                 SedimentMode::Auto | SedimentMode::Daily
             ) {
                 return Err("forest_sources passes require daily sediment".into());
             }
-            run.routing.sediment_mode = SedimentMode::Daily;
+            run.routing.sediment_mode = Some(SedimentMode::Daily);
         }
         run.outputs.channel_sediment.validate()?;
         i.hillslopes_block.sort_unstable_by_key(|h| h.hillslope_id);
@@ -570,14 +637,79 @@ fn read_albedo<'de, D: serde::Deserializer<'de>>(input: D) -> std::result::Resul
     Ok(value)
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HourlyTemperature {
+    #[default]
+    Smoothed,
+    LegacyHrtmp,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrecipitationPhase {
+    LegacyRst,
+    #[default]
+    HarderPomeroyHourly,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SnowpackModel {
+    LegacyForest,
+    #[default]
+    SingleLayerHourly,
+}
+
+// Forest SNOWD bounds bulk density. Use the same ceiling for fresh input.
+pub(crate) const MAX_FRESH_KG_M3: f64 = 522.;
+
+fn check_snow_precision(snow: Option<&Snow>, distributed: bool) -> Result<()> {
+    if let Some(s) = snow
+        && s.snowpack_model == SnowpackModel::SingleLayerHourly
+    {
+        // The new-volume calculation multiplies water by this specific volume.
+        let representable = if distributed {
+            (1000. / s.newsnw).is_finite()
+        } else {
+            (1000. / s.newsnw as f32).is_finite()
+        };
+        if !representable {
+            return Err("inputs.snow.fresh_snow_density_kg_m3 cannot represent fresh volume in the selected water precision".into());
+        }
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct SnowTable {
+    snowpack_model: Option<SnowpackModel>,
+    compaction_rate_multiplier: Option<f64>,
+    #[serde(alias = "rain_snow_threshold_c")]
+    rst: Option<f64>,
+    #[serde(alias = "fresh_snow_density_kg_m3")]
+    newsnw: Option<f64>,
+    #[serde(alias = "settling_density_threshold_kg_m3")]
+    ssd: Option<f64>,
+    #[serde(default = "forest_snow_albedo", deserialize_with = "read_albedo")]
+    albedo: f64,
+    precipitation_phase: Option<PrecipitationPhase>,
+    #[serde(default)]
+    hp_phase_temperature_offset_c: f64,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(try_from = "SnowTable")]
 pub struct Snow {
     pub(crate) rst: f64,
     pub(crate) newsnw: f64,
     pub(crate) ssd: f64,
-    #[serde(default = "forest_snow_albedo", deserialize_with = "read_albedo")]
-    albedo: f64,
+    pub(crate) albedo: f64,
+    pub snowpack_model: SnowpackModel,
+    pub compaction_rate_multiplier: f64,
+    pub precipitation_phase: PrecipitationPhase,
+    pub hp_phase_temperature_offset_c: f64,
 }
 
 impl Snow {
@@ -593,31 +725,112 @@ impl From<snow::SnowParseOutput> for Snow {
             newsnw: parsed.newsnw,
             ssd: parsed.ssd,
             albedo: forest_snow_albedo(),
+            snowpack_model: SnowpackModel::default(),
+            compaction_rate_multiplier: 1.,
+            precipitation_phase: PrecipitationPhase::default(),
+            hp_phase_temperature_offset_c: 0.,
         }
     }
 }
 
+impl TryFrom<SnowTable> for Snow {
+    type Error = Box<dyn Error>;
+
+    fn try_from(s: SnowTable) -> Result<Self> {
+        if !s.hp_phase_temperature_offset_c.is_finite() {
+            return Err("inputs.snow.hp_phase_temperature_offset_c must be finite".into());
+        }
+        // The N5 "both" pairing is mandatory for Harder–Pomeroy.
+        // A legacy phase request alone restores the historical pair.
+        let precipitation_phase = s.precipitation_phase.unwrap_or_default();
+        let snowpack_model = match (precipitation_phase, s.snowpack_model) {
+            (PrecipitationPhase::HarderPomeroyHourly, Some(SnowpackModel::LegacyForest)) =>
+                return Err("harder_pomeroy_hourly requires single_layer_hourly. For legacy_forest set inputs.snow.precipitation_phase = 'legacy_rst'".into()),
+            (PrecipitationPhase::LegacyRst, None) => SnowpackModel::LegacyForest,
+            (_, model) => model.unwrap_or_default(),
+        };
+        if snowpack_model == SnowpackModel::SingleLayerHourly {
+            if s.ssd.is_some() {
+                return Err("inputs.snow.ssd (settling_density_threshold_kg_m3) requires legacy_forest. Remove it for single_layer_hourly or select legacy_rst with the legacy pack".into());
+            }
+            let defaults = snow(None)?;
+            let newsnw = s.newsnw.unwrap_or(defaults.newsnw);
+            if !(newsnw > 0. && newsnw <= MAX_FRESH_KG_M3) {
+                return Err(
+                    "inputs.snow.fresh_snow_density_kg_m3 must be positive and at most 522".into(),
+                );
+            }
+            let rst = s.rst.unwrap_or(defaults.rst);
+            if !rst.is_finite() {
+                return Err("inputs.snow.rain_snow_threshold_c must be finite".into());
+            }
+            let multiplier = s
+                .compaction_rate_multiplier
+                .unwrap_or(defaults.compaction_rate_multiplier);
+            if !multiplier.is_finite() || multiplier <= 0. {
+                return Err(
+                    "inputs.snow.compaction_rate_multiplier must be finite and positive".into(),
+                );
+            }
+            return Ok(Self {
+                snowpack_model,
+                compaction_rate_multiplier: multiplier,
+                newsnw,
+                rst,
+                albedo: s.albedo,
+                precipitation_phase,
+                hp_phase_temperature_offset_c: s.hp_phase_temperature_offset_c,
+                ..defaults
+            });
+        }
+        if s.compaction_rate_multiplier.is_some() {
+            return Err(
+                "inputs.snow.compaction_rate_multiplier requires single_layer_hourly".into(),
+            );
+        }
+        // Selecting a phase model alone inherits the same Forest parameters
+        // as an omitted table. Never silently complete a partial parameter set.
+        let params = match (s.rst, s.newsnw, s.ssd) {
+            (None, None, None) => snow(None)?,
+            (Some(rst), Some(newsnw), Some(ssd)) => {
+                if !rst.is_finite()
+                    || !newsnw.is_finite()
+                    || !ssd.is_finite()
+                    || newsnw <= 0.
+                    || ssd <= 0.
+                {
+                    return Err(
+                        "inputs.snow requires finite rst and positive finite newsnw and ssd".into(),
+                    );
+                }
+                snow::parse_snow_from_str(
+                    &format!("{rst}\n{newsnw}\n{ssd}"),
+                    snow::SnowParseOptions {
+                        mode: snow::ParseMode::Compatibility,
+                    },
+                )?
+                .into()
+            }
+            _ => return Err("inputs.snow requires rst, newsnw and ssd together".into()),
+        };
+        Ok(Self {
+            albedo: s.albedo,
+            precipitation_phase,
+            hp_phase_temperature_offset_c: s.hp_phase_temperature_offset_c,
+            snowpack_model,
+            ..params
+        })
+    }
+}
+
 pub(crate) fn snow(s: Option<&Snow>) -> Result<Snow> {
+    if let Some(s) = s {
+        return Ok(s.clone());
+    }
     let options = snow::SnowParseOptions {
         mode: snow::ParseMode::Compatibility,
     };
-    let Some(s) = s else {
-        return Ok(snow::parse_snow_file("", options)?.into());
-    };
-    if !s.rst.is_finite()
-        || !s.newsnw.is_finite()
-        || !s.ssd.is_finite()
-        || s.newsnw <= 0.
-        || s.ssd <= 0.
-    {
-        return Err("inputs.snow requires finite rst and positive finite newsnw and ssd".into());
-    }
-    let parsed =
-        snow::parse_snow_from_str(&format!("{}\n{}\n{}", s.rst, s.newsnw, s.ssd), options)?;
-    Ok(Snow {
-        albedo: s.albedo,
-        ..parsed.into()
-    })
+    Ok(snow::parse_snow_file("", options)?.into())
 }
 
 // The pinned parsers expose the Forest defaults through their missing-file

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackwood · Hourly melt and snowpack release</title>
+<meta name="wepp-study" content="25 December 2026 · Forest f0766a25 with experimental single-layer compaction at 7fae5eef · CLIGEN b63800b · Four SNOTEL plots · Dry spells in water years 2003–2025">
+<style>@@THEME@@
+@@STYLE@@
+.trial{color:var(--rust)}.supply{color:#754789}.supply:before{border-top-style:dotted}
+#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+#cards div{padding:10px 14px;background:#f1f6f6;border-radius:7px;font-size:13px}
+#cards b{display:block;font-size:22px}
+#cards small{display:block}
+#head{font-weight:650;margin:14px 0 5px}
+.controls label{min-width:0}
+#sample,#which{max-width:100%}
+.controls{margin-bottom:14px}
+#pick{flex:1}
+#tools{gap:6px}
+#tools button{font-size:12px}
+#chartTools label{font-size:13px}
+#readout{grid-template-columns:repeat(4,minmax(0,1fr))}
+#readout b{display:block;font-size:16px}
+#date{font-weight:700}
+#plot .axis{fill:#26454e;font-weight:650;font-size:12px}
+#plot .grid{stroke:#d4e2e4}
+#plot .zero{stroke:#789299}
+#plot .mark{stroke:#364f57;stroke-dasharray:3 3}
+#parts{margin-top:10px;line-height:1.7}
+#season svg{display:block;width:100%}
+#season text{font-size:12px}
+#season .grid{stroke:#d3e1e4}
+#badge{font-size:13px;font-weight:650;color:var(--pine)}
+#notes p{max-width:900px}
+summary{cursor:pointer;font-weight:650}
+h3{margin-top:14px}
+[hidden]{display:none!important}
+@media(max-width:740px){
+ #readout{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #pick,#filters label{flex:1 1 100%}
+ #cards{gap:5px}#cards div{font-size:12px;padding:7px}#cards b{font-size:16px}
+ #cards small{font-size:11px}
+ #date{font-size:12px}
+}
+</style></head>
+<body>
+<div class="mast"><nav class="wrap"><a href="../package.md" class="brand">WEPP–FOREST</a><span class="current">Blackwood Creek</span><a href="#hourly">Hourly record</a><a href="#tests">Comparisons</a><a href="#months">Seasons</a><a href="#notes">Methods</a></nav></div>
+<main class="wrap">
+<div class="kicker">Single-layer experiment &nbsp; / &nbsp; Sierra Nevada &nbsp; / &nbsp; 25 December 2026</div>
+<h1>Why does the snowpack lose water in dry weather?</h1>
+<p class="lead">The model released 22.31 mm per dry spell against a measured loss of 11.65 mm. Every positive melt amount drained immediately. A trial that cools the pack overnight and warms it before melt reduced mean loss to 17.66 mm. The largest discrepancy remains in winter.</p>
+<p class="note">Four SNOTEL stations · 61,608 hours · Water years 2003–2025 · Distributed hydrology · Hourly Harder–Pomeroy · Smoothed daily air · Precipitation ×1.20</p>
+<section id="hourly">
+<div class="bar"><h2>Follow the snow water equivalent (SWE)</h2><button id="export" disabled>Hourly CSV ↓</button></div>
+<div class="controls" id="filters">
+<label>Sample for this section and comparisons<select id="sample">
+<option value="all">All four stations</option><option value="848">Ward Creek #3</option><option value="809">Tahoe City Cross</option><option value="724">Rubicon #2</option><option value="784">Palisades Tahoe</option>
+<option value="cold_gauge">Cold gains within gauge</option><option value="at_or_below">Opening SWE ≤ observed</option><option value="common_air">Complete station air</option><option value="verified_hourly">Every hourly SWE flag V</option><option value="strict">Daily SWE and gauge flags V</option><option value="other_years">Exclude water year 2022</option>
+</select></label>
+<label id="pick">Spell, ordered by excess release<select id="which"></select></label>
+</div>
+<div class="bar"><span id="badge"></span><div class="row" id="tools"><button id="ward">Ward 2022</button><button id="worst">Largest setback</button><button id="spike">Pillow reversal</button></div></div>
+<div id="cards" aria-live="polite"></div>
+<p class="note">Cards show mean loss per spell in the selected sample. Positive loss means decreasing SWE. The charts below follow one spell. Hourly pillow readings can jump and reverse. Scores use the midnight endpoints.</p>
+<div id="head"></div>
+<div class="controls" id="chartTools">
+<label>Vertical scale<select id="display"><option value="loss">Loss since opening</option><option value="stock">Absolute SWE</option></select></label>
+<label>Time window<select id="window"><option value="all">Entire spell</option></select></label>
+<label><input type="checkbox" id="raw" checked> Hourly pillow</label>
+</div>
+<div class="legend"><span class="key obs">SNOTEL</span><span class="key daily">Archived one layer</span><span class="key trial">Temperature trial</span><span class="key supply">Signed supply</span></div>
+<div id="plot"></div>
+<div class="cursor"><output id="date" for="hour"></output><input type="range" min="0" id="hour" aria-label="Hour ending in local standard time"><button id="peak">Peak melt</button></div>
+<div id="readout" aria-live="polite"></div>
+<p id="weather" class="note"></p>
+<div class="inset" id="parts"></div>
+<p class="note">Shading marks days with a negative temperature midpoint when the archive disables melt. The temperature panel compares measured and modeled air with trial ice temperature. In the top chart black dots mark midnight SWE. Hourly values are connected only across known readings. The time slider uses UTC−08 hour endings.</p>
+</section>
+<section id="tests">
+<div class="bar"><h2>Which changes affect loss?</h2><span id="groupLabel"></span></div>
+<p>The first four rows use continuous station runs. The other rows are calculations over the selected dry hours, starting from modeled SWE. Each error compares spell totals in mm. Negative differences in mean absolute error (MAE) favor the alternative.</p>
+<div class="overflow"><table><thead><tr><th>Experiment</th><th>Spells</th><th>Observed</th><th>Modeled</th><th>Bias</th><th>MAE</th><th>Δ MAE</th><th>95% interval</th></tr></thead><tbody id="scores"></tbody></table></div>
+<p class="note">Each row uses the same spells for the alternative and the archived H–P control. Air substitutions require complete hourly records. Paired intervals resample whole water years. Loss is the change in storage measured by the pillow, with no direct measurement of outflow.</p>
+<details><summary>Why exclude an unrestricted carry of negative terms?</summary>
+<p>The carry calculation offsets subsequent positive supply with every negative term. Across all spells its MAE is 8.30 mm, but interpreting the accumulated deficit as cold content implies temperatures below absolute zero in 20 spells. This violates the physical interpretation. The trial instead reduces cooling as snow temperature approaches equilibrium.</p></details>
+</section>
+<section id="months"><h2>Seasonal loss rates across all four stations</h2>
+<p>Monthly means weight dry days equally. The trial reduces loss in January but remains high. In May the trial loses too little. June has a single day, October has three. The chart shows November through May.</p>
+<div class="legend"><span class="key obs">Observed</span><span class="key daily">Archived</span><span class="key trial">Temperature trial</span></div>
+<div id="season"></div>
+<div class="overflow"><table><thead><tr><th>Loss in mm/day</th><th>Days</th><th>Observed</th><th>Archived</th><th>Trial</th><th>Trial bias</th><th>95% interval</th></tr></thead><tbody id="monthly"></tbody></table></div>
+</section>
+<section id="notes"><h2>How to read this experiment</h2>
+<div class="methods"><div><h3>What the archive does</h3><p>Forest adds solar, air and cloud, wind and dew point, and rain terms. No rain arrived in these spells. On days with a nonnegative air temperature midpoint it discards negative hourly sums and melts ice up to the opening stock. The stock limit never bound the primary sample. Bulk temperature affects settling alone.</p>
+<h3>What the trial changes</h3><p>Start each spell with the archived one-layer ice temperature and SWE. Integrate one temperature analytically, using the signed terms at freezing and temperature differences for heat exchange. Release liquid only for the part of the hour after warming to 0 °C. No daily cutoff, overnight reset or fitted coefficient is used.</p></div>
+<div><h3>What remains uncertain</h3><p>The trial converts empirical melt terms to a heat budget. The temperature dependence is a hypothesis. This dry-weather calculation omits snowfall, rain, liquid storage, refreezing and soil heat exchange. It cannot demonstrate a benefit in continuous forecasts or at the outlet.</p>
+<h3>Study identity</h3><p>Experimental Forest f0766a25 with single-layer compaction at 7fae5eef · CLIGEN b63800b · gridMET with H4 humidity · immediate drainage · full histories from 1980 through 2025. The selected spells follow accumulation. Standard hydrology provides a paired check.</p></div></div>
+<p><a href="README.md">Equations, data sources and checks</a> · <a href="../surface/surface.html">Previous station comparison</a> · <a href="../package.md">Blackwood work package</a></p>
+</section></main>
+<script>
+"use strict";
+const events=@@EVENTS@@,scores=@@SCORES@@,months=@@MONTHS@@,columns=@@FIELDS@@,payload=@@DATA@@;
+const $=id=>document.getElementById(id),fmt=(v,n=2)=>v==null?"—":v.toFixed(n),sgn=(v,d=2)=>(v>0?"+":"")+fmt(v,d);
+const sites={848:"Ward Creek #3",809:"Tahoe City Cross",724:"Rubicon #2",784:"Palisades Tahoe"};
+const palette=["#26343c","#ab4606","#00745d","#76448c"],dash=["","7 4","","3 3"];
+let pool=[],spell,rows=[],position,start,stop,revision=0;
+const stamp=i=>new Date(Date.parse(spell.first)+i*3600000).toISOString().slice(0,16).replace("T"," ");
+const tests={release:"Archived H–P",pore:"1% pore storage",embedded:"Embedded hourly air",rst:"Legacy RST",open_gate:"Remove daily gate",h4_only:"Hourly H4 dew point",station:"Station air",station_gate:"Station air and midpoint",initial_only:"Opening cold content only",day_net:"Daily signed net",feedback:"Temperature trial",air_only:"Trial with fixed dew contribution",station_feedback:"Trial with station air"};
+function match(e,g){
+ return g==="all"||String(e.site)===g||(g==="cold_gauge"&&e.cold&&e.within)||(g==="at_or_below"&&e.at_or_below)||(g==="other_years"&&e.year!==2022)||(g==="verified_hourly"&&e.verified_hourly)||(g==="strict"&&e.strict)||(g==="common_air"&&e.air_hours===e.hours);
+}
+function refresh(selected){
+ const g=$("sample").value;
+ pool=events.filter(e=>match(e,g)).sort((a,b)=>b.error-a.error);
+ $("which").replaceChildren(...pool.map((e,i)=>new Option(e.first+" · "+sites[e.site]+" · "+e.hours/24+" d",i)));
+ const group=scores.filter(x=>x.group===g),base=group.find(x=>x.test==="release"),trial=group.find(x=>x.test==="feedback");
+ $("badge").textContent=pool.length+" spells · "+base.years+" water years";
+ $("groupLabel").textContent=$("sample").selectedOptions[0].text;
+ $("cards").innerHTML=[["Observed",base.observed,"Pillow loss"],["Archived",base.value,"Immediate release"],["Trial",trial.value,"With ice warming"]].map((a,i)=>'<div>'+a[0]+'<b style="color:'+palette[i]+'">'+fmt(a[1])+' mm</b><small>'+a[2]+'</small></div>').join("");
+ $("scores").innerHTML=Object.entries(tests).map(([k,label])=>{
+  const v=group.find(x=>x.test===k);
+  return '<tr class="'+(k==="feedback"?"on":"")+'"><td>'+label+'</td><td>'+v.n+'</td><td>'+fmt(v.observed)+'</td><td>'+fmt(v.value)+'</td><td>'+sgn(v.bias)+'</td><td>'+fmt(v.mae)+'</td><td>'+sgn(v.delta_mae)+'</td><td>'+sgn(v.low)+' to '+sgn(v.high)+'</td></tr>';
+ }).join("");
+ select(Math.max(0,pool.indexOf(selected)));
+}
+async function select(i){
+ const token=++revision,e=pool[i];
+ $("export").disabled=true;$("which").value=i;
+ const b=Uint8Array.from(atob(payload[e.site+"/"+e.event]),c=>c.charCodeAt(0));
+ const decoded=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+ if(token!==revision)return;
+ rows=decoded;spell=e;
+ $("window").replaceChildren(new Option("Entire spell","all"),...Array.from({length:e.hours/24},(_,day)=>new Option(stamp(day*24).slice(0,10),day)));
+ $("head").textContent=sites[e.site]+" · "+e.first+" to "+e.end+" · Observed loss "+sgn(e.obs_loss)+" mm · Archived "+fmt(e.release)+" mm · Trial "+fmt(e.feedback)+" mm";
+ range();$("export").disabled=false;
+}
+function range(){
+ const mode=$("window").value;
+ start=mode==="all"?0:24*Number(mode);stop=mode==="all"?rows.length:start+24;
+ $("hour").min=start;$("hour").max=stop;$("hour").value=stop;draw();
+}
+function read(i,k){
+ const absolute=$("display").value==="stock";
+ if(k<3){
+  const opening=k===0?spell.obs_open:spell.opening;
+  const stock=i===0?opening:rows[i-1][[0,8,9][k]];
+  if(stock==null||(k===0&&!$("raw").checked&&i%24!==0))return null;
+  return absolute?stock:opening-stock;
+ }
+ if(i===0)return null;
+ return rows[i-1][[5,6,7,1,2,4][k-3]];
+}
+function draw(){
+ if(!rows.length)return;
+ const w=$("plot").clientWidth,l=50,r=w-14;
+ position=i=>l+(r-l)*(i-start)/(stop-start);
+ let g="";
+ function line(x,y,z,t,c){g+='<line x1="'+x+'" y1="'+y+'" x2="'+z+'" y2="'+t+'" class="'+c+'"/>'}
+ function label(x,y,s,anchor="middle",c=""){g+='<text x="'+x+'" y="'+y+'" class="'+c+'" text-anchor="'+anchor+'">'+s+'</text>'}
+ for(let i=start;i<stop;i+=24){
+  if(rows[i][10]<0)g+='<rect x="'+position(i)+'" y="0" width="'+(position(i+24)-position(i))+'" height="537" fill="#edf0f6"/>';
+ }
+ function plot(series,top,bottom,title,dec){
+  const ticks=4,vals=[0];
+  if(top===30&&$("display").value==="stock")vals.pop();
+  for(const [k] of series)for(let i=start;i<=stop;i++){const v=read(i,k);if(v!=null)vals.push(v)}
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  const span=Math.max(hi-lo,ticks*Math.pow(10,-dec));
+  lo=Math.min(lo-.05*span,hi-span);hi+=.05*span;
+  const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+  label(1,top-11,title,"start","axis");
+  for(let i=0;i<=ticks;i++){
+   const v=lo+i*(hi-lo)/ticks;
+   label(l-6,y(v)+4,fmt(v,dec),"end");line(l,y(v),r,y(v),"grid");
+  }
+  if(lo<0&&hi>0)line(l,y(0),r,y(0),"zero");
+  for(const [k,j] of series){
+   let path="",dots="",gap=true;
+   for(let i=start;i<=stop;i++){
+    const v=read(i,k);if(v==null){gap=true;continue}
+    const x=position(i);
+    path+=(gap?"M":"L")+x.toFixed(2)+" "+y(v).toFixed(2);gap=false;
+    if((k===0&&i%24===0)||(stop-start===24&&k===6))dots+='<circle cx="'+x+'" cy="'+y(v)+'" r="2.6" fill="'+palette[j]+'"/>';
+   }
+   g+='<path d="'+path+'" fill="none" stroke="'+palette[j]+'" stroke-width="'+(stop-start>144?1.4:2)+'" stroke-dasharray="'+dash[j]+'"/>'+dots;
+  }
+ }
+ plot([[1,1],[2,2],[0,0]],30,177,$("display").value==="stock"?"SWE · mm":"Loss since opening · mm",1);
+ plot([[3,3],[4,1],[5,2]],218,350,"Signed supply and release · mm/h",2);
+ plot([[6,0],[7,1],[8,2]],394,529,"Station air, modeled air and trial ice · °C",1);
+ const count=Math.max(2,Math.floor((r-l)/82));
+ for(let i=0;i<=count;i++){
+  const j=start+Math.round((stop-start)*i/count);
+  label(position(j),552,stop-start>120?stamp(j).slice(5,10):stamp(j).slice(5,13)+"h",i===0?"start":i===count?"end":"middle");
+ }
+ g+='<g id="marker">';line(0,22,0,535,"mark");g+='</g>';
+ $("plot").innerHTML='<svg role="img" aria-label="Snow storage or loss, hourly signed supply and drainage, and temperatures. Read a time with the slider." viewBox="0 0 '+w+' 562">'+g+'</svg>';
+ info();
+}
+function info(){
+ const i=+$("hour").value,t=rows[i-1];
+ $("marker").setAttribute("transform","translate("+position(i)+" 0)");
+ $("date").textContent=stamp(i);
+ const unit=$("display").value==="stock"?"SWE":"loss";
+ $("readout").innerHTML=[["Pillow "+unit,read(i,0)],["Archived "+unit,read(i,1)],["Trial "+unit,read(i,2)],["Signed supply",i?t[5]:null]].map(([k,v])=>'<span>'+k+'<b>'+fmt(v)+' mm</b></span>').join("");
+ $("weather").textContent=i?"Station air "+fmt(t[1],1)+" °C · Modeled air "+fmt(t[2],1)+" °C · Archived ice "+fmt(t[3],1)+" °C · Trial ice "+fmt(t[4],1)+" °C · SWE / air QC "+(t[16]||"—")+" / "+(t[17]||"—"):"Opening SWE and modeled ice temperature "+fmt(spell.ice_c)+" °C";
+ $("parts").innerHTML=i?'<strong>Hour ending '+stamp(i).slice(11)+'</strong> · Daily midpoint '+fmt(t[10],1)+' °C · Gate '+(t[10]>=0?"open":"closed")+
+ '<br>Solar '+sgn(t[11],3)+' · Air '+sgn(t[12],3)+' · Cloud '+sgn(t[13],3)+' · Wind and dew '+sgn(t[14],3)+' · Sheltered air '+sgn(t[15],3)+' mm equivalent'+
+ '<br>Archived melt and release <strong>'+fmt(t[6],3)+' mm</strong> · Trial release <strong>'+fmt(t[7],3)+' mm</strong>':'Opening snapshot · Move the time cursor to see the first hour.';
+}
+function season(){
+ const seq=[11,12,1,2,3,4,5],names=["Nov","Dec","Jan","Feb","Mar","Apr","May"];
+ const w=$("season").clientWidth,left=36,right=w-12,step=(right-left)/seq.length;
+ const y=v=>222-10*v;
+ let g='<text x="0" y="18">mm/day</text>',body="";
+ for(let tick=0;tick<=20;tick+=5)g+='<line class="grid" x1="'+left+'" x2="'+right+'" y1="'+y(tick)+'" y2="'+y(tick)+'"/><text x="26" y="'+(y(tick)+4)+'" text-anchor="end">'+tick+'</text>';
+ const bars=["","",""];
+ seq.forEach((m,i)=>{
+  const a=months.find(v=>v.month===m&&v.test==="release"),b=months.find(v=>v.month===m&&v.test==="feedback"),at=left+step*(i+.5);
+  [a.observed,a.value,b.value].forEach((v,j)=>{
+   const x=at+step*(j-1)*.21;
+   bars[j]+='<rect x="'+(x-step*.085)+'" width="'+step*.17+'" y="'+y(v)+'" height="'+(222-y(v))+'" fill="'+palette[j]+'"><title>'+names[i]+" · "+fmt(v)+' mm/day</title></rect>';
+  });
+  g+='<text x="'+at+'" y="240" text-anchor="middle">'+names[i]+'</text>';
+  body+='<tr><td>'+names[i]+'</td><td>'+a.days+'</td><td>'+fmt(a.observed)+'</td><td>'+fmt(a.value)+'</td><td>'+fmt(b.value)+'</td><td>'+sgn(b.bias)+'</td><td>'+sgn(b.low)+' to '+sgn(b.high)+'</td></tr>';
+ });
+ $("season").innerHTML='<svg role="img" aria-label="Mean daily loss by month. The table gives the values." viewBox="0 0 '+w+' 250">'+g+bars.join("")+'</svg>';
+ $("monthly").innerHTML=body;
+}
+function pointer(ev){
+ if(!rows.length)return;
+ $("hour").value=Math.round((ev.clientX-$("plot").getBoundingClientRect().left-position(0))/(position(1)-position(0)));
+ info();
+}
+function show(site,first){
+ $("sample").value="all";refresh(events.find(e=>e.site===site&&e.first===first));
+}
+$("ward").onclick=()=>show(848,"2022-01-08");
+$("spike").onclick=()=>{$("raw").checked=true;$("sample").value="all";refresh(events.find(e=>e.site===784&&e.first<="2017-03-03"&&e.end>="2017-03-03"))};
+$("worst").onclick=()=>{
+ const delta=pool.map(e=>Math.abs(e.feedback-e.obs_loss)-Math.abs(e.error));
+ select(delta.indexOf(Math.max(...delta)));
+};
+$("peak").onclick=()=>{
+ let j=start+1;
+ for(let i=j+1;i<=stop;i++)if(rows[i-1][6]>rows[j-1][6])j=i;
+ $("hour").value=j;info();
+};
+$("sample").onchange=()=>refresh(spell);
+$("which").onchange=()=>select(+$("which").value);
+$("window").onchange=range;
+$("display").onchange=$("raw").onchange=draw;
+$("hour").oninput=info;
+$("plot").onpointerdown=$("plot").onpointermove=pointer;
+$("export").onclick=()=>{
+ const csv=["site,event,hour_end_local,"+columns.join(","),...rows.map((r,i)=>[spell.site,spell.event,stamp(i+1),...r].join(","))].join("\n");
+ const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+ link.download=spell.site+"-"+spell.first+"-dry.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+window.addEventListener("resize",()=>{draw();season()});
+show(848,"2022-01-08");season();
+</script></body></html>

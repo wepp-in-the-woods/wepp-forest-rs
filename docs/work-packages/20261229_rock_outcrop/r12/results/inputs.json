@@ -1,0 +1,11 @@
+{
+  "CE.json": "b2f68314c104da6f14b6f0631e2de6ee6af74d0acf9f02f7f0a6c7669508d87b",
+  "CE/soils.parquet": "466c3765c1b7adb661ae1a81bf54fdb9c5d3720e1f8e0903bf5e04e20cf091ef",
+  "identity.json": "ca2045c50f6a3799d69a6cd2e8dda9d8fee0b8d8575975cb8727cde8b1264678",
+  "native-full/output/H741.pass.dat": "a1f7480b7ffaeb3bb6c156d201278b982b414d8c4102aac22ab7c36dab0f6fce",
+  "native822/output/H822.pass.dat": "c6a767e494ce3d901abee7a70ddf6ffd5091319f4e98607a7f42e50f09d95236",
+  "retry": "a9e5ed647868f877718c19e492cdf8089488d4fc834abfe7d63c8bd1020883cc",
+  "retry.json": "9c913adaa5789b4b7f0c45d3f12343a9d0c3d42234211e6c313ac165b15e8341",
+  "retry_hill.json": "234cf9cb59d77ab0a60fc4d9734b498d55b6d2026615fa285be948a3222d173b",
+  "units.json": "68c51c440090fe8648988396701c9c3650534e9e87ca6990ccdce9186681c0b4"
+}

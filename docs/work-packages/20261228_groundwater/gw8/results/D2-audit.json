@@ -1,0 +1,11 @@
+{
+  "case": "D2",
+  "days": 1095,
+  "deep_m3": 13284.982775850302,
+  "max_deep_error_m3": 9.094947017729282e-13,
+  "max_daily_basin_error_m3": 0.025918475817888975,
+  "net_basin_error_m3": 0.03758901642323598,
+  "flagged_intervals": 0.0,
+  "gauge_sha256": "5204b77cc5168c589d34b6fad2eb66f4f4c3c1c24af73957e1185b484414bff3",
+  "interval_sha256": "9fe56b339174a84643f3f17a8747b22f8bad8775df2dde56ba089ad3de1ee3ce"
+}

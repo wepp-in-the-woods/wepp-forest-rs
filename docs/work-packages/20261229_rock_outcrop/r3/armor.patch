@@ -1,0 +1,90 @@
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -45,0 +46 @@
++    protected:erosion::timed::State,
+@@ -564,0 +566 @@
++            protected:erosion::timed::State::new(cells),
+@@ -1476,0 +1479,3 @@
++                if !melt_event && overhead>0. {
++                    soil::accumulate_rain_energy(&mut day.history.energy,&shape);
++                }
+@@ -2241,0 +2247 @@
++    let mut armor_log = std::io::BufWriter::new(std::fs::File::create("armor")?);
+@@ -2444,0 +2451,3 @@
++        let mut shield=erosion::timed::Chain::default();
++        shield.prepare(&days);
++        let (mut armor_det,mut armor_dep)=(0.,0.);
+@@ -2469,0 +2479,8 @@
++                    // Advance an independent sediment inventory on exactly the same water.
++                    let mut top=state.top_width_m;
++                    erosion::PROTECTED.set(true);
++                    let (shield_width,shield_load,protected)=shield.route::<DISTRIBUTED>(
++                        (index+1,day_index+1),&mut state.protected,&slope.ofes[index],
++                        &profile.ofes[index],plane.initial,day,flow,history,&mut top,false)
++                        .map_err(|e|format!("protected {e} on OFE {}, {} day {julian}",index+1,d.year))?;
++                    erosion::PROTECTED.set(false);
+@@ -2485,0 +2503,24 @@
++                    assert_eq!((top,shield_width),(state.top_width_m,state.rill_width_m));
++                    let geo=&slope.ofes[index];
++                    let pack=|boundary:&Option<erosion::Boundary>,kg_m:f64|{
++                        let mut x=[0.;9];
++                        if let Some(b)=boundary{
++                            x[0]=b.det;
++                            x[1]=b.dep;
++                            x[2]=b.interrill_kg_m2*geo.slplen*geo.fwidth;
++                            x[3]=kg_m*geo.fwidth;
++                            for k in 0..5{x[4+k]=x[3]*b.fractions[k];}
++                        }
++                        x
++                    };
++                    let l=pack(&boundary,sediment);
++                    let h=pack(&protected,shield_load);
++                    armor_det+=h[0];
++                    armor_dep+=h[1];
++                    if index+1==days.len(){shield.completed(armor_det,armor_dep)?;}
++                    let energy=history.energy;
++                    let v=[f64::from(energy),f64::from(day.canopy),f64::from(day.surface.interrill_cover),f64::from(day.surface.rill_cover),f64::from(day.surface.canopy_height_m)];
++                    for x in v.into_iter().chain(l).chain(h){
++                        assert!(x.is_finite());
++                        armor_log.write_all(&x.to_le_bytes())?;
++                    }
+--- a/src/continuous/erosion.rs
++++ b/src/continuous/erosion.rs
+@@ -126 +126,9 @@
+-pub(super) fn factors(
++// One scratch process handles one hill. Only the erosion solve reads this flag.
++thread_local! {pub(super) static PROTECTED:std::cell::Cell<bool>=const {std::cell::Cell::new(false)};}
++pub(super) const ARMOR: f64=0.9;
++const RILL_RATIO:f64=0.1;
++
++pub(super) fn factors(day:&super::Daily, soil:&SoilOfe)->Result<ErosionAdjustmentFactors,DirectRuntimeError>{
++    factors_at(day,soil,day.surface.interrill_cover.into())
++}
++fn factors_at(
+@@ -128 +136 @@
+-    soil: &SoilOfe,
++    soil: &SoilOfe,cover:f64,
+@@ -150 +158 @@
+-        interrill_cover_fraction: surface.interrill_cover.into(),
++        interrill_cover_fraction: cover,
+@@ -316,0 +325,8 @@
++    // Fixed forest vegetation and mineral supply. The unprotected reference
++    // extends local erodibility across the exposed share of the common wave.
++    let (ki_factor,rill_share)=if mineral<1. && PROTECTED.get(){
++        let cover=f64::from(day.surface.interrill_cover);
++        let patch=factors_at(day,soil,cover+(1.-cover)*ARMOR)?;
++        (mineral*adj.kiadjf+(1.-mineral)*patch.kiadjf,
++         mineral+(1.-mineral)*RILL_RATIO)
++    }else{(adj.kiadjf,1.)};
+@@ -318,2 +334,2 @@
+-        soil.ki * mineral,
+-        adj.kiadjf,
++        soil.ki,
++        ki_factor,
+@@ -392 +408 @@
+-        kr_s_m: if mineral==0. {soil.kr} else {soil.kr*mineral},
++        kr_s_m: soil.kr*rill_share,
+--- a/src/continuous/hourly.rs
++++ b/src/continuous/hourly.rs
+@@ -39,0 +40 @@
++    pub energy:f32,

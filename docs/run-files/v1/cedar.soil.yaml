@@ -1,0 +1,59 @@
+schema: wepp-forest-soil-v1
+frost_and_conductivity_adjustment: true
+ofes:
+- name: Zygore gravelly loam, 5 to 30 percent slopes
+  texture: GR-L
+  soil_albedo: 0.16
+  initial_saturation_fraction: 0.75
+  interrill_erodibility_kg_s_m4: 9336240.0
+  rill_erodibility_s_m: 0.0123
+  critical_shear_pa: 1.5848
+  layers:
+  - bottom_mm: 330.0
+    fine_earth_bulk_density_g_cm3: 0.9
+    vertical_ksat_mm_h: 32.4
+    lateral_to_vertical_ratio: 10.0
+    prepared_fc_m3_m3: 0.3841
+    prepared_wp_m3_m3: 0.2002
+    sand_pct: 42.7
+    clay_pct: 14.0
+    organic_matter_pct: 12.5
+    cec_meq_per_100g: 50.0
+    rock_dry_mass_pct: 32.58
+  - bottom_mm: 940.0
+    fine_earth_bulk_density_g_cm3: 0.9
+    vertical_ksat_mm_h: 32.4
+    lateral_to_vertical_ratio: 1.0
+    prepared_fc_m3_m3: 0.3
+    prepared_wp_m3_m3: 0.114
+    sand_pct: 42.7
+    clay_pct: 14.0
+    organic_matter_pct: 5.5
+    cec_meq_per_100g: 15.0
+    rock_dry_mass_pct: 67.45
+  - bottom_mm: 1600.0
+    fine_earth_bulk_density_g_cm3: 0.9
+    vertical_ksat_mm_h: 32.4
+    lateral_to_vertical_ratio: 1.0
+    prepared_fc_m3_m3: 0.23
+    prepared_wp_m3_m3: 0.062
+    sand_pct: 42.7
+    clay_pct: 14.0
+    organic_matter_pct: 0.75
+    cec_meq_per_100g: 7.5
+    rock_dry_mass_pct: 71.12
+  bottom_boundary:
+    enabled: 1
+    thickness_mm: 10000.0
+    conductivity_mm_h: 0.01
+  source_key: '61857'
+  specialization:
+    lookup: 61857-loam-forest
+    land_use: forest
+    texture: loam
+    surface_ksat_mm_h: 100.0
+    interrill_erodibility_kg_s_m4: 400000.0
+    rill_erodibility_s_m: 2.0e-05
+    critical_shear_pa: 3.5
+preparation:
+  bottom_conductivity_mm_h: 0.04677734375

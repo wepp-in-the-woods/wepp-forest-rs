@@ -1,0 +1,18 @@
+#content .grid{grid-template-columns:minmax(0,1.65fr) minmax(390px,1fr)}
+#content .seasonal :is(th,td){padding:8px 5px}
+#content .seasonal .scores{margin-top:8px;padding-top:10px}
+#content .jump{margin-top:12px}
+#content .grid .legend{gap:8px 13px}
+#content .timeline .legend{gap:6px 12px}
+#content .timeline .plot{height:166px}
+#content .grid .row:has(#values){margin-top:12px}
+#content .timeline .read{font-size:12px}
+#content .scroll{max-height:430px}
+#content .scroll thead{z-index:1}
+#content .bar{grid-template-columns:81px 1fr 61px}
+#content #flights .bar{font-size:12px}
+#content .equal section{margin:0}
+#content label{max-width:100%;min-width:0}
+#content select{max-width:100%}
+@media(max-width:1050px){#content .grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){#content .tandem{gap:12px}#content .seasonal :is(th,td){padding:6px 3px;font-size:11px}#content .grid .legend,#content .timeline .legend{width:100%}#content input{max-width:100%}#content .row{gap:8px}}

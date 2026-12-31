@@ -1,0 +1,117 @@
+diff --git a/src/continuous/d6.rs b/src/continuous/d6.rs
+index 3ed2088..e9a63e8 100644
+--- a/src/continuous/d6.rs
++++ b/src/continuous/d6.rs
+@@ -197,6 +197,9 @@ pub(super) struct Batch {
+     pub opening: Layers,
+     pub flows: Option<Vec<Flow>>,
+     pub deep: f64,
++    pub debit: f64,
++    pub export: f64,
++    pub witness: Option<[f64; 10]>,
+     source: Layers,
+     carry: Layers,
+     total: Layers,
+@@ -256,7 +259,7 @@ pub(super) fn sweep(line: &mut [Batch]) {
+     {
+         return;
+     }
+-    for _ in 0..STEPS {
++    for step in 0..STEPS {
+         let mut upstream = [0.; MAX_LAYERS];
+         let mut volume = [0.; MAX_LAYERS];
+         for x in 0..count {
+@@ -264,6 +267,7 @@ pub(super) fn sweep(line: &mut [Batch]) {
+             // The right column has yet to advance. Inflow alone is causal.
+             let (c, right) = line[x..].split_first_mut().unwrap();
+             let opening = c.state;
++            let donor = volume[c.n - 1];
+             let mut supply = c.source;
+             if x > 0 {
+                 let add = credit(volume, &c.map, c.area);
+@@ -335,6 +339,25 @@ pub(super) fn sweep(line: &mut [Batch]) {
+                         log.push(Flow::Lateral(i, side));
+                     }
+                 }
++                c.export += side * c.area;
++                if i + 1 == c.n {
++                    c.debit += down * c.area;
++                    if x + 1 == count && donor > 0. && side > 0. && down > 0. && c.witness.is_none()
++                    {
++                        c.witness = Some([
++                            step as f64,
++                            donor,
++                            opening[i],
++                            supply[i] * dt,
++                            down_in,
++                            next,
++                            side,
++                            down,
++                            caps[i] * dt,
++                            guard,
++                        ]);
++                    }
++                }
+                 c.total[i] += side;
+                 volume[i] = side * c.area;
+             }
+diff --git a/src/continuous/driver.rs b/src/continuous/driver.rs
+index a45ec4b..8a13af2 100644
+--- a/src/continuous/driver.rs
++++ b/src/continuous/driver.rs
+@@ -1283,6 +1283,9 @@ pub(in crate::continuous) fn simulate(
+             let mut timed_day = None;
+             let mut drainage = Drainage::default();
+             let mut deep = 0.;
++            let mut debit = 0.;
++            let mut export = 0.;
++            let mut witness = None;
+             let mut entered = 0.;
+             let (rows, mut storm, mut q) = if let Some(line) = line {
+                 *routing_spacing = spacing;
+@@ -1302,6 +1305,13 @@ pub(in crate::continuous) fn simulate(
+                     let b = &mut batches[index];
+                     column.settle_batch(b);
+                     deep += b.deep as Depth;
++                    debit += b.debit;
++                    export += b.export;
++                    if let Some(cell) = b.witness
++                        && witness.is_none()
++                    {
++                        witness = Some((h, cell));
++                    }
+                     // The last hour keeps evaporation before redistribution.
+                     if h == 23 {
+                         return Ok(Some(0.));
+@@ -1761,6 +1771,31 @@ pub(in crate::continuous) fn simulate(
+             transfer.tile_volume = f64::from(transfer.tile_volume as Depth + tile_m3);
+             transfer.lateral_volume = (lateral * area as Depth) as f32;
+             transfer.recharge_volume = f64::from(transfer.recharge_volume as Depth + recharge_m3);
++            eprintln!(
++                "ofe,{},{julian},{index},{area},{debit},{export},{recharge_m3},{tile_m3}",
++                d.year
++            );
++            if let Some((
++                h,
++                [
++                    step,
++                    donor,
++                    opening,
++                    incoming,
++                    above,
++                    next,
++                    side,
++                    down,
++                    cap,
++                    guard,
++                ],
++            )) = witness
++            {
++                eprintln!(
++                    "cell,{},{julian},{index},{area},{h},{step},{donor},{opening},{incoming},{above},{next},{side},{down},{cap},{guard}",
++                    d.year
++                );
++            }
+             let prior_cover = plant.cover;
+             let prior_roots = perennial
+                 .as_ref()

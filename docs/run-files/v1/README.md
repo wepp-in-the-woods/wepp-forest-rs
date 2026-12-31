@@ -1,5 +1,7 @@
 # WEPP-Forest run files, version 1
 
+Use the [recharge project guide](../recharge.md) for the new source candidate. Hillslope v2 defaults to HBP 3.0 with watershed v3. The v1 examples retain the historical groundwater calculation.
+
 A run file connects the physical inputs, the simulation period and the requested outputs. Use one TOML file per [hillslope](hillslope.md) and one for the [watershed](watershed.md). Edit the files in a text editor. Paths can contain spaces. The two schemas are specific to WEPP-Forest. They follow the structure of the openWEPP continuous run files at `ce22bcd2`.
 
 ## Run the included storm
@@ -62,23 +64,227 @@ Place the following paths under `[inputs]`. Resolve relative input paths against
 | --- | --- |
 | `management` | Required `.man`. Management must match the modeled planes. Every cropland scenario needs a finite, positive maximum plant height (HMAX, meters, eighth value of the growth record). The solver checks single precision before growth or harvest. |
 | `slope` | Required `.slp`. Geometry and slope profiles. |
-| `climate` | Required CLIGEN `.cli`. |
-| `soil` | Required `.sol`. Includes soil version and conductivity controls. |
+| `climate` | Required CLIGEN text `.cli` or standalone `.cli.parquet` with [daily weather](#climate-parquet-v2) or [embedded air](#climate-parquet-v3). |
+| `soil` | Required .sol or [editable .soil.yaml](soil.md). Includes soil version and conductivity controls. |
 | `pmetpara` | Optional plant and evaporation parameters. Omission uses the Forest missing-file behavior. Supply the project file when the crop lookup requires it. |
 | `gwcoeff` | Optional groundwater coefficients. Omission uses the missing-file branch with the linear reservoir inactive. |
+| `hourly_temperature` | Optional [winter air reconstruction](#hourly-air-temperature) for daily climates. Defaults to `"smoothed"`. Use `"legacy_hrtmp"` for earlier runs. Omit for v3. |
 | `frost` | Optional Forest frost parameter file. Omission uses the native defaults. Soil conductivity rules still determine when frost is modeled. |
 
-An explicitly named parameter file must be readable. Use the optional `[inputs.snow]` table to change snow parameters. Supply rst, newsnw and ssd together. Albedo is optional. Omitting the table uses the values shown. Use positive densities.
+An explicitly named parameter file must be readable.
+
+## Hourly air temperature
+
+Daily CLIGEN text and climate Parquet v2 now use **smoothed** winter air.
+Omit the key or set `hourly_temperature = "smoothed"` under `[inputs]`.
+To reproduce earlier temperatures, add the following setting alongside
+the climate path in **each hillslope and watershed** run file.
+
+```toml
+[inputs]
+climate = "weather/site.cli"
+hourly_temperature = "legacy_hrtmp"
+```
+
+The watershed setting controls local channel weather. It cannot change
+an existing hillslope pass. Regenerate passes from the start in a fresh
+directory. Hold the requested years fixed when comparing runs. Check
+`hourly_temperature_methods` and `default_hourly_temperature` in
+`capabilities --json`. Older executables predating the selector already
+use HRTMP and reject the new key.
+
+Smoothed air uses separate wet and dry profiles, day length and the
+previous and following daily midpoints. It reaches the supplied minimum
+and maximum and smooths across midnight. Missing neighbors at the ends
+of the run use today's midpoint. Extending a run can therefore change
+air temperatures near the former endpoint. Equal bounds give constant
+air. If Tmin exceeds Tmax, correct the source or use HRTMP for historical
+replay. HRTMP retains the original small-range and early-hour adjustments.
+
+The choice affects winter frost, snow accumulation, melt and both phase
+rules. Hourly Harder–Pomeroy is the default rain/snow rule. Daily weather,
+storm timing, winter activation and the ET equations are unchanged.
+[Methods, limitations and paired replays](../../work-packages/20261225_climate_v2/daily/README.md)
+describe the differences.
+
+## Climate Parquet v3
+
+Use the standalone output of cligen-rs profile `observed_hourly_parquet_v1`.
+The only weather path is the generated climate. For example, in the
+existing table of a hillslope or watershed file use
+
+```toml
+[inputs]
+climate = "weather/site.cli.parquet"
+```
+
+**Omit `hourly_temperature` for v3.** An explicit `smoothed` or
+`legacy_hrtmp` conflicts with the embedded air and stops the run. For
+a daily comparison, generate a matching v2 artifact and use it in the
+same run files. Regenerate hillslope passes before routing.
+
+V3 adds `hourly_air_c` to the 23 daily fields. The 24 local standard
+hours have already been bounded and smoothed by the producer. Slot 0
+supplies the first winter hour after midnight. Storms crossing midnight
+use the receiving day's air and humidity. A shorter simulation takes
+the requested years from the fully validated file, preserving the
+original temperatures at the cut. Forest uses the supplied profile
+directly for frost, snow, melt and either phase rule. Daily ET inputs,
+winter activation and CLIGEN storm timing are unchanged.
+
+The daily calendar, observation mask, parametric precipitation and
+[humidity rules](#hourly-humidity-for-precipitation-phase) below also
+apply to v3. The file supplies no hourly precipitation or measured
+hourly humidity. The daily mask cannot establish whether hourly air
+was measured. [Verification and six-airport comparison](../../work-packages/20261225_climate_v2/hourly/README.md).
+
+## Climate Parquet v2
+
+Set `climate` in the existing `[inputs]` table of a hillslope or watershed
+run file. A path ending in `.cli.parquet` selects the standalone cligen-rs
+reader. The embedded schema selects v2 or v3. Other paths retain the text parser. Use the same selection for
+`inputs` and `forcing` diagnostics.
+
+```toml
+[inputs]
+climate = "weather/site.cli.parquet"
+# Keep the other required paths in this table.
+```
+
+Use the **generated climate** from cligen-rs. Its 23 daily columns and
+embedded header supply the storm shape, weather, site geometry, station
+normals and calendar. Both observed and stochastic profiles work,
+including WEPPpy K10. The raw daily `.prn.parquet`, climate Parquet v1,
+and reporting exports lack this contract. A missing or incompatible v2
+file stops the run. Forest never searches for text or sidecars.
+
+Every date supplies forcing, including padded or generated days marked
+`source_observed=false`. Keep complete Gregorian years from January 1.
+The existing Forest storm adapter converts millimetres to metres and
+hours to seconds once, retaining the 23.999 h duration cap. For v2 and v3,
+`forcing` reports the Forest peak without the older CLIGEN correction.
+The legacy text diagnostic keeps its original peak convention.
+The original typed precision can differ from rounded text. For example, 0.02 mm can print as 0.0 mm in text. Existing
+winter trace limits still apply.
+
+### Hourly humidity for precipitation phase
+
+Only hourly Harder–Pomeroy uses the embedded pair. The file declares
+one method throughout. For a wet winter hour let `f` be the position of
+the selected hourly air temperature between Tmin and Tmax, bounded to
+[0, 1]. Use 0.5 when Tmin equals Tmax.
+
+| Method | Calculation on the receiving day |
+|---|---|
+| `melodist_h4_v1` | Interpolate from RHmax at Tmin to RHmin at Tmax. Multiply the hourly liquid saturation pressure by RH/100. |
+| `linear_vpd_v1` | Interpolate from VPDmin at Tmin to VPDmax at Tmax in Pa. Subtract that deficit from the hourly liquid saturation pressure. |
+
+Evaluate saturation at the actual hourly temperature, even when the
+interpolation weight reaches an endpoint. The phase solver receives
+the equivalent dew point and retains its ice calculation at and below
+freezing. Nonpositive vapor pressure stops the affected phase call with
+the date and hour. A storm continuing past midnight uses the next day's
+pair. Daily dew point still drives the existing melt and ET calculations.
+The legacy RST rule ignores hourly humidity.
+
+## Snow and precipitation phase
+
+Hillslopes and channel planes default to hourly Harder–Pomeroy partitioning
+and the single-layer hourly pack. The [N5 study](../../work-packages/20261226_hourly_snowpack/package.md)
+called this combination **both**. Omit `[inputs.snow]` for the following
+settings. Each hillslope controls its own snow history. Watershed settings
+apply only to channel planes and cannot change incoming hillslope passes.
 
 ```toml
 [inputs.snow]
-rst = 0.0       # Rain/snow temperature threshold, degrees C
-newsnw = 100.0  # Fresh snow density, kg/m³
-ssd = 250.0     # Settling density, kg/m³
-albedo = 0.50   # Fraction of incoming sunlight reflected by snow (0 to 1)
+precipitation_phase = "harder_pomeroy_hourly"
+snowpack_model = "single_layer_hourly"
+hp_phase_temperature_offset_c = 0.0
+fresh_snow_density_kg_m3 = 100.0
+compaction_rate_multiplier = 1.0
+albedo = 0.50
 ```
 
-Higher albedo reduces solar melt. Forest already includes 0.50 in its solar coefficient, so the multiplier is `(1 − albedo) / 0.50`. A value of 0.70 cuts the solar contribution by 40%. It leaves other melt terms, soil albedo and frost settings alone. The hillslope file controls hillslope snow and the watershed file controls channel snow. Existing passes keep their original history. Omit the key on builds without `snow_albedo_supported` in `capabilities --json`.
+| Descriptive key | Original key | Meaning |
+|---|---|---|
+| `rain_snow_threshold_c` | `rst` | Air temperature in °C at or below which the legacy rule assigns all precipitation to snow. |
+| `fresh_snow_density_kg_m3` | `newsnw` | Density in kg/m³ used to convert new snow water equivalent to physical depth. The existing 522 kg/m³ cap still applies. |
+| `settling_density_threshold_kg_m3` | `ssd` | Density in kg/m³ above which cold-pack settling stops. |
+
+For `legacy_forest`, supply all three parameters together when overriding them. Use a finite
+temperature and positive finite densities. Either spelling works for each
+parameter. Supplying both names for the same value is a duplicate field.
+Albedo is optional. It is the reflected fraction from 0 to 1. The solar
+melt multiplier is `(1 − albedo) / 0.50`. For example, 0.70 reduces the
+solar contribution by 40% and leaves other melt terms, soil albedo and
+frost settings unchanged.
+
+### Select a snowpack
+
+The phase rule determines which pack to use when `snowpack_model` is absent.
+
+| `precipitation_phase` | Pack omitted | `single_layer_hourly` | `legacy_forest` |
+|---|---|---|---|
+| Omitted or `harder_pomeroy_hourly` | Hourly | Hourly | Rejected |
+| `legacy_rst` | Legacy | Hourly | Legacy |
+
+The legacy pack retains the Forest daily temperature gate, empirical
+melt and density rules. Its default threshold is 0 °C, fresh density
+100 kg/m³ and settling threshold 250 kg/m³.
+
+The hourly pack accepts a finite rain–snow threshold and fresh density
+independently. Only RST uses the threshold. Fresh density must be positive
+and at most 522 kg/m³. The conversion from water to snow depth must fit
+the selected precision. Channels use standard precision. Omit `ssd` and
+`settling_density_threshold_kg_m3`. Only the hourly pack accepts
+`compaction_rate_multiplier`, a positive finite factor on the creep rate.
+Increasing it speeds settling. Initial hillslope snow retains the prescribed
+depth at 100 kg/m³ and starts at 0 °C. Channel planes start bare.
+
+The hourly pack carries ice mass, depth and bulk temperature through
+winter. Each hour adds partitioned precipitation, accounts for cold
+content and rain heat, integrates warming, cooling, melt and refreezing,
+and drains all remaining liquid. There is no daily melt gate. Fixed
+albedo removes the reflected fraction of incident shortwave once.
+Daily solar energy supplies a cloud estimate and a terrain-adjusted
+daylight distribution. The longwave estimate uses hourly air and daily
+dew point. Cover reduces direct sky exposure and contributes radiation
+at air temperature. Daily wind and dew point drive turbulent exchange
+and rain heat independently of the phase humidity method. The hourly
+pack requires usable solar potential and daylight weights. Polar night
+is unsupported. No albedo aging option is available.
+
+The activation criteria, trace rules, midnight storm tails and frost
+input clock remain in effect. Snow persistence can change the days on
+which winter physics runs. A day with new snowfall retains hourly
+release timing even when the snow melts on arrival. Rebuild from the
+original start and check snow storage, discharge and sediment before
+using results. Generalization across climates is under evaluation.
+
+### Select a phase rule
+
+The default [Harder–Pomeroy method](https://doi.org/10.1002/hyp.9799)
+uses hourly air temperature and the receiving day's humidity. Text
+climates use daily dew point in °C. Climate v2 and v3 use the [hourly
+reconstruction](#hourly-humidity-for-precipitation-phase). Relative
+humidity is capped at saturation.
+A psychrometric energy balance gives the temperature of the falling
+precipitation. The optional finite `hp_phase_temperature_offset_c`
+defaults to 0.0 °C. Add it to the solved hydrometeor temperature to get T.
+Positive values produce more rain. Negative values favor snow. This
+changes only the hourly partition, leaving air and dew-point temperatures,
+the solver and melt forcing intact. The legacy rule ignores the offset.
+The hourly fraction falling as rain is
+`1 / (1 + 2.50286 × 0.125006^T)`, where T includes the offset in °C.
+The remainder falls as snow. Both fractions enter the hourly
+pack. Rain can refreeze in the hourly pack. Only the legacy pack can
+retain liquid between hours.
+
+The selector leaves precipitation totals, winter activation, source trace
+rules, storm timing and the soil time step unchanged. Outside winter
+processing, precipitation remains rain. No humidity file or station
+download is used. Daily dew point may miss within-storm humidity changes.
+Check local snow storage and melt timing when changing climate sources.
 
 ## Migrate a project
 
@@ -101,24 +307,74 @@ detail, migration and capability checks.
 
 For continuous runs, pass all selected controls to one invocation. Existing commands work unchanged. Use [the batch runner guide](batch.md) to migrate supervisors to `--threads N` and `--progress-json`, verify fresh products and handle interrupted runs.
 
+### Climate migration
+
+Check `capabilities --json` for the requested version in
+`climate_parquet_versions` and the method in `climate_hourly_humidity`.
+The original scalar `climate_parquet_version = 2` remains for existing
+v2 clients. For v3 require `3` in the list and `bounded_smooth_v1` in
+`climate_hourly_air`. Remove any daily reconstruction setting and update
+the climate paths for the intended hillslopes and channels. Regenerate
+aligned passes from the start in a fresh directory. Verify location,
+normals, calendar, typed precipitation and daily dew point before
+attributing changes to the phase rule. No extra run-file key, data
+service, flag or environment variable is required. Retain the text
+path and select [legacy HRTMP](#hourly-air-temperature) for historical replay.
+Ordinary run-file conversion inherits the new default. The Fortran
+comparison helper `stage_control` writes the historical choice explicitly.
+
+### Snow migration
+
+Older run files that omitted the phase rule now select Harder–Pomeroy.
+For the previous default pair on hillslopes and channels, set
+
+```toml
+[inputs.snow]
+precipitation_phase = "legacy_rst"
+```
+
+Keep the original three values together when restoring a calibrated legacy
+table. To migrate to the hourly default, remove the legacy pack selector,
+`ssd` (or its descriptive alias) and any `legacy_rst` selector. Keep any
+valid fresh density and albedo. A stored RST threshold has no effect on
+Harder–Pomeroy. To reproduce Harder–Pomeroy with the legacy pack use
+revision `b3964166`. This combination is rejected on this branch.
+
+`tools/convert_run.py` pins `legacy_rst` when converting positional controls,
+including decks without `snow.txt`. Its hillslope controls also pin standard
+hydrology. Inspect `default_snow_precipitation_phase`, `default_snowpack_model`
+and `harder_pomeroy_hourly_requires` in `capabilities --json` when upgrading
+a launcher. Regenerate passes from the original start in a fresh directory
+before routing. There is no CLI or environment override.
+
 ### Distributed hydrology migration
 
-Launchers on the development branch should replace `WEPP_DISTRIBUTED=1`
-with [`distributed_hydrology = true`](hillslope.md#distributed-hourly-model)
-at the top level of each participating hillslope file. The executable
-ignores the old environment variable. The new selection uses a 2 m target
-spacing. To reproduce the historical 32-strip trial use its pinned build.
-Existing files without the key retain the standard model.
+The [GW7 recharge migration](../../work-packages/20261228_groundwater/gw7/README.md)
+requires a separate experimental build. Keep production projects on
+their approved v1 controls and pass generation. The staged path must
+regenerate all hills from day one because a legacy groundwater withdrawal
+cannot supply the daily bottom drainage required by HBP 3.0.
 
-On the development branch the same key now couples distributed water
-to Wave-1 erosion. Regenerate participating hillslope passes together
-before routing. The filenames, schemas and commands remain unchanged.
+Hillslopes now default to [distributed hydrology](hillslope.md#distributed-hourly-model).
+Check `default_distributed_hydrology` in `capabilities --json`. To retain
+standard hydrology, put `distributed_hydrology = false` before `[inputs]`.
+This is required for daily water balance, irrigation or contour retry.
+The executable ignores `WEPP_DISTRIBUTED`. The surface target spacing
+is 2 m. Use the pinned build for the historical 32-strip trial.
+
+Every distributed hillslope runs D6 soil drainage
+with distributed water and Wave-1 erosion. There is no drainage selector.
+For pre-D6 distributed results use the earlier executable (branch revision
+`dc39d2d6`). Check the [soil layer count](soil.md#computational-depth)
+and regenerate participating hillslope passes together from the beginning
+of the history before routing. The filenames, schemas and commands remain
+unchanged. See the [D6 integration checks](../../work-packages/20261227_subsurface_hydrology/integration/README.md).
 See the [S7 comparison](../../work-packages/20261222_s7_wave1/package.md)
 for the change in daily detachment and deposition accounting.
 
 ## Production argument policy
 
-Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace, worker counts, the watershed pass memory target and live batch progress. Standalone diagnostics have their own interfaces.
+Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace, worker counts, the watershed pass memory target, optional [3.0 read-ahead](../recharge.md#reading-passes-on-network-storage) and live batch progress. Standalone diagnostics have their own interfaces.
 
 Watershed launchers can omit the new [pass memory option](watershed.md#pass-memory)
 to use 1,024 MiB. Large jobs that previously used temporary pass files can

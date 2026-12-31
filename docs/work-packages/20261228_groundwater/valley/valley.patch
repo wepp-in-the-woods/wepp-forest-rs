@@ -1,0 +1,282 @@
+--- a/src/connected.rs
++++ b/src/connected.rs
+@@ -1,5 +1,7 @@
+ // Isolated GW7a coupling. All exchange volumes and stores are cubic metres.
+ use super::*;
++#[path = "valley.rs"]
++mod valley;
+ use crate::pass_store::PassStore;
+ use chrono::NaiveDate;
+ use serde::Deserialize;
+@@ -15,6 +17,8 @@
+ #[serde(deny_unknown_fields)]
+ pub(super) struct Definition {
+     schema: String,
++    steps: usize,
++    mobility_m_day: f64,
+     pub(super) hydraulics: PathBuf,
+     reaches: Vec<Section>,
+ }
+@@ -22,6 +26,7 @@
+ #[serde(deny_unknown_fields)]
+ struct Section {
+     reach_id: usize,
++    gradient: f64,
+     drainable_depth_m: f64,
+     shallow_turnover_days: f64,
+     local_return_fraction: f64,
+@@ -31,7 +36,7 @@
+     pub(super) fn read(path: &Path, n: usize) -> Result<Self> {
+         let mut d: Self = toml::from_str(&fs::read_to_string(path)?)?;
+         d.reaches.sort_unstable_by_key(|r| r.reach_id);
+-        if d.schema != "wepp-forest-channel-groundwater-v2"
++        if d.schema != "research-valley-channel-v1"
+             || d.reaches.len() != n
+             || d.reaches
+                 .iter()
+@@ -50,7 +55,10 @@
+     deep: f64,
+     area: f64,
+     opening: f64,
+-    ledger: reports::Table<13>,
++    steps: usize,
++    network: Vec<valley::Law>,
++    flux: Vec<valley::Day>,
++    ledger: reports::Table<17>,
+     gauge: reports::Table<11>,
+     intervals: reports::Table<3>,
+     checkpoint: restart::Checkpoint,
+@@ -70,6 +78,24 @@
+         let mut hills = vec![false; passes.areas.len()];
+         let mut upstream = vec![false; channels.len()];
+         let mut laws = Vec::new();
++        let mut network = Vec::new();
++        let mut downstream = vec![None; channels.len()];
++        if def.steps == 0
++            || !def.mobility_m_day.is_finite()
++            || def.mobility_m_day < 0.
++            || resume.is_some()
++        {
++            return Err("invalid research setup, use a fresh history".into());
++        }
++        for (i, ch) in channels.iter().enumerate() {
++            for &parent in &ch.parents {
++                if parent >= i {
++                    return Err("expected topological order".into());
++                }
++                downstream[parent] = Some(i);
++            }
++        }
++
+         let mut stocks = Vec::new();
+         for ((ch, p), &(l, w)) in channels.iter().zip(def.reaches).zip(dimensions) {
+             for id in ch.hills.into_iter().filter(|&i| i > 0) {
+@@ -91,6 +117,18 @@
+             )?
+             .with_soil_area(ch.water.soil_area())?;
+             stocks.push(law.initial(p.initial_shallow_fraction)?);
++            let rate = def.mobility_m_day * p.gradient / l;
++            if !rate.is_finite() || rate < 0. {
++                return Err("invalid transfer rate".into());
++            }
++            network.push(valley::Law::new(
++                law.capacity(),
++                p.shallow_turnover_days,
++                p.local_return_fraction,
++                rate,
++                downstream[laws.len()],
++                def.steps,
++            ));
+             laws.push(law);
+         }
+         if !hills.iter().all(|v| *v)
+@@ -101,6 +139,9 @@
+         }
+         let dir = stage.join("interchange");
+         Ok(Self {
++            network,
++            steps: def.steps,
++            flux: vec![valley::Day::default(); channels.len()],
+             laws,
+             stocks,
+             deep: 0.,
+@@ -122,8 +163,27 @@
+     }
+     pub(super) fn open(&mut self, channels: &mut [ChannelState]) -> Result<()> {
+         self.opening = 0.;
+-        for ((ch, law), &stock) in channels.iter_mut().zip(&self.laws).zip(&self.stocks) {
+-            ch.water.receiver = Some(law.open(stock)?);
++        for (d, s) in self.flux.iter_mut().zip(&self.stocks) {
++            *d = valley::Day::default();
++            d.water = s.shallow();
++        }
++        valley::sweep(&self.network, &mut self.flux, self.steps);
++        for (i, ((ch, law), &stock)) in channels
++            .iter_mut()
++            .zip(&self.laws)
++            .zip(&self.stocks)
++            .enumerate()
++        {
++            let d = self.flux[i];
++            let mut receiver = law.open(stock)?;
++            receiver.network(
++                d.water,
++                d.spring,
++                d.deep,
++                d.overflow + d.mouth,
++                stock.pending(),
++            );
++            ch.water.receiver = Some(receiver);
+             self.opening += stock.shallow() + stock.pending() + ch.reach.storage + ch.water.stock();
+         }
+         Ok(())
+@@ -155,7 +215,11 @@
+             let b = w.receiver.take().unwrap().close(hill)?;
+             let s = self.stocks[i];
+             let next = b.closing;
+-            let residual = s.shallow() + hill + b.channel_recharge
++            let d = self.flux[i];
++            let residual = s.shallow() + hill + b.channel_recharge + d.incoming
++                - d.outgoing
++                - d.overflow
++                - d.mouth
+                 - b.spring
+                 - b.seepage
+                 - next.shallow()
+@@ -177,6 +241,10 @@
+                     next.shallow(),
+                     next.pending(),
+                     residual,
++                    d.incoming,
++                    d.outgoing,
++                    d.overflow,
++                    d.mouth,
+                 ],
+                 None,
+             )?;
+--- a/src/groundwater.rs
++++ b/src/groundwater.rs
+@@ -121,6 +121,7 @@
+             spring,
+             seepage,
+             inflow: volume(spring + pending)?,
++            network_end: None,
+             accepted: 0.,
+             hours: 0,
+         })
+@@ -136,6 +137,7 @@
+     spring: f64,
+     seepage: f64,
+     inflow: f64,
++    network_end: Option<f64>,
+     accepted: f64,
+     hours: u8,
+ }
+@@ -149,6 +151,12 @@
+ }
+
+ impl ReachDay {
++    pub fn network(&mut self, end: f64, spring: f64, deep: f64, surface: f64, pending: f64) {
++        self.network_end = Some(end);
++        self.spring = spring;
++        self.seepage = deep;
++        self.inflow = spring + surface + pending;
++    }
+     pub fn local_m3(&self) -> f64 {
+         self.inflow
+     }
+@@ -170,7 +178,13 @@
+         } else {
+             self.seepage + self.spring * (f64::from(self.hours) / f64::from(HOURS))
+         };
+-        let room = (self.reach.capacity - self.opening + released - self.accepted).max(0.);
++        // Reserve all closing net gains, release net losses linearly with the daily surface forcing.
++        let room = if let Some(end) = self.network_end {
++            let free = (self.opening - end).max(0.) * f64::from(self.hours) / f64::from(HOURS);
++            (self.reach.capacity - self.opening.max(end) + free - self.accepted).max(0.)
++        } else {
++            (self.reach.capacity - self.opening + released - self.accepted).max(0.)
++        };
+         if room == 0. {
+             return Ok(0.);
+         }
+@@ -201,7 +215,8 @@
+             return Err("incomplete channel day");
+         }
+         let hill = volume(hill_recharge)?;
+-        let retained = (self.opening - self.withdrawn + self.accepted).min(self.reach.capacity);
++        let retained = (self.network_end.unwrap_or(self.opening - self.withdrawn) + self.accepted)
++            .min(self.reach.capacity);
+         let room = self.reach.capacity - retained;
+         // Only already-debited hill recharge may enter the spill queue.
+         let closing = if hill >= room {
+--- a/src/groundwater_reports.rs
++++ b/src/groundwater_reports.rs
+@@ -55,7 +55,26 @@
+                 ids[role].as_str().unwrap().into(),
+             )]),
+         ));
+-        let file = fs::File::create_new(dir.join(table["file"].as_str().unwrap()))?;
++        let schema = if role == "ledger" {
++            let mut cols = schema.fields().to_vec();
++            for field in ["incoming_m3", "outgoing_m3", "network_spill_m3", "mouth_m3"] {
++                cols.push(Arc::new(Field::new(field, DataType::Float64, false)));
++            }
++            Arc::new(Schema::new_with_metadata(
++                cols,
++                std::collections::HashMap::from([(
++                    "schema".into(),
++                    "research-valley-ledger-v1".into(),
++                )]),
++            ))
++        } else {
++            schema
++        };
++        let file = fs::File::create_new(dir.join(if role == "ledger" {
++            "valley.parquet"
++        } else {
++            table["file"].as_str().unwrap()
++        }))?;
+         let sink = ArrowWriter::try_new(file, schema.clone(), None)?;
+         Ok(Self {
+             sink,
+--- a/src/groundwater_restart.rs
++++ b/src/groundwater_restart.rs
+@@ -83,8 +83,8 @@
+             "wepp-forest-recharge-cache-v2",
+             receipt["receipt"]["sha256"],
+             "wepp-forest-watershed-runfile-v3",
+-            "wepp-forest-channel-groundwater-v2",
+-            "wepp-forest-reach-groundwater-v1",
++            "research-valley-channel-v1",
++            "research-valley-ledger-v1",
+             "wepp-forest-gauge-groundwater-v2",
+             "wepp-forest-gauge-interval-v2",
+             hash(&fs::read(std::env::current_exe()?)?),
+@@ -149,7 +149,7 @@
+             prefix,
+             state
+         ]))?;
+-        let handoff = json!({"watershed":self.key,"restart":record(json!(["wepp-forest-recharge-restart-v2",self.key["sha256"],prefix,
++        let handoff = json!({"watershed":self.key,"restart":record(json!(["research-valley-restart-v1",self.key["sha256"],prefix,
+             stocks.iter().map(|s|bits(s.shallow())).collect::<Vec<_>>(),stocks.iter().map(|s|bits(s.pending())).collect::<Vec<_>>(),bits(*deep),hash(&bytes)]))});
+         if let Some((saved, channel)) = &self.resume
+             && saved["restart"]["values"][2] == prefix
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -149,12 +149,12 @@
+   "recharge_schemas": {{
+     "hill": "wepp-forest-hillslope-runfile-v2",
+     "watershed": "wepp-forest-watershed-runfile-v3",
+-    "channel": "wepp-forest-channel-groundwater-v2",
++    "channel": "research-valley-channel-v1",
+     "projection": "wepp-forest-hill-recharge-v1",
+-    "ledger": "wepp-forest-reach-groundwater-v1",
++    "ledger": "research-valley-ledger-v1",
+     "gauge": "wepp-forest-gauge-groundwater-v2",
+     "interval": "wepp-forest-gauge-interval-v2",
+-    "restart": "wepp-forest-recharge-restart-v2"
++    "restart": "research-valley-restart-v1"
+   }},
+   "hbp_supported": true,
+   "hbp_schema_major": 2,

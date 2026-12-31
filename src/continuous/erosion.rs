@@ -127,6 +127,14 @@ pub(super) fn factors(
     day: &super::Daily,
     soil: &SoilOfe,
 ) -> Result<ErosionAdjustmentFactors, DirectRuntimeError> {
+    if soil.nsl == 0 {
+        // No substrate to consolidate. Detachment coefficients are zero.
+        return Ok(ErosionAdjustmentFactors {
+            kiadjf: 1.,
+            kradjf: 1.,
+            tcadjf: 1.,
+        });
+    }
     let top = &day.top;
     let surface = &day.surface;
     let sand = f64::from(top.sand);
@@ -312,8 +320,9 @@ fn solve<const DISTRIBUTED: bool>(
     let duration = f64::from(step.duration);
     let width = hydraulics.width_m;
     let delivery = erosion_interrill_delivery(true, rough, &classes)?;
+    let mineral = day.mineral;
     let detachment = erosion_detinr(
-        soil.ki,
+        soil.ki * mineral,
         adj.kiadjf,
         intensity.effint_m_s * f64::from(day.nozzle_energy),
         runoff,
@@ -387,7 +396,7 @@ fn solve<const DISTRIBUTED: bool>(
         } else {
             duration
         },
-        kr_s_m: soil.kr,
+        kr_s_m: soil.kr * mineral,
         kradjf: adj.kradjf,
         shcrit_pa: soil.shcrit,
         tcadjf: adj.tcadjf,
@@ -398,7 +407,7 @@ fn solve<const DISTRIBUTED: bool>(
         veleff_m_s: erosion_falvel(gravity, diameter),
         beta: if melt { 1. } else { 0.5 },
         strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
-        surface_frozen: day.surface_frozen,
+        surface_frozen: day.surface_frozen || mineral == 0.,
         theta_suppressed: melt,
         ..DirectWave1ContinuityInputs::zero()
     };
@@ -786,6 +795,171 @@ mod hourly_tests {
             theta_suppressed: true,
             ..DirectWave1ContinuityInputs::zero()
         }
+    }
+
+    #[test]
+    fn cedar_822_stiff_inlet_conserves_fresh_detachment() {
+        // OFE 2, 1995 day 365, minutes 0–5. No incoming sediment.
+        let sand = f64::from(0.455_f32);
+        let clay = f64::from(0.085_f32);
+        let silt = 1. - sand - clay;
+        let orgmat = f64::from(0.095_f32);
+        let classes = erosion_particle_composition(&ErosionTextureInputs {
+            sand,
+            clay,
+            silt,
+            orgmat,
+        })
+        .unwrap();
+        let profile = [
+            (0.0000, 0.0807),
+            (0.0770, 0.5102),
+            (0.1154, 0.5311),
+            (0.2308, 0.2170),
+            (0.2692, 0.2086),
+            (0.3076, 0.2231),
+            (0.3846, 0.1835),
+            (0.4616, 0.1824),
+            (0.5384, 0.1502),
+            (0.5770, 0.2015),
+            (0.6924, 0.1723),
+            (0.7692, 0.2448),
+            (0.8076, 0.1497),
+            (1.0000, 0.0652),
+        ];
+        let input = DirectWave1ContinuityInputs {
+            enabled: true,
+            inter_ofe: None,
+            enrichment: Some(Box::new(Wave1EnrichmentInputs {
+                classes,
+                tcf1: [0.; 5],
+                fidel: [0.; 5],
+                ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat).unwrap(),
+                inflow_fractions: None,
+            })),
+            segments: derive_wave1_slope_segments(&profile, 58.15, 0.0807 / 0.3710315574509226)
+                .unwrap(),
+            peakro_m_s: 3.517488522675194e-9,
+            runoff_depth_m: 1.055246571013413e-6,
+            qin_m2_s: 0.0003965091498133274,
+            efflen_m: 58.150001525878906,
+            slplen_m: 58.15,
+            cntlen_m: 58.15,
+            rspace_m: 1.0,
+            width_m: 0.15000000596046448,
+            field_width_m: 317.3,
+            effdrn_s: 300.0,
+            effdrr_s: 300.0,
+            kr_s_m: 2.94e-5,
+            kradjf: 0.2438497877054813,
+            shcrit_pa: 1.0,
+            tcadjf: 2.0,
+            detinr_kg_s_m2: 0.0,
+            shrsol_pa: 0.020804309756176344,
+            tcend_kg_s_m: 4.2986114287907315e-8,
+            ktrato: 6.980745066172588e-5,
+            veleff_m_s: 0.0002050022795550679,
+            beta: 0.5,
+            strldn: 0.0,
+            surface_frozen: false,
+            theta_suppressed: false,
+        };
+        let r = distributed_quantum(&input).unwrap();
+        let exported = r.exported_sediment_kg_m * input.field_width_m;
+        assert_eq!(r.inflow_sediment_kg_m, 0.);
+        assert!(exported > 0. && exported < r.total_detachment_kg);
+        let roundoff = r.load.len() as f64 * f64::EPSILON * r.total_detachment_kg;
+        assert!((r.total_detachment_kg - r.total_deposition_kg - exported).abs() <= roundoff);
+    }
+
+    #[test]
+    fn cedar_741_retry_keeps_deposition_within_inflow() {
+        // 1983 day 32, OFE 4, minutes 20–25. Same Zygore texture as H298.
+        // After the first deposition reach, Tc is increasing and there is
+        // no interrill input. A coarse RK step falsely re-enters deposition.
+        let mut enrichment = cedar_298_hour().enrichment.unwrap();
+        enrichment.fidel = [0.; 5];
+        enrichment.tcf1 = [0.; 5];
+        enrichment.inflow_fractions = Some([
+            0.03640000015497208,
+            0.1809999823570251,
+            0.2520000010728836,
+            0.3297276730813973,
+            0.200872343333722,
+        ]);
+        let profile = [
+            (0., 0.4745),
+            (0.0595, 0.4745),
+            (0.209, 0.5952),
+            (0.358, 0.4678),
+            (0.433, 0.4528),
+            (0.5075, 0.4590),
+            (0.7315, 0.3700),
+            (0.8805, 0.3743),
+            (1., 0.2481),
+        ];
+        let input = DirectWave1ContinuityInputs {
+            enabled: true,
+            enrichment: Some(enrichment),
+            segments: derive_wave1_slope_segments(&profile, 152.36, 0.4745 / 1.0750857423524718)
+                .unwrap(),
+            inter_ofe: Some(Wave1InterOfeContinuity {
+                shrspv_pa: 2.93266263159634,
+                tcprev_kg_s_m: 0.18576700310043762,
+                ktrprv: 1.0086773990870634,
+                prior_shear_last: (
+                    0.6542223942265438,
+                    0.1356860626574652,
+                    0.00014102171020348688,
+                ),
+                prior_transport_last: (
+                    0.6549027161942814,
+                    0.13514612916357854,
+                    6.332363525379805e-7,
+                ),
+            }),
+            peakro_m_s: 9.693488234319148e-10,
+            runoff_depth_m: 2.908046496941097e-7,
+            qin_m2_s: 0.00031263390576834557,
+            efflen_m: 152.36000061035156,
+            slplen_m: 152.36,
+            cntlen_m: 152.36,
+            rspace_m: 1.0,
+            width_m: 0.21313299238681793,
+            field_width_m: 43.2,
+            effdrn_s: 300.0,
+            effdrr_s: 300.0,
+            kr_s_m: 2.2322727272727275e-5,
+            kradjf: 0.13068048250402506,
+            shcrit_pa: 1.0,
+            tcadjf: 2.0,
+            detinr_kg_s_m2: 0.0,
+            shrsol_pa: 0.019893460352798414,
+            tcend_kg_s_m: 3.671074153768756e-8,
+            ktrato: 7.643149279945214e-5,
+            veleff_m_s: 0.00023337740497063743,
+            beta: 1.0,
+            strldn: 4750.730755607196,
+            surface_frozen: false,
+            theta_suppressed: true,
+        };
+        let r = distributed_quantum(&input).unwrap();
+        assert!(r.load.len() > DIRECT_WAVE1_GRID_POINTS);
+        let kg = r.exported_sediment_kg_m * input.field_width_m;
+        let available = r.inflow_sediment_kg_m * input.field_width_m + r.total_detachment_kg;
+        assert!(kg > 0. && kg < available);
+        // Allow one rounding unit per station in the gross mass sum.
+        assert!(
+            (available - r.total_deposition_kg - kg).abs()
+                <= r.load.len() as f64 * f64::EPSILON * available
+        );
+        // A genuinely missing supply must still fail at the finest trial.
+        let mut missing = input;
+        missing.enrichment.as_mut().unwrap().inflow_fractions = Some([0.; 5]);
+        assert!(matches!(
+            distributed_quantum(&missing),
+            Err(DirectRuntimeError::ClassSupplyDeficit { .. })
+        ));
     }
 
     #[test]

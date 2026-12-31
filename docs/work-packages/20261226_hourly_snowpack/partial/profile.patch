@@ -1,0 +1,198 @@
+--- a/src/continuous/soil.rs
++++ b/src/continuous/soil.rs
+@@ -233,18 +233,29 @@
+         }
+         // INPUT holds distances in default REAL metres. It rounds the
+         // accumulated 0.2-m boundaries to millimetres to select the final cell.
+-        let mut depths: Vec<f32> = horizons.iter().map(|h| h.depth_mm as f32).collect();
+-        let sum = depths.iter().sum::<f32>();
+-        let last_depth = depths.last_mut().ok_or("empty soil")?;
+-        *last_depth += (200. - sum).max(0.) + 200.;
+-        for depth in &mut depths {
+-            *depth = depth.min(1800.) * 0.001;
+-        }
+-        let cells = (depths.last().unwrap() * 1000.).round() as usize / 200;
+-        let mut thicknesses: Vec<f32> = depths
++        // Diagnostic build only. Each scratch case has one fixed study arm.
++        let arm = std::fs::read_to_string("study-arm")?;
++        let (whole, pore) = match arm.trim() {
++            "partial" => (false, false),
++            "water" => (true, false),
++            "pores" => (true, true),
++            _ => return Err("unknown profile experiment".into()),
++        };
++        assert!(!derived && !channel && hourly);
++        let bottom_mm = horizons.last().ok_or("empty soil")?.depth_mm.min(1800.);
++        let cells = (bottom_mm / 200.).ceil() as usize;
++        let remainder_mm = bottom_mm % 200.;
++        let mut thicknesses: Vec<f32> = horizons
+             .iter()
+             .enumerate()
+-            .map(|(i, &z)| if i == 0 { z } else { z - depths[i - 1] })
++            .map(|(i, h)| {
++                let z = h.depth_mm.min(1800.) as f32 * 0.001;
++                if i == 0 {
++                    z
++                } else {
++                    z - horizons[i - 1].depth_mm.min(1800.) as f32 * 0.001
++                }
++            })
+             .collect();
+         let mut conductivities = horizons
+             .iter()
+@@ -273,14 +284,34 @@
+         for cell in 0..cells {
+             let cell_top = boundaries[cell];
+             let cell_bottom = boundaries[cell + 1];
+-            let input_width = if cell + 1 == cells { last_width } else { 0.2 };
++            let tail = remainder_mm > 0. && cell + 1 == cells;
++            let input_width = if tail {
++                (remainder_mm * 0.001) as f32
++            } else if cell + 1 == cells {
++                last_width
++            } else {
++                0.2
++            };
++            // The historical full-grid width cannot be replaced globally by
++            // the remainder. Normalize each partial cell by its own length.
++            let k_width = if tail { input_width } else { last_width };
+             let mut left = input_width;
+             let mut v = [0f32; 8];
+             let mut inverse_conductivity = 0.;
+             let mut lateral_conductivity = 0.;
+             while left > 0. && horizon_index < horizons.len() {
+                 let h = &horizons[horizon_index];
+-                let thickness = thicknesses[horizon_index].min(left);
++                let thickness = if tail {
++                    let top = (cell * 200) as f64;
++                    let prev = if horizon_index == 0 {
++                        0.
++                    } else {
++                        horizons[horizon_index - 1].depth_mm
++                    };
++                    ((h.depth_mm.min(bottom_mm) - prev.max(top)).max(0.) * 0.001) as f32
++                } else {
++                    thicknesses[horizon_index].min(left)
++                };
+                 let weight = thickness / input_width;
+                 // INPUT mutates the conductivity of each horizon intersecting
+                 // the first 0.2 m, including its remainder in the next cell.
+@@ -319,22 +350,30 @@
+                             thickness * ks * h.anisotropy_ratio.ok_or("missing anisotropy")? as f32;
+                     }
+                 }
+-                if thicknesses[horizon_index] <= left {
+-                    left -= thickness;
++                // Compare the original mm endpoints. A 1 mm tolerance
++                // consumes genuine material at the foot of a 1601 mm deck.
++                let end_mm = bottom_mm.min(((cell + 1) * 200) as f64);
++                if h.depth_mm <= end_mm {
+                     horizon_index += 1;
+-                    if left.abs() <= 0.001 {
++                    if h.depth_mm == end_mm {
+                         break;
+                     }
++                    if !tail {
++                        left -= thickness;
++                    }
+                 } else {
+                     thicknesses[horizon_index] -= thickness;
+-                    if thicknesses[horizon_index].abs() <= 0.001 {
+-                        horizon_index += 1;
+-                    }
+                     break;
+                 }
+             }
+             let [sand, clay, om, cec, bd, rock, raw_fc, raw_wp] = v;
+-            let dz = if cell == 0 {
++            let dz = if tail {
++                if cell == 0 {
++                    input_width / 2.
++                } else {
++                    input_width
++                }
++            } else if cell == 0 {
+                 0.1
+             } else {
+                 cell_bottom - cell_top
+@@ -357,7 +396,7 @@
+             let ks = if derived {
+                 texture_conductivity(cell == 0, sand, clay, cec, bd, soil.avke as f32)
+             } else {
+-                last_width / inverse_conductivity
++                k_width / inverse_conductivity
+             };
+             let oca = 3.8 + 1.9 * clay * clay - 3.365 * sand
+                 + 12.6 * solcon * clay
+@@ -367,8 +406,15 @@
+             let coca = 1. - oca / 100.;
+             let por = (2650. - bd) / 2650. * coca;
+             let cpm = 1. - rock * bd / (rock * bd + 2650. * (1. - rock));
+-            let mut wp = raw_wp * cpm;
+-            let mut theta_fc = raw_fc * cpm;
++            let volume = if pore { cpm } else { 1. };
++            let storage_limit = por * volume;
++            let mut wp = if whole { raw_wp } else { raw_wp * cpm };
++            let mut theta_fc = if whole { raw_fc } else { raw_fc * cpm };
++            if whole && !(wp < theta_fc && theta_fc < storage_limit) {
++                return Err(
++                    format!("water order {index} {cell}: {wp} {theta_fc} {storage_limit}").into(),
++                );
++            }
+             if derived {
+                 let al = 10f32.ln();
+                 let slope = ((raw_wp.ln() / al - raw_fc.ln() / al)
+@@ -386,14 +432,14 @@
+                     theta_fc = theta_fc.max(0.01);
+                 }
+             }
+-            if theta_fc / por > 0.83 {
++            if !whole && theta_fc / por > 0.83 {
+                 let limit = por * 0.83;
+                 wp /= theta_fc / limit;
+                 theta_fc = limit;
+             }
+-            let wp = wp.max(0.01);
+-            let theta_fc = theta_fc.max(0.01);
+-            let ul = (por - wp) * dz;
++            let wp = if whole { wp } else { wp.max(0.01) };
++            let theta_fc = if whole { theta_fc } else { theta_fc.max(0.01) };
++            let ul = (storage_limit - wp) * dz;
+             let fc = (theta_fc - wp) * dz;
+             // SCON can floor both limits at 0.01 in very rocky horizons.
+             // WATBAL and WATBAL_HOURLY set HK to zero at that boundary.
+@@ -439,15 +485,20 @@
+                             - 1.1 * solcon.powi(2) * clay
+                             - 1.4 * om),
+                 ),
+-                lateral_k: lateral_conductivity / last_width,
++                lateral_k: lateral_conductivity / k_width,
+                 coca,
+-                threshold: fc + (1. - coca) * dz,
++                threshold: fc + (1. - coca) * dz * volume,
+                 hk: if floored {
+                     0.
+                 } else {
+                     percolation_exponent(fc, ul)
+                 },
+             };
++            assert!(layer.threshold < layer.ul && layer.st <= layer.ul as Depth);
++            eprintln!(
++                "CELL,{index},{cell},{dz},{ks},{},{theta_fc},{wp},{storage_limit},{cpm},{},{},{},{}",
++                layer.lateral_k, layer.st, layer.ul, layer.threshold, layer.hk
++            );
+             if cell == 0 {
+                 layers.push(layer.clone());
+             }
+--- a/src/continuous/parquet.rs
++++ b/src/continuous/parquet.rs
+@@ -615,7 +615,8 @@
+             liquid += mm(water);
+             frozen += mm(ice);
+             depth += mm(l.dz);
+-            porosity += mm(l.por * l.dz);
++            // Report the actual fixed WATBAL storage ceiling, including the dry reserve.
++            porosity += mm(l.ul + l.wp * l.dz);
+             fc += mm(l.theta_fc * l.dz);
+             wp += mm(l.wp * l.dz);
+         }

@@ -93,6 +93,26 @@ pub(super) struct Timed {
     pub capture: f64,
 }
 
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::task::{Context, Poll, Waker};
+
+/// Only distributed routing suspends. Standard and isolated wave solves
+/// must finish in one poll, as must day close after the 24th soil update.
+pub(super) fn complete<F: Future>(future: F) -> F::Output {
+    let Poll::Ready(result) = std::pin::pin!(future).poll(&mut Context::from_waker(Waker::noop()))
+    else {
+        unreachable!("unexpected soil exchange")
+    };
+    result
+}
+
+pub(super) type Arrivals = RefCell<VecDeque<Arrival>>;
+pub(super) struct SurfaceLink<'a> {
+    pub inbox: &'a Arrivals,
+    pub outlet: Option<&'a Arrivals>,
+}
+
 impl Timed {
     #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
@@ -124,7 +144,7 @@ impl Timed {
 
     #[allow(clippy::too_many_arguments)]
     pub fn coupled(
-        mut surface: Wave,
+        surface: Wave,
         plane: Plane,
         storage: f64,
         forcing: Forcing<'_>,
@@ -134,6 +154,44 @@ impl Timed {
         arrivals: &[Arrival],
         recording: Recording,
         mut update: Option<&mut dyn FnMut(usize, f64) -> Result<f64, String>>,
+    ) -> Result<(Self, Vec<Row>, f32, f32), String> {
+        complete(Self::advance(
+            surface,
+            plane,
+            storage,
+            forcing,
+            throughfall,
+            area,
+            opening,
+            arrivals,
+            recording,
+            None,
+            update.is_some(),
+            false,
+            1.,
+            async |h, supply, _| update.as_mut().map(|f| f(h, supply)).transpose(),
+        ))
+    }
+
+    // The standard caller consumes a completed upstream history. D6 can
+    // pause at each hour to advance the whole soil line, retaining the
+    // same wave, minute boundaries and midnight transit in both modes.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn advance(
+        mut surface: Wave,
+        plane: Plane,
+        storage: f64,
+        forcing: Forcing<'_>,
+        throughfall: f64,
+        area: f64,
+        opening: Arrival,
+        arrivals: &[Arrival],
+        recording: Recording,
+        link: Option<SurfaceLink<'_>>,
+        hourly_room: bool,
+        outlet_only: bool,
+        mineral: f64,
+        mut post: impl AsyncFnMut(usize, f64, f64) -> Result<Option<f64>, String>,
     ) -> Result<(Self, Vec<Row>, f32, f32), String> {
         // Same source grid before and after a report. Face crossings can
         // further subdivide a minute, but never change its IDAT allocation.
@@ -174,8 +232,12 @@ impl Timed {
         let mut periods = usize::from(surface.mean().ponded);
         let mut accepted_m3 = opening.volume();
         surface.accept(accepted_m3, area);
-        let mut incoming = arrivals.iter().peekable();
+        let mut incoming = link
+            .as_ref()
+            .map_or_else(|| VecDeque::from(arrivals.to_vec()), |l| l.inbox.take());
+        let mut sent = 0;
         let mut departures = Vec::new();
+        let mut local = 0.;
         let mut history = History {
             minute: if matches!(recording, Recording::Sparse) {
                 vec![Minute::default(); N * 60]
@@ -199,10 +261,10 @@ impl Timed {
             while t < stop {
                 let h = (t / HOUR) as usize;
                 let boundary = (h + 1) as f64 * HOUR;
-                let end = if update.is_some() && rate == 0. && !surface.active() {
+                let end = if hourly_room && rate == 0. && !surface.active() {
                     stop.min(
                         incoming
-                            .peek()
+                            .front()
                             .map_or(boundary, |a| boundary.min(a.at_s.max(t))),
                     )
                 } else {
@@ -223,17 +285,22 @@ impl Timed {
                     (raw - take).min(net)
                 };
                 net -= water;
+                // Split only post-interception local supply. Incoming water
+                // already belongs to the routed surface.
+                local += water;
+                let water = water * mineral;
                 let ponded = surface.mean().ponded;
                 let active =
-                    surface.active() || rate > 0. || incoming.peek().is_some_and(|x| x.at_s < end);
+                    surface.active() || rate > 0. || incoming.front().is_some_and(|x| x.at_s < end);
                 let mut now = t;
                 while now < end {
-                    while let Some(a) = incoming.next_if(|a| a.at_s <= now) {
+                    while incoming.front().is_some_and(|a| a.at_s <= now) {
+                        let a = incoming.pop_front().unwrap();
                         surface.accept(a.volume(), area);
                         accepted_m3 += a.volume();
-                        history.intake.push(*a);
+                        history.intake.push(a);
                     }
-                    let next = incoming.peek().map_or(end, |a| end.min(a.at_s));
+                    let next = incoming.front().map_or(end, |a| end.min(a.at_s));
                     let seconds = next - now;
                     // Gross rain may be fully intercepted. Preserve the minute
                     // row and soil clock, but an empty plane with fixed room
@@ -268,6 +335,15 @@ impl Timed {
                                     strips,
                                     mixing,
                                 ) {
+                                    return;
+                                }
+                                if outlet_only {
+                                    history.steps.faces.push(super::wave::Face {
+                                        start: now + offset,
+                                        end: at_s,
+                                        dt: step,
+                                        depth,
+                                    });
                                     return;
                                 }
                                 history.steps.push(Step {
@@ -328,12 +404,22 @@ impl Timed {
                         ..Default::default()
                     });
                 }
-                if end == boundary
-                    && let Some(post) = update.as_mut()
-                {
-                    // One shared soil column per OFE. Re-equilibrate room
-                    // only after the actual layer update and drainage.
-                    work.room.fill(post(h, soil[h] + bypass)?);
+                if end == boundary {
+                    if let Some(outlet) = link.as_ref().and_then(|l| l.outlet) {
+                        outlet.borrow_mut().extend(&departures[sent..]);
+                        sent = departures.len();
+                    }
+                    let rock = (local + bypass) * (1. - mineral);
+                    local = 0.;
+                    if let Some(room) = post(h, soil[h] + bypass * mineral, rock).await? {
+                        work.room.fill(room);
+                    }
+                    if let Some(l) = &link {
+                        // Direct flow at the endpoint precedes return and
+                        // the next hour's arrivals from the upstream OFE.
+                        debug_assert!(incoming.iter().all(|a| a.at_s == boundary));
+                        incoming.append(&mut l.inbox.borrow_mut());
+                    }
                 }
                 t = end;
             }
@@ -353,7 +439,7 @@ impl Timed {
                 }
             }
             partition.rain[h] += net / N as f64;
-            partition.soil[h] = (*supply + net / N as f64) as f32;
+            partition.soil[h] = (*supply + net / N as f64 * mineral) as f32;
         }
         Ok((
             Self {

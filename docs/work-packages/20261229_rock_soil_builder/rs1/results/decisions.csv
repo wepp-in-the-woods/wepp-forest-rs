@@ -1,0 +1,7 @@
+decision,units,rock_label,rubble_label,different_tied_templates,no_horizons,no_candidate,missing_soil,unknown_share_or_material,example
+unique leader,258901,33888,3452,0,0,0,42662,69422,49316
+incomplete shares,48499,2720,294,72,491,2541,2720,47663,50115
+no complete candidate,20129,1220,262,0,9836,20129,3456,6546,49315
+only texture candidates,2290,94,9,0,0,2290,599,838,51740
+leading tie,1875,289,57,1869,0,0,110,237,49348
+all paired outcrop,68,68,0,0,0,68,0,0,56617

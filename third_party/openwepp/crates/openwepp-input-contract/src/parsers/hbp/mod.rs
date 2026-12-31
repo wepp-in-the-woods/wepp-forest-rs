@@ -21,6 +21,7 @@ mod internal_types;
 mod layout_parser;
 mod path;
 mod payload_validator;
+pub mod recharge;
 mod replay;
 pub use replay::{HbpReplay, HbpYearRange};
 mod types;

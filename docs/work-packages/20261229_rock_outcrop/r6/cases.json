@@ -1,0 +1,52 @@
+{
+  "units": {
+    "49315": ["review", "permafrost_and_incomplete_soil", 0],
+    "49348": ["review", "multiple_restrictions", 0],
+    "52232": ["review", "weathered_and_missing_evidence", 0],
+    "61718": ["review", "rubble", 0],
+    "61824": ["candidate", "28066747", 2],
+    "61825": ["candidate", "28066755", 2],
+    "61829": ["review", "rubble_and_partial_profile", 55],
+    "61857": ["candidate", "28066930", 6],
+    "61858": ["candidate", "28066935", 6],
+    "61859": ["review", "rubble", 25],
+    "349503": ["review", "name_only", 0],
+    "464804": ["review", "incomplete_shares", 0],
+    "500960": ["review", "dune_and_last_resort", 0],
+    "1652136": ["review", "rubble_and_tie", 90],
+    "1689919": ["review", "lava_and_missing_rock_k", 0],
+    "9999999999": ["missing", "absent_key", null]
+  },
+  "mineral_completion": {
+    "recipient": "28066775",
+    "donor": "28066747",
+    "fields": ["sandtotal_r", "silttotal_r", "sandvf_r", "wthirdbar_r", "wfifteenbar_r"],
+    "rows": [
+      ["84258819", "84258756", 300, 32.4, 22.5, ".24", [45.5, 46, 36.7, 22, 9.2]],
+      ["84258820", "84258757", 1520, 32.4, 12.5, ".28", [42.7, 43.3, 34.4, 13.4, 4.5]]
+    ]
+  },
+  "exchange": [
+    [0, 100, 1, 0, 0],
+    [0.25, 75, 0.75, 0.25, 0],
+    [1, 0, 0, 1, 0.4]
+  ],
+  "unsupported": [
+    ["daily", "gridMET", "dew_only", "humidity"],
+    ["hourly", "Daymet", "missing_hour", "clock"],
+    ["hourly", "PRISM", "old_generator", "profile"],
+    ["hourly", "gridMET", "old_watershed", "reader"],
+    ["hourly", "gridMET", "old_hill", "reader"],
+    ["daily", "Daymet", "raw_schema_one", "schema"],
+    ["hourly", "PRISM", "explicit_temperature", "temperature"],
+    ["daily", "PRISM", "missing_extremum", "humidity"],
+    ["daily", "PRISM", "masked_null", "humidity"],
+    ["hourly", "Daymet", "reversed_temperature", "temperature"],
+    ["daily", "Daymet", "swapped_binary", "identity"],
+    ["daily", "gridMET", "stale_sidecar", "identity"],
+    ["hourly", "gridMET", "worker_drift", "identity"],
+    ["daily", "gridMET", "no_soil_v2", "soil"],
+    ["daily", "gridMET", "no_builder", "builder"],
+    ["daily", "gridMET", "no_inventory", "identity"]
+  ]
+}

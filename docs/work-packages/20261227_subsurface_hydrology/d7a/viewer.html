@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="28 Dec 2026 UTC · Blackwood Creek D7a · Forest-RS ae3db413 vs dc39d2d6 with shared refreezing repair, N5 69ba651b and wepp_260430 · 1980–2025 calibration and 1981–2025 PRISM comparison">
+<title>Blackwood Creek | Drainage, snow and the timing of streamflow</title>
+<style>
+__THEME__
+html{scroll-padding-top:60px}main,.wrap{max-width:1180px;margin:auto;padding:0 24px}
+header{background:var(--mast);color:white;padding:22px 0 32px}header a{color:#b1ede0}header p{color:#d5e4e6;font-size:15px;max-width:80ch;margin:8px 0}
+h1{font-size:clamp(28px,4vw,42px);margin:22px 0 8px;letter-spacing:-.04em}
+.kicker,small{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.kicker{color:#a4ddcf}nav.toc{background:#fff;border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:5}
+.toc .wrap{display:flex;gap:22px;overflow:auto;white-space:nowrap;padding-block:13px;font-weight:600}
+.toc a{text-decoration:none;color:#205459}.toc a:hover{text-decoration:underline}
+section{margin:32px 0}h2{font-size:23px;letter-spacing:-.026em;margin:12px 0 6px}h2 span{color:#4a716f;margin-right:12px;font-size:16px}
+h3{margin:0 0 8px;font-size:16px}p{line-height:1.58;max-width:93ch;margin:8px 0 14px}
+.box{background:white;border:1px solid var(--rule);border-radius:9px;padding:18px;margin:12px 0;min-width:0}
+.grid,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.grid>.box{margin:0}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}.metrics>.box{margin:0;padding:15px}
+.metrics b{font-size:26px;display:block;letter-spacing:-.03em;color:var(--pine)}
+small,.note,figcaption,.metrics .box{color:var(--muted);font-size:13px}small{font-size:11px}
+.row{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:10px 0}label{display:grid;gap:4px;color:var(--muted);font-size:12px;max-width:100%;font-weight:600}
+select,input,button{font-size:14px;font-weight:500;color:var(--ink);max-width:100%;min-width:0}
+button[aria-pressed=true],button.hot{color:white;background:var(--pine);border-color:var(--pine)}
+.scroller{overflow:auto;max-width:100%;max-height:440px}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{border-bottom:1px solid #e0eaeb;text-align:right;padding:7px 10px}
+th:first-child,td:first-child{text-align:left}
+th{position:sticky;top:0;background:#edf4f4;color:#3a5960;font-size:12px;z-index:1}
+tr.win td{background:#e6f5ef;font-weight:600}tr:hover td{background:#f4f8fa}td button{padding:3px 8px;font-size:12px}
+.plot svg{display:block;width:100%;cursor:crosshair;touch-action:pan-y}
+.plot{margin:12px 0 6px;min-height:140px}
+.reading{padding:7px 10px;background:#f1f6f6;border-radius:4px;font-size:13px;min-height:34px}
+.key{display:flex;gap:6px 20px;flex-wrap:wrap;font-size:13px;margin-bottom:4px}
+.key i{display:inline-block;width:22px;vertical-align:middle;margin-right:6px}
+.call{padding:10px 16px;border-left:4px solid #13816e;background:#e3f3ef;border-radius:3px;margin:12px 0;font-size:15px}
+.warn{background:#fff0dc;border-color:#ac500d}
+details{margin:12px 0}summary{color:var(--pine);font-weight:600;cursor:pointer}
+a{overflow-wrap:anywhere}.num{font-weight:700}.sub{border-top:1px solid var(--rule);padding-top:16px;margin-top:16px}
+.guideTable{table-layout:fixed;white-space:normal}
+.guideTable th,.guideTable td{text-align:left;vertical-align:top;padding:9px 12px}
+.guideTable tbody th{position:static;background:transparent;color:var(--muted);font-weight:600}
+.guideTable th:first-child{width:19%}
+.guideTable thead th:nth-child(2){color:var(--pine);background:#e3f3ef}
+.guideTable thead th:nth-child(3){color:#64417f;background:#f1ebf7}
+.guideTable thead th{font-size:14px}
+#guide .note{margin:12px 0 0}
+#guide details{margin-bottom:0}
+#guide .scroller td:first-child{position:sticky;left:0;background:white}
+#guide .scroller tr.win td:first-child{background:#e6f5ef}
+#guide .scroller th:first-child{left:0;z-index:2}
+@media(max-width:600px){.guideTable th:first-child{width:25%}.guideTable th,.guideTable td{font-size:12px;padding:7px 4px;overflow-wrap:anywhere}.guideTable thead th{font-size:13px}#guide .scroller td,#guide .scroller th{padding:7px}}
+@media(max-width:600px){#response .scroller th,#response .scroller td{padding:7px 5px}#excluded table{white-space:normal;table-layout:fixed}#excluded th:first-child{width:32%}#excluded th,#excluded td{overflow-wrap:anywhere}}
+#loading{margin:40px auto}footer{padding:20px 0 50px}code{overflow-wrap:anywhere}
+@media(max-width:810px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}main,.wrap{padding:0 13px}.box,.metrics>.box{padding:12px}.metrics{gap:8px}.metrics b{font-size:22px}.toc .wrap{gap:16px}h2{font-size:21px}.row{gap:9px}}
+</style></head>
+<body>
+<header><div class="wrap"><div class="kicker">WEPP Forest &nbsp; / &nbsp; D7a &nbsp; / &nbsp; Lake Tahoe, California</div>
+<h1>Blackwood Creek under distributed drainage</h1>
+<p><strong>D6</strong> is the distributed drainage solver. Each soil layer divides available water between downward drainage and lateral flow to the next slope element. <strong>D6 PRISM</strong> uses that same solver with daily PRISM weather. Both use hourly Harder–Pomeroy rain and snow partitioning and a single-layer snowpack.</p>
+<p>28 December 2026 UTC · 601 hillslopes · 2,335 flow elements · 315 channels · USGS 10336660</p>
+<a href="../package.md">Work package</a> &nbsp; · &nbsp; <a href="plan.md">Selection protocol</a> &nbsp; · &nbsp; <a href="methods.md">Methods and replay</a>
+</div></header>
+<nav class="toc" aria-label="Report sections"><div class="wrap">
+<a href="#guide">D6 &amp; D6 PRISM</a><a href="#fit">Solver comparison</a><a href="#weather">PRISM</a><a href="#response">Storm intensity &amp; fit</a><a href="#flow">Streamflow</a><a href="#events">Floods</a><a href="#snow">Snowpack</a><a href="#balance">Water budget</a><a href="#layers">Soil layers</a><a href="#review">Checks</a>
+</div></nav>
+<main><p id="loading" role="status">Opening the embedded records…</p>
+<div id="content" hidden>
+<section id="guide" aria-labelledby="guide-heading">
+<h2 id="guide-heading">D6 and D6 PRISM at a glance</h2>
+<div class="box">
+<table class="guideTable" aria-label="Weather and calibration settings for D6 and D6 PRISM">
+<thead><tr><th scope="col">Setting</th><th scope="col">D6</th><th scope="col">D6 PRISM</th></tr></thead>
+<tbody>
+<tr><th scope="row">Question</th><td>Which soil and vegetation settings best fit streamflow?</td><td>How does daily PRISM weather change flow and snow at fixed settings?</td></tr>
+<tr><th scope="row">Weather</th><td>Archived Daymet series with monthly PRISM adjustments</td><td>Daily PRISM grids interpolated to hillslope and watershed centroids</td></tr>
+<tr><th scope="row">Rain or snow</th><td>Hourly air temperature and a daily dew point</td><td>Hourly air temperature and humidity from MELODIST H4 using PRISM vapor pressure deficits</td></tr>
+<tr><th scope="row">Simulation</th><td>1980–2025 · 46 years</td><td>1981–2025 · 45 years</td></tr>
+<tr><th scope="row">Anisotropy</th><td>10 and 25 tested · <strong>10 selected</strong></td><td><strong>25 fixed</strong></td></tr>
+<tr><th scope="row">Kcb</th><td>0.80 and 0.95 tested · <strong>0.95 selected</strong></td><td><strong>0.95 fixed</strong></td></tr>
+<tr><th scope="row">Precipitation</th><td>×1.20 on archived daily depths</td><td>×1.20 before CLIGEN-RS storm generation</td></tr>
+<tr><th scope="row">Run IDs</th><td><b>D10</b> gave the best fit. <b>D25</b> is the inherited control.</td><td><b>Q25</b> matches D25’s parameters. Only one PRISM setting was run.</td></tr>
+</tbody></table>
+<p class="note">Anisotropy is the ratio of lateral to vertical hydraulic conductivity. Isotropic layers stay at 1. Kcb is the basal crop coefficient used to estimate plant water demand. Throughout the report, “25 / 0.95” means anisotropy 25 and Kcb 0.95.</p>
+<details><summary>Shared snow, soil and routing settings</summary>
+<table class="guideTable" aria-label="Fixed parameters shared by both weather inputs"><tbody>
+<tr><th scope="row">Air and phase</th><td>Smoothed hourly temperature, Harder–Pomeroy, 0.0 °C hydrometeor temperature offset</td></tr>
+<tr><th scope="row">Snowpack</th><td>Single layer, hourly melt and release, fresh snow density 100 kg/m³, compaction ×1.00, albedo 0.50</td></tr>
+<tr><th scope="row">Soil</th><td>Restored SSURGO horizon properties, original profile depth, 200 mm treatment boundary and active hillslope frost</td></tr>
+<tr><th scope="row">Drainage</th><td>One soil column per flow element, eight drainage steps per hour, 2 m target surface spacing</td></tr>
+<tr><th scope="row">Groundwater</th><td>Initial storage 0 mm, baseflow coefficient 0.04 per day, deep seepage coefficient 0 per day</td></tr>
+<tr><th scope="row">Routing</th><td>MC4 through 315 channels to outlet 916. Both use the corrected channel widths.</td></tr>
+</tbody></table></details>
+</div>
+<div class="box">
+<h3>D6 calibration · 1980–2025</h3>
+<p>We ranked the four settings by the mean of daily Nash–Sutcliffe efficiency (NSE) and Kling–Gupta efficiency (KGE) against USGS 10336660. All 16,802 days count, including initialization and estimated flows. There is no holdout.</p>
+<div id="d6Grid"></div>
+<div class="row"><button id="openGrid">Compare D10 and D25 at the gauge</button><button data-csv="scores">All scores CSV</button></div>
+<p class="note">The highlighted row has the highest daily score. All metrics are daily unless labeled monthly. The L suffix marks the lower Kcb. The grid does not establish an optimum beyond its boundaries.</p>
+<h3 class="sub">D6 PRISM · matched comparison, 1981–2025</h3>
+<p>Compare <strong>Q25 with D25</strong> to hold anisotropy at 25 and Kcb at 0.95. Comparing Q25 with D10 would change both weather and drainage. We kept the original weather dates and used the same 16,436 gauge days and 540 monthly means for both runs. D25 carries storage from 1980 into this window.</p>
+<div id="prismPair"></div>
+<div class="row"><button id="openWeather">Compare Q25 and D25 at the gauge</button><a href="#weather">Inspect the weather and storm inputs</a></div>
+<p class="note">Positive bias means simulated flow was high. Monthly scores weight each month equally. PRISM improved monthly NSE but reduced daily NSE. <a href="#response">See how the January 1997 flood affects that ranking.</a> The single PRISM run cannot tell us which parameters would fit that weather best.</p>
+</div>
+</section>
+<section id="fit"><h2><span>01</span>How does D6 compare with the previous solver?</h2>
+<p>“Previous” refers to the earlier distributed solver, which used a 95% saturation rule for lateral drainage. Both solvers used the archived weather for calibration. The PRISM run appears in the score table only when the selected window has common dates.</p>
+<div id="answer" class="call"></div>
+<div class="metrics" id="metrics"></div>
+<div class="call warn"><strong>All new runs share a frost correction.</strong> Before correction the previous solver lost 32.64 m³ of liquid during refreezing on hill 44, January 12, 1994. Its water check stopped the run. The corrected transfer credited all 5.542 mm of displaced liquid to open soil cells. We restarted both solvers from the first day. The <a href="methods.md">failure and replay</a> are documented separately.</div>
+<p>We tested four settings per distributed revision on the archived weather. For each setting the score averages daily NSE and original KGE over all 16,802 days of 1980–2025, including initialization. Both solvers finished all four combinations and selected ratio 10 with Kcb 0.95. Headroom measures how much each gained from ratio 25 with Kcb 0.95. Both winners lie on the edge of this small grid. There is no holdout.</p>
+<div class="box"><div class="row"><label>Measure<select id="metric"></select></label><label>Scoring window<select id="period"></select></label><label>Time step<select id="step"><option>daily</option><option>monthly</option></select></label><button data-csv="scores">Fit CSV</button></div>
+<div class="grid"><div><h3>D6 · distributed</h3><div id="curveD" class="plot"></div></div><div><h3>Previous · distributed</h3><div id="curveP" class="plot"></div></div></div>
+<p class="note">The horizontal axis gives the ratio of lateral to vertical conductivity in anisotropic layers. Kcb controls basal crop water demand. Lines connect tested settings only. Green rows mark the original full-record selections even when the scoring window changes.</p>
+<div id="fitTable"></div><p class="note" id="fitNote"></p>
+<details><summary>Paired differences and uncertainty</summary><div id="intervals"></div>
+<p>Paired 95% intervals use 10,000 calendar-year resamples at fixed choices. Gauge errors, forcing uncertainty and model selection lie outside these intervals. Differences include the geometry and thaw changes between executable revisions.</p></details></div></section>
+
+<section id="weather"><h2><span>02</span>Does PRISM change the amount or timing of rain and snow?</h2>
+<p>The archived Daymet deck applies monthly PRISM adjustments to one watershed sequence. The new forcing bilinearly interpolates daily PRISM at each centroid. The 800 m grids, Tahoe storm parameters, common wind and daily humidity feed CLIGEN-RS v2. Both runs apply ×1.20. The comparison uses every day from January 1981 through December 2025.</p>
+<div class="box"><h3>Precipitation before the common multiplier</h3><div id="rainTable"></div>
+<div class="row"><label>Monthly comparison<select id="rainMetric"></select></label><button data-csv="rain">Precipitation CSV</button></div>
+<div id="rainCycle" class="plot"></div>
+<div class="call">PRISM shifts the largest daily totals about one date later. Matching Daymet with the following PRISM day raises daily correlation from 0.518 to 0.985. PRISM days end at 12 UTC. We retained the provider labels throughout.</div>
+<div class="row"><label>Storm<select id="rainEvent"></select></label><button data-csv="rainfall">Daily inputs CSV</button></div><div class="plot" id="stormRain"></div>
+<div class="row"><label>Water reaching the hillslope<select id="phaseMetric"></select></label><button data-csv="phase">Partition CSV</button></div>
+<div class="plot" id="phase"></div><div id="phaseTable"></div>
+<p class="note">Wet days are area-weighted counts for a typical hillslope. Amounts on the storm graph are modeled-area means after ×1.20. Storms can cross midnight. The upper plot shows climate-file dates. The lower plot and 13-day totals use receiving days after Forest distributes precipitation in time. Liquid supply also includes release from existing snow. A multiplier cannot correct storm dates or occurrence.</p>
+<h3 class="sub">Fixed D6 at ratio 25 and Kcb 0.95</h3><div id="forceTable"></div><p id="forceText"></p>
+<h3 class="sub">Why did flow decline?</h3>
+<p>Annual precipitation fell by 17.5 mm while ET rose by 98.8 mm. Plant water use including interception accounts for 93.4 mm of that increase. Most of the outlet decline occurred in November–March, bringing winter flow closer to observations. The April–July deficit grew despite more water reaching the soil from rain and snow.</p>
+<div class="row"><label>Water budget period<select id="weatherPeriod"></select></label><button data-csv="components">Components CSV</button></div><div id="weatherBudget"></div>
+<p class="note">Depths in mm per average period, temperatures in °C and daily mean vapor pressure deficit in kPa. The ET calculation uses scalar dew point. Harder–Pomeroy uses hourly humidity. Neither comparison isolates a single weather variable.</p>
+<details><summary>Does the date offset also appear at the outlet?</summary><div id="weatherOffset"></div>
+<p>Daily NSE compares 16,434 interior gauge dates to model dates one day earlier, the same day or one day later. PRISM fits best when we compare the next model day with today’s observation. Routing, melt and daily aggregation also affect arrival. We kept the original dates for all primary scores.</p><button data-csv="timing">Offset CSV</button></details>
+<details><summary>How humidity enters Harder–Pomeroy</summary>
+<p>Hourly temperature determines where the hour falls between the day’s minimum and maximum. MELODIST H4 interpolates RH from the cold to the warm endpoint using that fraction. We compute endpoint RH from PRISM vapor pressure deficits and saturation pressure at the corresponding air temperatures. On days with reversed deficits or impossible humidity bounds, both RH estimates use the mean dew point and stop at saturation. This affects 0.49% of hillslope precipitation. Daily dew point stays unchanged for other processes.</p>
+<p>Direct linear VPD yielded −5.51 Pa of vapor pressure on hill 1 at noon on October 15, 1985. Forest rejected that run. The direct VPD files are diagnostic only. Compare the <a href="prism/README.md">climate preparation and checks</a> before interpreting differences as a humidity effect. PRISM also changes temperature, storm timing, radiation and initial history.</p></details>
+</div></section>
+
+<section id="response"><h2><span>02b</span>Do stronger storms explain Daymet’s daily fit?</h2>
+<p>At the Blackwood gauge, the archived Daymet run tracks day-to-day changes better. Its daily NSE lead depends on a few large floods. The peaks often arrive a day later with PRISM, so these runs alone cannot tell us how much of the difference comes from storm intensity.</p>
+<p class="note">Fixed comparison throughout this section · D25 and Q25 · 1981–2025 · distributed D6 · anisotropy 25 · Kcb 0.95 · precipitation ×1.20. The model selectors below control the later sections.</p>
+<div class="grid">
+<div class="box"><h3>What CLIGEN puts in the climate files</h3>
+<div id="rates"></div>
+<p>The archived Daymet deck delivers nearly the same annual precipitation on 38% fewer wet days. Its mean storm rate is 68% higher and its mean peak rate is 87% higher.</p>
+<p class="note">Area-weighted across 601 hillslopes after scaling. A wet day has positive precipitation and can be part of a longer storm. Each wet hillslope-day contributes depth divided by duration and that rate times the CLIGEN peak ratio. These rates describe generated rain and snow together, before Forest schedules the water.</p>
+<button data-csv="intensity">Generated rates CSV</button></div>
+<div class="box"><h3>What reaches the gauge</h3>
+<div id="transients"></div>
+<p>Allowing a day either side of the observed peak reduces Daymet’s advantage in mean absolute error from 1.01 to 0.37 m³/s. PRISM comes closer on seven-day volume.</p>
+<p class="note">The correlation uses successive changes in daily mean discharge across the common record. The other rows use 50 floods selected from the 1982–2025 gauge record. Timing refers to the largest daily mean within ±1 day. Volume covers three days either side and the peak day. MAE means mean absolute error.</p>
+<button data-csv="response">Gauge response CSV</button></div>
+</div>
+<div class="box"><h3>How much do the largest floods influence the scores?</h3>
+<div class="call"><strong>One week reverses the daily NSE ranking.</strong> Omit December 29, 1996 through January 4, 1997 from scoring and Daymet falls from 0.715 to 0.694. PRISM rises from 0.689 to 0.695. Daymet still leads on KGE after that week drops out.</div>
+<p>Start with all 16,436 days. Each step removes one more seven-day window, in order of decreasing observed daily peak. Use the pointer or arrow keys to inspect the last flood removed. Both simulations retain their complete histories.</p>
+<div class="row"><label>Daily fit measure<select id="responseMetric"><option value="nse">NSE</option><option value="kge">KGE</option></select></label><button data-csv="leverage">All exclusions CSV</button></div>
+<div class="plot" id="sensitivity"></div>
+<div id="excluded"></div>
+<p class="note">Each row starts from the full record. The last two exclusions use individual days. We recompute the observed mean and variance for each subset, so compare the two runs within a row. These are retrospective checks. The primary calibration uses every day.</p>
+<p>The 50 weeks cover 350 days, just 2.13% of the record. With full-record observed variance held fixed, those weeks contribute +0.0675 to Daymet’s NSE advantage and all other days contribute −0.0413. The net difference is +0.0262. Its paired 95% interval across resampled years spans −0.069 to +0.104.</p>
+</div>
+<div class="box"><h3>Do the half-hour peaks agree?</h3>
+<p>PRISM came closer to the observed peak magnitude in four of the five 48-hour windows, and peaked late in all five. In January 1997 the archived run reached twice the observed peak despite its better daily score that week. Select a date to compare both hydrographs in section 04.</p>
+<div id="peakPairs"></div>
+<p class="note">Observed and simulated maxima in m³/s within each window. Positive lag means a later modeled peak. These five records provide a limited check on subdaily behavior. They cannot establish the consequences for erosion.</p>
+<div class="call"><strong>Check the storm clock before adjusting precipitation.</strong> Pairing the next PRISM model day with today’s gauge value raises daily NSE from 0.689 to 0.753 on 16,434 interior dates. This diagnostic leaves the original dates intact. Storm generation, humidity, temperature and initial storage also differ between the runs.</div>
+<p>First compare storm timestamps with independent subdaily observations. Then vary wet-day frequency and within-day intensity separately, holding total precipitation, other weather and model settings fixed. Compare peak timing, magnitude and volume together.</p>
+</div></section>
+
+<section id="flow"><h2><span>03</span>Compare discharge at the gauge</h2>
+<p>Choose a pair for the streamflow, snow and water budget panels. The observed series stays fixed. Focus a plot and use the arrow keys to inspect individual dates.</p>
+<div class="box"><div class="row"><label>First model<select id="left"></select></label><label>Second model<select id="right"></select></label><button id="best">Selected pair</button><button id="forcing">Compare PRISM</button></div>
+<div class="row"><label>Year<select id="year"></select></label><label>Window<select id="month"></select></label><label>Observed flood<select id="event"></select></label><button data-csv="daily">Daily flow CSV</button></div>
+<div class="plot" id="hydro"></div><div id="hydroSummary"></div><p class="note">Daily mean discharge in m³/s. The scale follows the visible dates. Estimated USGS days carry an asterisk. Historical wepp_260430 uses older soil, weather and snow treatments.</p>
+<p>On January 1, 1997 the gauge recorded 56.63 m³/s. D6 at ratio 25 produced 75.32 with archived weather and 22.13 with PRISM. The PRISM peak arrived the following day at 70.84 m³/s. Compare the two precipitation sequences in <a href="#weather">section 02</a>.</p>
+<h3 class="sub">Average seasonal cycle · 1981–2025</h3><div class="plot" id="regime"></div><div id="timing"></div>
+<p class="note">Centroid and half-volume errors use April–July flows in each calendar year. Positive lags mean later flow. Low flow is the tenth percentile over August–October. Volume depths use 26.579 km² of modeled hillslopes, smaller than the gauge catchment. Discharge receives no area correction.</p></div>
+</section>
+<section id="events"><h2><span>04</span>Flood peaks, arrival and recession</h2>
+<div class="box"><div class="row"><label>Observed peak pool<select id="pool"></select></label><label>Events<select id="rank"><option>50</option><option>20</option></select></label><button data-csv="floods">Event CSV</button></div><div id="eventStats"></div>
+<p>The selected D6 run reduced the aggregate peak shortfall over 50 floods. The half-hour series shows where it went too far. On January 8, 2017 D6 reached 110.3 m³/s and the previous solver reached 98.4 m³/s against 47.2 observed.</p><p class="note">N5 fixed the observed event dates in 1982–2025. The nearest peak search allows one day either side. The seven-day window is centered on the observed date. Recession covers the following three days.</p>
+<div class="row"><label>Half-hour series<select id="block"></select></label><button data-csv="blocks">Half-hour CSV</button></div>
+<div class="plot" id="half"></div><div id="halfStats"></div>
+<p class="note">Each 48-hour record compares the gauge with integrated 10-minute model rates. The historical Fortran reference has no matched half-hour output.</p></div></section>
+<section id="snow"><h2><span>05</span>How much snow survives into spring?</h2>
+<div class="box"><div class="row"><label>Reference and model close<select id="survey"></select></label><label>Snow measure<select id="snowMetric"></select></label><label>Spatial support<select id="group"></select></label><button data-csv="grids">Grid CSV</button></div>
+<div class="plot" id="aso"></div><div id="gridTable"></div>
+<p class="note">ASO surveys measure depth and estimate SWE using modeled density. We compare matching terrain at the close of each flight and show nearby dates in the CSV. SNODAS is an assimilation product. Its 06:00 UTC SWE sample falls between two model closes on a fixed UTC−8 clock. Test either close with the selector. Flight samples and modeled hillslope means have different spatial support.</p>
+<p>At ratio 25 the April ASO comparison improves from 59.9 to 167.4 mm SWE with PRISM, still below 291.1 mm. In May, PRISM has too little SWE but too much depth. Its melt-out error rises at all seven station–hill pairings.</p>
+<h3 class="sub">Daily SWE at a SNOTEL proxy</h3>
+<div class="row"><label>Station and proxy hill<select id="site"></select></label><label>Water year ending<select id="wy"></select></label><button id="saveSite">Station trace CSV</button></div>
+<div id="siteNote"></div><div class="plot" id="snowLine"></div><div id="siteTable"></div>
+<p class="note">A point gauge and a hillslope average sample different terrain. These are the original S13 geographic proxies, including alternate hills. Blank observations mean missing coverage. Peak errors use complete observed years. Melt-out errors require a valid disappearance date in every simulation. Fortran has no station trace.</p></div></section>
+<section id="balance"><h2><span>06</span>Which pathways account for the change?</h2>
+<div class="box"><div class="row"><label>Modeled quantity<select id="component"></select></label><label>Resolution<select id="aggregation"><option>Monthly mean cycle</option><option>Calendar years</option></select></label><button data-csv="common_budget">Annual CSV</button></div>
+<div class="plot" id="water"></div><div id="balanceTable"></div>
+<p class="note">All terms here cover 1981–2025. Hillslope delivery sums surface export, lateral drainage and baseflow. Basal drainage feeds groundwater and must be counted only once. Soil water includes ice. April minus September storage is a profile depletion proxy. It includes drainage and recharge as well as root uptake.</p></div></section>
+<section id="layers"><h2><span>07</span>Where does the January 1997 water go?</h2>
+<div class="box"><div class="row"><label>Hillslope<select id="hill"></select></label><label>Conductivity ratio<select id="ratio"><option>25</option><option>10</option></select></label><label>Day<select id="layerDate"></select></label><button data-csv="layers">Layer CSV</button></div>
+<h3>Daily export at the hillslope toe</h3><div class="plot" id="toe"></div>
+<button data-csv="hills">All hillslope series CSV</button>
+<h3 class="sub">Fluxes by flow element and soil cell</h3><div id="layerChart" class="plot"></div><div id="layerTable"></div><p class="note">D6, archived forcing and Kcb 0.95. Each label identifies a flow element and soil cell from the surface down. Vertical drainage enters the next cell or leaves the profile at the bottom. Lateral drainage enters the next flow element or exits the hillslope. A transfer can cross several cells. Add volumes only across an external boundary.</p></div></section>
+<section id="review"><h2><span>08</span>What needs review?</h2>
+<div class="box"><div class="row"><label>Comparison<select id="reviewPair"></select></label><label>Show<select id="flags"><option>Flagged rows</option><option>All tests</option></select></label><button data-csv="screens">All checks CSV</button></div><div id="reviewText"></div><div id="reviewTable"></div>
+<p class="note">Positive changes mean larger absolute error, except where no observation exists. Those tests use absolute differences in model output. Limits are study review thresholds. Related screens share events and cannot count as independent evidence.</p>
+<div class="call"><strong>Keep precipitation at ×1.20 for now.</strong> The selected D6 run comes within 0.62% of annual flow, but sends 154 mm too much in November–March and 153 mm too little in April–July. Check storm timestamps and the ET response to dew point before fitting precipitation. Review the winter peaks before moving to Cedar.</div>
+<details><summary>Conservation and computation</summary><div id="audit"></div><button data-csv="closure">Full ledger CSV</button><p>Internal distributed audits check every simulated day. The reconstructed ledger also includes rounded interchange fields. The first opening soil, channel and reach stocks are unavailable to that ledger. CPU time includes observers and depends on host load.</p></details>
+<details><summary>Revisions, assumptions and limitations</summary>
+<p>D6 and standard use Forest-RS ae3db413. The previous distributed revision is dc39d2d6 with only the refreezing repair from ae3db413. These histories use hourly Harder–Pomeroy at zero offset, the single-layer pack, albedo 0.50, active hillslope frost and restored soil profiles. N5 at 69ba651b retains its earlier inputs. Historical Fortran is wepp_260430. The PRISM case uses CLIGEN-RS 6.0.1 at d2c8750. All scores are in-sample. Sediment response and Cedar transfer remain open.</p></details>
+</div></section>
+<footer><a href="README.md">Findings and recommendations</a> · <a href="methods.md">Reproduction</a> · <a href="../package.md">Return to the package</a></footer>
+</div></main>
+<script id="payload" type="application/octet-stream">__DATA__</script><script>
+__SCRIPT__
+</script></body></html>

@@ -1,0 +1,801 @@
+diff --git a/src/channel.rs b/src/channel.rs
+index 876a434..981816a 100644
+--- a/src/channel.rs
++++ b/src/channel.rs
+@@ -26,6 +26,8 @@ const CHANNEL_PSF_PER_PA: f64 = 0.021;
+
+ #[path = "channel_attribution.rs"]
+ mod attribution;
++#[path = "connected.rs"]
++mod connected;
+ #[path = "channel_interval.rs"]
+ mod interval;
+ pub use wepp_forest_rs::runfile::{SedimentMode, SourceSampling};
+@@ -831,7 +833,18 @@ impl<'a> Job<'a> {
+             .map(|v| v.flux.effective_length_m)
+             .fold(0., f32::max);
+         let upstream_rates = upstream.clone().map(|v| &v.out).collect::<Vec<_>>();
+-        let sources = Sources::new(&h, &upstream_rates, state.reach.sampling)?;
++        let mut sources = Sources::new(&h, &upstream_rates, state.reach.sampling)?;
++        let mut inlet = inlet;
++        if let Some(bed) = &state.water.receiver {
++            let v = bed.local_m3();
++            inlet += v as f32;
++            // Enter the water once as a local, unsedimented supply. Keep
++            // exact volumes for intake and storage, REAL rates for MC4.
++            for (i, share) in wepp_forest_rs::groundwater::intervals(v).enumerate() {
++                sources.amounts[i] += share;
++                sources.side[i + 1] += (share / f64::from(DT)) as f32;
++            }
++        }
+         let subsurface =
+             std::array::from_fn(|hour| upstream.clone().map(|v| v.flux.drainage_m3[hour]).sum());
+         let flux = state.water.step_on_grid(
+@@ -1033,8 +1046,11 @@ fn route_day(
+             *hill = passes.inflow(index, day_index);
+         }
+         let upstream_base = state.parents.iter().map(|&i| held[i]).sum();
+-        let (held_base, admitted_base) =
+-            channel_baseflow(&mut h, upstream_base, state.area, threshold_ha);
++        let (held_base, admitted_base) = if let Some(bed) = &state.water.receiver {
++            (0., bed.local_m3() as f32)
++        } else {
++            channel_baseflow(&mut h, upstream_base, state.area, threshold_ha)
++        };
+
+         held.push(held_base);
+         jobs.push(Job {
+@@ -1124,6 +1140,15 @@ pub fn run(
+     output: &Path,
+     threads: usize,
+     pass_mib: usize,
++) -> Result<(), Box<dyn Error>> {
++    replay(deck, output, threads, pass_mib, None)
++}
++pub fn replay(
++    deck: &Path,
++    output: &Path,
++    threads: usize,
++    pass_mib: usize,
++    resume: Option<&Path>,
+ ) -> Result<(), Box<dyn Error>> {
+     use wepp_forest_rs::runfile;
+     let run = runfile::Watershed::read(deck)?;
+@@ -1139,8 +1164,19 @@ pub fn run(
+     if topology.summary.impoundment_count > 0 {
+         return Err("watershed impoundment routing is unsupported".into());
+     }
++    let definition = i
++        .aquifer
++        .as_ref()
++        .map(|_| connected::Definition::read(&dir.join(&i.channel), topology.rows.len()))
++        .transpose()?;
++    if resume.is_some() && definition.is_none() {
++        return Err("expected v2 for recharge restart".into());
++    }
++    let hydraulic = definition
++        .as_ref()
++        .map_or_else(|| dir.join(&i.channel), |v| v.hydraulics.clone());
+     let params = channel::parse_watershed_channel_from_path(
+-        dir.join(&i.channel),
++        &hydraulic,
+         channel::WatershedChannelParseOptions {
+             expected_channel_count: Some(topology.rows.len()),
+             ..Default::default()
+@@ -1163,7 +1199,13 @@ pub fn run(
+             "expected parabolic MC4 channels at 600 seconds with peak or timestep output".into(),
+         );
+     }
+-    let groundwater = runfile::groundwater(dir, i.gwcoeff.as_deref())?;
++    let threshold = if definition.is_none() {
++        runfile::groundwater(dir, i.gwcoeff.as_deref())?
++            .bftharea
++            .map(|v| v as f32)
++    } else {
++        None
++    };
+     let slopes = slope::parse_slope_file(
+         &dir.join(&i.slope),
+         slope::SlopeParserOptions::compatibility(),
+@@ -1229,8 +1271,11 @@ pub fn run(
+     let pool = rayon::ThreadPoolBuilder::new()
+         .num_threads(threads)
+         .build()?;
+-    let (mut passes, mode) =
+-        crate::pass_store::PassStore::open(&network, &calendar, &pool, pass_mib, mode)?;
++    let (mut passes, mode) = if definition.is_some() {
++        crate::pass_store::PassStore::groundwater(&network, &calendar, &pool, pass_mib)?
++    } else {
++        crate::pass_store::PassStore::open(&network, &calendar, &pool, pass_mib, mode)?
++    };
+     let panel_size = passes.panels[0].len();
+     if panel_size != 0 && !parquet {
+         return Err("pollutants require Parquet reports".into());
+@@ -1243,6 +1288,9 @@ pub fn run(
+         i.snow.as_ref(),
+         i.frost.as_deref(),
+     )?;
++    if definition.is_some() {
++        inputs.validate_free_bed(topology.rows.len())?;
++    }
+     if !interval::stores_bed(mode)
+         && (reports.requested() || i.channel_sediment.is_some() || i.r3_response.is_some())
+     {
+@@ -1368,6 +1416,27 @@ pub fn run(
+     } else {
+         None
+     };
++    let mut stores = if let Some(def) = definition {
++        let stage = tables.as_ref().unwrap().staging_directory();
++        let dimensions = slopes
++            .ofes
++            .iter()
++            .map(|p| (p.slplen, p.fwidth))
++            .collect::<Vec<_>>();
++        Some(connected::System::new(
++            def,
++            &channels,
++            &dimensions,
++            &passes,
++            &run,
++            stage,
++            deck,
++            &network.passes,
++            resume,
++        )?)
++    } else {
++        None
++    };
+     let mut pollutants = if panel_size > 0 {
+         tables.as_mut().unwrap().enable_pollutants()?;
+         Some(pollutants::Router::new(channels.len(), panel_size))
+@@ -1420,6 +1489,9 @@ pub fn run(
+         };
+         let j = i32::from(julian);
+         passes.start_day(day_index)?;
++        if let Some(s) = &mut stores {
++            s.open(&mut channels)?;
++        }
+         if let Some(tables) = &mut tables {
+             for index in 0..topology.nhill {
+                 tables
+@@ -1438,11 +1510,22 @@ pub fn run(
+                 day_index,
+                 days.as_ref().map(|rows| rows[day_index].humidity),
+                 temperatures.as_ref().map(|rows| rows[day_index]),
+-                groundwater.bftharea.map(|v| v as f32),
++                threshold,
+                 &mut weather,
+                 &mut results,
+             )
+         })?;
++        if let Some(s) = &mut stores {
++            s.close(
++                &mut channels,
++                &passes,
++                day_index,
++                &results,
++                d.year,
++                julian,
++                day_index + 1 == calendar.len(),
++            )?;
++        }
+         if let Some(router) = &mut pollutants {
+             router
+                 .route(&channels, &passes, day_index, &results)
+@@ -1648,6 +1731,9 @@ pub fn run(
+         ebe.flush()?;
+     }
+     if let Some(tables) = tables {
++        if let Some(s) = stores {
++            s.finish()?;
++        }
+         tables.finish()?;
+     }
+     Ok(())
+diff --git a/src/channel_interval.rs b/src/channel_interval.rs
+index 8d43b78..7ec2757 100644
+--- a/src/channel_interval.rs
++++ b/src/channel_interval.rs
+@@ -118,7 +118,7 @@ impl<const C: usize> Exchange<C> {
+
+ pub(super) struct Transport {
+     sources: [Option<attribution::Published>; attribution::BLOCKS],
+-    load: [Mass; N],
++    pub(super) load: [Mass; N],
+     pub(super) history: Option<Box<storage::History>>,
+     dry: f64,
+     residual: f64,
+diff --git a/src/continuous/channel_water.rs b/src/continuous/channel_water.rs
+index e2fbd39..aa6deac 100644
+--- a/src/continuous/channel_water.rs
++++ b/src/continuous/channel_water.rs
+@@ -123,6 +123,11 @@ pub struct WaterFlux {
+ }
+
+ pub struct Water {
++    pub receiver: Option<crate::groundwater::ReachDay>,
++    pub intake: f64,
++    pub returned: f64,
++    pub soil_supply: f64,
++    pub soil_et: f64,
+     pub trace: crate::runfile::ChannelTrace,
+     column: Column,
+     frost: Option<super::frost::Frost>,
+@@ -155,6 +160,18 @@ pub struct Inputs {
+ }
+
+ impl Inputs {
++    pub fn validate_free_bed(&self, count: usize) -> Result<(), Box<dyn Error>> {
++        if self.profile.ofes.len() != count
++            || self
++                .profile
++                .restrictive_layer
++                .as_ref()
++                .is_some_and(|b| b.slflag)
++        {
++            return Err("expected one unrestricted channel soil per reach".into());
++        }
++        Ok(())
++    }
+     pub fn read(
+         dir: &Path,
+         soilname: &str,
+@@ -199,6 +216,17 @@ impl Inputs {
+ }
+
+ impl Water {
++    pub fn soil_area(&self) -> f64 {
++        f64::from(self.area)
++    }
++    pub fn stock(&self) -> f64 {
++        self.column
++            .layers
++            .iter()
++            .map(|l| f64::from(l.st) + f64::from(l.ice))
++            .sum::<f64>()
++            * self.soil_area()
++    }
+     #[cfg(test)]
+     fn new(
+         dir: &Path,
+@@ -303,6 +331,11 @@ impl Water {
+             .map(|controls| super::frost::Frost::new(&column, monthly, controls));
+         Ok(Self {
+             trace: Default::default(),
++            receiver: None,
++            intake: 0.,
++            returned: 0.,
++            soil_supply: 0.,
++            soil_et: 0.,
+             frost,
+             albedo: profile.ofes[channel_index].salb as f32,
+             column,
+@@ -677,7 +710,9 @@ impl Water {
+             ..
+         } = forcing;
+         let trace = self.trace.frost;
+-        let run_wshirs = weather.run_wshirs;
++        // A dry reach receiving water has the same intake law even at zero
++        // local spring flow. Preserve the historical bypass only on v1.
++        let run_wshirs = weather.run_wshirs || (self.receiver.is_some() && runon > 0.);
+         if run_wshirs && liquid > 0. && d.tmin >= 0. {
+             super::soil::accumulate_rain_energy(&mut self.kinetic_energy, &shape);
+         }
+@@ -821,7 +856,7 @@ impl Water {
+             let fin = fin as f32;
+             deep += self
+                 .column
+-                .percolate(fin)
++                .percolate_with_bed(fin, self.receiver.as_mut())
+                 .map_err(|e| format!("{} day {j} channel hour {h}: {e}", d.year))?;
+             if h == 24 {
+                 (ep, es) = super::uptake::evaporation(
+@@ -856,6 +891,10 @@ impl Water {
+             let (_, _, ice) = f.observation();
+             eprintln!("END {} {j} {}", d.year, ice * 1000.);
+         }
++        self.intake = taken;
++        self.returned = returned;
++        self.soil_supply = f64::from(liquid) * area;
++        self.soil_et = (f64::from(ep) + f64::from(es)) * area;
+         let routed = arrivals
+             .iter()
+             .zip(exchange_m3.iter())
+@@ -903,6 +942,8 @@ fn infiltration_storage(column: &Column) -> f32 {
+ mod tests {
+     use super::*;
+
++    include!("../../docs/work-packages/20261228_groundwater/gw6/probes.rs");
++
+     fn channel_fixture() -> (Water, Day) {
+         use openwepp_climate_runtime_adapter::{
+             SharedClimateDailyForcing, build_forest_climate_runtime_request,
+diff --git a/src/continuous/soil.rs b/src/continuous/soil.rs
+index 9c183ff..a195f0f 100644
+--- a/src/continuous/soil.rs
++++ b/src/continuous/soil.rs
+@@ -689,18 +689,34 @@ impl Column {
+     }
+
+     pub fn percolate(&mut self, input: Depth) -> Result<Depth, String> {
++        self.percolate_with_bed(input, None)
++    }
++    pub(super) fn percolate_with_bed(
++        &mut self,
++        input: Depth,
++        bed: Option<&mut crate::groundwater::ReachDay>,
++    ) -> Result<Depth, String> {
+         if !input.is_finite() {
+             return Err(format!("nonfinite hourly water input {input} m"));
+         }
+         if input < 0. {
+             self.withdraw_hourly(-f64::from(input))?;
+         }
+-        Ok(self.percolate_step(input.max(0.), true))
++        self.transfer(input.max(0.), true, bed)
+     }
+     pub fn percolate_daily(&mut self, input: Depth) -> Depth {
+         self.percolate_step(input.max(0.), false)
+     }
+     fn percolate_step(&mut self, input: Depth, hourly: bool) -> Depth {
++        self.transfer(input, hourly, None)
++            .expect("unbounded legacy bed")
++    }
++    fn transfer(
++        &mut self,
++        input: Depth,
++        hourly: bool,
++        mut bed: Option<&mut crate::groundwater::ReachDay>,
++    ) -> Result<Depth, String> {
+         // WATBAL and WATBAL_HOURLY allocate positive XFIN over the
+         // two surface layers. Preserve the REAL product before division.
+         let top = input * self.layers[0].dz as Depth
+@@ -711,10 +727,13 @@ impl Column {
+         for i in (0..self.layers.len()).rev() {
+             let l = &self.layers[i];
+             let vv = l.st - (l.fc as Depth - l.ice).max(0.);
++            let bottom = i + 1 == self.layers.len();
+             if vv <= 0. {
++                if bottom && let Some(receiver) = bed.take() {
++                    receiver.drain_hour(&mut (l.st as f32), 0.)?;
++                }
+                 continue;
+             }
+-            let bottom = i + 1 == self.layers.len();
+             let sat = (l.st + l.ice) / l.ul as Depth;
+             let fx = if sat >= 0.95
+                 || (hourly
+@@ -739,6 +758,15 @@ impl Column {
+             } else {
+                 (86400. * fx * k).min(vv) / if hourly { 24. } else { 1. }
+             };
++            if bottom && let Some(receiver) = bed.take() {
++                let mut remaining = l.st as f32;
++                receiver.drain_hour(&mut remaining, sep as f32)?;
++                deep = l.st - remaining as Depth;
++                self.layers[i].st = remaining as Depth;
++                // The stock change already includes the accepted debit.
++                // Preserve all rejected water, including trace quantities.
++                continue;
++            }
+             if let Some(log) = &mut self.flows
+                 && sep > 0.
+             {
+@@ -754,7 +782,7 @@ impl Column {
+                 self.layers[i + 1].st += sep;
+             }
+         }
+-        deep
++        Ok(deep)
+     }
+     // Forest 86924d1f WATBAL and WATBAL_HOURLY call DRAIN after redistribution.
+     fn withdraw_tile(&mut self, pipe: Option<&super::tile::Pipe>, hours: Depth) -> Depth {
+diff --git a/src/groundwater.rs b/src/groundwater.rs
+index 7f246f0..06ee92f 100644
+--- a/src/groundwater.rs
++++ b/src/groundwater.rs
+@@ -19,7 +19,7 @@ fn volume(value: f64) -> Check<f64> {
+ }
+
+ /// Fixed channel footprint and hydraulic parameters. Resolve once at load.
+-#[derive(Debug)]
++#[derive(Clone, Copy, Debug)]
+ pub struct Reach {
+     capacity: f64,
+     withdrawal: f64,
+@@ -74,6 +74,18 @@ impl Reach {
+         })
+     }
+
++    pub fn capacity(&self) -> f64 {
++        self.capacity
++    }
++    // Capacity uses the supplied dimensions, but channel soil stores
++    // depth over the REAL product of its rounded length and width.
++    pub fn with_soil_area(mut self, area: f64) -> Check<Self> {
++        if !positive(area) {
++            return Err("invalid channel column area");
++        }
++        self.soil_area = area;
++        Ok(self)
++    }
+     pub fn initial(&self, fill: f64) -> Check<Stock> {
+         if !(0. ..=1.).contains(&fill) {
+             return Err("invalid shallow fill");
+@@ -91,7 +103,7 @@ impl Reach {
+         })
+     }
+
+-    pub fn open(&self, stock: Stock) -> Check<ReachDay<'_>> {
++    pub fn open(&self, stock: Stock) -> Check<ReachDay> {
+         let Stock { shallow, pending } = self.restore(stock.shallow, stock.pending)?;
+         let withdrawn = shallow * self.withdrawal;
+         // Preserve the smaller transfer even near a pure spring or pure seep.
+@@ -103,7 +115,7 @@ impl Reach {
+             (withdrawn - d, d)
+         };
+         Ok(ReachDay {
+-            reach: self,
++            reach: *self,
+             opening: shallow,
+             withdrawn,
+             spring,
+@@ -117,8 +129,8 @@ impl Reach {
+
+ /// The same local source feeds weather and intake. Pending spill was already
+ /// outside the shallow store, so releasing it cannot create additional room.
+-pub struct ReachDay<'a> {
+-    reach: &'a Reach,
++pub struct ReachDay {
++    reach: Reach,
+     opening: f64,
+     withdrawn: f64,
+     spring: f64,
+@@ -136,7 +148,7 @@ pub struct Balance {
+     pub closing: Stock,
+ }
+
+-impl ReachDay<'_> {
++impl ReachDay {
+     pub fn local_m3(&self) -> f64 {
+         self.inflow
+     }
+diff --git a/src/interchange/loss.rs b/src/interchange/loss.rs
+index d1a2064..fff06c3 100644
+--- a/src/interchange/loss.rs
++++ b/src/interchange/loss.rs
+@@ -127,9 +127,9 @@ pub struct HillTotals {
+     pub runoff: f64,
+     pub lateral: f64,
+     pub base: f64,
+-    detached: f64,
+-    deposited: f64,
+-    sediment: f64,
++    pub detached: f64,
++    pub deposited: f64,
++    pub sediment: f64,
+ }
+
+ impl HillTotals {
+diff --git a/src/lib.rs b/src/lib.rs
+index 1629a8c..81e8f74 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,6 +1,7 @@
+ //! Numerical routines translated from WEPP Forest.
+ pub mod continuous;
+ pub mod event;
++pub mod groundwater;
+ pub mod impoundment;
+ pub mod infiltration;
+ pub mod interchange;
+diff --git a/src/main.rs b/src/main.rs
+index 31ba3ff..6143b6a 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -144,6 +144,16 @@ fn run() -> Result<(), Box<dyn Error>> {
+         [cmd, output, files @ ..] if cmd == "hillslopes" && !files.is_empty() => {
+             hillslopes::run(output, files)?;
+         }
++        [cmd, deck, checkpoint, out, rest @ ..] if cmd == "watershed-resume" => {
++            let (threads, memory) = watershed_options(rest)?;
++            channel::replay(
++                Path::new(deck),
++                Path::new(out),
++                threads,
++                memory,
++                Some(Path::new(checkpoint)),
++            )?;
++        }
+         [cmd, deck, out, rest @ ..] if cmd == "watershed" => {
+             let (threads, memory) = watershed_options(rest)?;
+             channel::run(Path::new(deck), Path::new(out), threads, memory)?;
+diff --git a/src/pass_store.rs b/src/pass_store.rs
+index 496554c..d6e895f 100644
+--- a/src/pass_store.rs
++++ b/src/pass_store.rs
+@@ -27,6 +27,7 @@ struct Surface {
+
+ #[derive(Default)]
+ pub struct Day {
++    pub recharge: f64,
+     pub loss: HillTotals,
+     // Routing rounds lateral and tile separately, LOSS adds the doubles.
+     lateral: f32,
+@@ -64,6 +65,7 @@ impl Day {
+             date,
+             Self {
+                 loss,
++                recharge: 0.,
+                 lateral: flow.lateral,
+                 hours: hours.unwrap_or_default(),
+                 surface: hours.map(|_| Box::new(Surface { flow, weights })),
+@@ -207,7 +209,14 @@ impl Hill<'_> {
+     }
+ }
+
++struct Recharge {
++    shard: crate::pass_boundary::RechargeShard,
++    days: Vec<Day>,
++    digest: [u8; 32],
++}
++
+ pub struct PassStore<'a> {
++    recharge: Vec<Recharge>,
+     pub panels: Vec<Vec<Constituent>>,
+     pub areas: Vec<f32>,
+     hills: Vec<Hill<'a>>,
+@@ -358,6 +367,7 @@ impl<'a> PassStore<'a> {
+         });
+         Ok((
+             Self {
++                recharge: Vec::new(),
+                 panels,
+                 areas,
+                 hills,
+@@ -378,6 +388,30 @@ impl<'a> PassStore<'a> {
+             return Ok(());
+         }
+         let j = self.next_year;
++        if !self.recharge.is_empty() {
++            if j > 0 {
++                for h in &mut self.recharge {
++                    h.days = Vec::new();
++                }
++                self.pool.install(|| {
++                    self.recharge
++                        .par_iter_mut()
++                        .try_for_each(|h| -> Result<(), String> {
++                            h.days = h
++                                .shard
++                                .year(j)
++                                .map_err(|e| e.to_string())?
++                                .into_iter()
++                                .map(convert)
++                                .collect();
++                            Ok(())
++                        })
++                })?;
++            }
++            self.dates = day..day + self.years[j].days;
++            self.next_year += 1;
++            return Ok(());
++        }
+         let refill = j == self.batch.end;
+         // Drop all previous allocations before any worker starts a new batch.
+         for hill in &mut self.hills {
+@@ -413,13 +447,19 @@ impl<'a> PassStore<'a> {
+     }
+
+     pub fn get(&self, hill: usize, day: usize) -> &Day {
+-        &self.hills[hill].days[day - self.dates.start]
++        let rows = if self.recharge.is_empty() {
++            &self.hills[hill].days
++        } else {
++            &self.recharge[hill].days
++        };
++        &rows[day - self.dates.start]
+     }
+     pub fn weights(&self, hill: usize, day: usize) -> Option<&[f64; 24]> {
+         (self.mode != SedimentMode::Daily).then(|| self.get(hill, day).weights())
+     }
+     pub fn inflow(&self, hill: usize, day: usize) -> HillView<'_> {
+-        self.get(hill, day).inflow(self.hills[hill].hourly)
++        self.get(hill, day)
++            .inflow(!self.recharge.is_empty() || self.hills[hill].hourly)
+     }
+ }
+ // Inspect the validated payload rather than assuming minor 1 implies
+@@ -970,3 +1010,143 @@ impl crate::pass_boundary::RechargeShard {
+
+ #[cfg(test)]
+ mod recharge_tests;
++
++// GW3 has already checked the class, hourly and 600 s payloads.
++fn convert(row: hbp::recharge::Day) -> Day {
++    let mut d = Day {
++        recharge: row.bottom_drainage_m3,
++        lateral: row.lateral_m3 as f32 + row.tile_m3 as f32,
++        ..Day::default()
++    };
++    d.loss.lateral = row.lateral_m3 + row.tile_m3;
++    if let Some(event) = row.event {
++        d.hours = event.concentration_time_h as f32;
++        let mass = event.sediment_kg.iter().sum::<f64>();
++        d.loss.runoff = event.surface_m3;
++        d.loss.detached = event.detachment_kg;
++        d.loss.deposited = event.deposition_kg.abs();
++        d.loss.sediment = mass;
++        let flow = HillDay {
++            surface: event.surface_m3 as f32,
++            lateral: d.lateral,
++            duration: event.duration_s as f32,
++            peak: event.peak_m3_s as f32,
++            hourly: Some(Box::new(event.water_m3.map(|x| x as f32))),
++            classes: std::array::from_fn(|i| event.intervals.iter().map(|r| r[i + 1]).sum()),
++            intervals: Some(Box::new(event.intervals)),
++            ..Default::default()
++        };
++        let weights = if mass > 0. {
++            event.sediment_kg.map(|v| v / mass)
++        } else {
++            [0.; 24]
++        };
++        d.surface = Some(Box::new(Surface { flow, weights }));
++    }
++    d
++}
++impl<'a> PassStore<'a> {
++    pub fn catchment(&self) -> f64 {
++        self.recharge.iter().map(|r| r.shard.index.area_m2).sum()
++    }
++    pub fn identities(&self) -> impl Iterator<Item = (u32, [u8; 32])> + '_ {
++        self.recharge.iter().map(|r| (r.shard.index.hill, r.digest))
++    }
++    pub fn groundwater(
++        network: &Network,
++        calendar: &[(i32, u16)],
++        pool: &'a rayon::ThreadPool,
++        mib: usize,
++    ) -> Result<(Self, SedimentMode), Box<dyn Error>> {
++        use crate::pass_boundary::RechargeShard;
++        use sha2::{Digest, Sha256};
++        let mut years: Vec<_> = calendar
++            .chunk_by(|a, b| a.0 == b.0)
++            .map(|c| Year {
++                calendar: c[0].0,
++                days: c.len(),
++                ..Default::default()
++            })
++            .collect();
++        let mut recharge = Vec::new();
++        let mut areas = Vec::new();
++        // Keep the validated first year. Later reads recheck each block digest.
++        for chunk in network.passes.chunks(pool.current_num_threads()) {
++            let first = recharge.len() + 1;
++            let scanned = pool.install(|| {
++                chunk
++                    .par_iter()
++                    .enumerate()
++                    .map(|(i, path)| -> Result<_, String> {
++                        let id = (first + i) as u32;
++                        if path.file_name() != Some(format!("H{id}.hbp").as_ref()) {
++                            return Err(format!("expected H{id}.hbp"));
++                        }
++                        let bytes = std::fs::read(path).map_err(|e| format!("H{id}: {e}"))?;
++                        let mut counts = Vec::new();
++                        let mut days = Vec::new();
++                        let index = hbp::recharge::Index::scan(&bytes, id, |rows| {
++                            counts.push((
++                                rows.len(),
++                                rows.iter().filter(|d| d.event.is_some()).count(),
++                            ));
++                            if counts.len() == 1 {
++                                days = rows.into_iter().map(convert).collect()
++                            }
++                        })
++                        .map_err(|e| format!("H{id}: {e}"))?;
++                        if index.year_count() != years.len()
++                            || index.first_year != years[0].calendar
++                        {
++                            return Err(format!("H{id} calendar mismatch"));
++                        }
++                        Ok((
++                            Recharge {
++                                shard: RechargeShard {
++                                    index,
++                                    path: path.clone(),
++                                },
++                                days,
++                                digest: Sha256::digest(bytes).into(),
++                            },
++                            counts,
++                        ))
++                    })
++                    .collect::<Vec<_>>()
++            });
++            for result in scanned {
++                let (r, counts) = result?;
++                for (year, (n, events)) in years.iter_mut().zip(counts) {
++                    if n != year.days {
++                        return Err("incomplete pass calendar".into());
++                    }
++                    year.decoded += n * size_of::<Day>()
++                        + events
++                            * (size_of::<Surface>()
++                                + size_of::<Arrivals>()
++                                + size_of::<[f32; 24]>());
++                }
++                admit(&years, mib)?;
++                areas.push(r.shard.index.area_m2 as f32);
++                recharge.push(r);
++            }
++        }
++        let mode = SedimentMode::Hourly;
++        Ok((
++            Self {
++                panels: vec![vec![]; areas.len()],
++                areas,
++                recharge,
++                hills: vec![],
++                pool,
++                mode,
++                years,
++                limit: mib * MIB,
++                batch: 0..0,
++                next_year: 0,
++                dates: 0..0,
++            },
++            mode,
++        ))
++    }
++}
+diff --git a/src/runfile.rs b/src/runfile.rs
+index 9b477e3..f28d428 100644
+--- a/src/runfile.rs
++++ b/src/runfile.rs
+@@ -364,9 +364,16 @@ pub struct ChannelTrace {
+     pub recession: bool,
+ }
+
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct Aquifer {
++    pub initial_storage_mm: f64,
++    pub recession_per_mm_day: f64,
++}
+ #[derive(Deserialize)]
+ #[serde(deny_unknown_fields)]
+ pub struct WatershedInputs {
++    pub aquifer: Option<Aquifer>,
+     pub pass_layout: Option<PassLayout>,
+     pub structure: String,
+     pub channel: String,
+@@ -541,9 +548,25 @@ impl R3Response {
+ impl Watershed {
+     pub fn read(file: &Path) -> Result<Self> {
+         let mut run: Self = read(file, WATERSHED)?;
++        let expected = if run.inputs.aquifer.is_some() {
++            let controls: toml::Value = toml::from_str(&fs::read_to_string(file)?)?;
++            if run.inputs.gwcoeff.is_some()
++                || run.inputs.pass_layout.is_some()
++                || controls
++                    .get("routing")
++                    .and_then(|r| r.get("sediment_mode"))
++                    .is_some()
++                || run.outputs.format != Format::Parquet
++            {
++                return Err("aquifer requires Parquet with no gwcoeff, pass_layout or sediment_mode override".into());
++            }
++            "wepp-forest-watershed-runfile-v2"
++        } else {
++            WATERSHED
++        };
+         check_header(
+             &run.schema,
+-            WATERSHED,
++            expected,
+             &run.run_name,
+             &run.unit_system,
+             run.years,

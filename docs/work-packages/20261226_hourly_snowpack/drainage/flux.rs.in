@@ -1,0 +1,33 @@
+// Scratch experiments only. Freeze both potential rates over one hour.
+// In m, m/h and h. Integrate until either the hour or shared stock ends.
+#[derive(Clone, Copy, PartialEq)]
+enum Trial { Local, Open, Joint, Power, Room }
+
+fn trial() -> Trial {
+    static ARM: std::sync::OnceLock<Trial> = std::sync::OnceLock::new();
+    *ARM.get_or_init(|| match std::fs::read_to_string("trial").unwrap().trim() {
+        "local" => Trial::Local,
+        "open" => Trial::Open,
+        "joint" => Trial::Joint,
+        "power" => Trial::Power,
+        "room" => Trial::Room,
+        _ => panic!("unknown scratch trial"),
+    })
+}
+
+fn lateral_share(l: &Layer, geom: Depth, vertical: Depth) -> Depth {
+    let s = l.st;
+    let limit = l.ul as Depth;
+    let threshold = l.threshold as Depth;
+    // Keep liquid-only conductivity, including on days with ice.
+    let (reserve, wet) = if trial() == Trial::Power {
+        (l.fc as Depth, (s/limit).min(1.).powf(l.hk as Depth))
+    } else {
+        (threshold, ((s-threshold)/(limit-threshold)).clamp(0.,1.))
+    };
+    let mobile = s - reserve;
+    if mobile <= 0. {return 0.;}
+    let side = l.lateral_k as Depth * l.dz as Depth * wet * geom;
+    if side <= 0. {return 0.;}
+    (side * (mobile/(side+vertical)).min(1.)).min(mobile)
+}

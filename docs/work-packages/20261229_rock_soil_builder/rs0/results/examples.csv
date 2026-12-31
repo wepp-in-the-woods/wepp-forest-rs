@@ -1,0 +1,152 @@
+areasymbol,mukey,muname,cokey,compname,compkind,comppct_r,majcompflag,rock_label,rubble_label,horizons,r_cm,restrictions,lithic_cm,r_k,missing_k
+AK615,49315,Aquic Eutrocryepts-Tanacross complex,28165493,Aquic Eutrocryepts,Taxon above family,46,Yes,false,false,3,,,,0,0
+AK615,49315,Aquic Eutrocryepts-Tanacross complex,28165492,Tanacross,Series,44,Yes,false,false,4,,1,,0,0
+AK615,49315,Aquic Eutrocryepts-Tanacross complex,28165491,Typic Cryaquents,Taxon above family,10,No,false,false,2,,,,0,0
+AK615,49334,Mosquito peat,28165587,Mosquito,Series,90,Yes,false,false,3,,1,,0,0
+AK615,49334,Mosquito peat,28165588,Histosols,Taxon above family,5,No,false,false,2,,,,0,0
+AK615,49334,Mosquito peat,28165589,Water,Miscellaneous area,5,No,false,false,,,,,,
+AK615,49335,Riverwash,28165590,Riverwash,Miscellaneous area,95,Yes,false,false,,,,,,
+AK615,49335,Riverwash,28165591,Water,Miscellaneous area,3,No,false,false,,,,,,
+AK615,49335,Riverwash,28165592,Chena,Series,2,No,false,false,2,,,,0,0
+AK615,49342,"Typic Eutrocryepts, sandy substratum, 20 to 45 percent slopes",28165515,Typic Eutrocryepts,Taxon above family,100,Yes,false,false,3,,1,127,0,0
+AK625,49348,"Beales silt loam, nearly level",28210938,Beales,Series,85,Yes,false,false,4,,,,0,0
+AK625,49348,"Beales silt loam, nearly level",28210933,Dotlake,Series,3,No,false,false,5,,1,,0,0
+AK625,49348,"Beales silt loam, nearly level",28210936,Nenana,Series,3,No,false,false,4,,,,0,0
+AK625,49348,"Beales silt loam, nearly level",28210939,Tanacross,Series,3,No,false,false,5,,,,0,0
+AK625,49348,"Beales silt loam, nearly level",28210934,Toklat,Series,2,No,false,false,5,,2,,0,0
+AK625,49348,"Beales silt loam, nearly level",28210935,Teklanika,Series,2,No,false,false,3,,,,0,0
+AK625,49348,"Beales silt loam, nearly level",28210937,Volkmar,Series,2,No,false,false,4,,,,0,0
+AK631,49384,"Chuit-Nakochna-Rubble land complex, 7 to 45 percent slopes",28233738,Chuit,Series,31,Yes,false,false,4,,,,0,0
+AK631,49384,"Chuit-Nakochna-Rubble land complex, 7 to 45 percent slopes",28233739,Nakochna,Series,29,Yes,false,false,4,,1,48,0,0
+AK631,49384,"Chuit-Nakochna-Rubble land complex, 7 to 45 percent slopes",28233737,Rubble land,Miscellaneous area,25,Yes,false,true,,,,,,
+AK631,49384,"Chuit-Nakochna-Rubble land complex, 7 to 45 percent slopes",28233735,Histosols,Taxon above family,8,No,false,false,2,,,,0,0
+AK631,49384,"Chuit-Nakochna-Rubble land complex, 7 to 45 percent slopes",28233736,Rock outcrop,Miscellaneous area,7,No,true,false,,,,,,
+AK645,49454,"Ulloa gravelly loam, 5 to 35 percent slopes",28434642,Ulloa,Series,85,Yes,false,false,5,,1,127,0,1
+AK645,49454,"Ulloa gravelly loam, 5 to 35 percent slopes",28434640,Mitkof,Series,10,No,false,false,3,,,,0,0
+AK645,49454,"Ulloa gravelly loam, 5 to 35 percent slopes",28434641,Kwatahein,Series,5,No,false,false,3,,,,0,0
+AK645,49455,"Ulloa-Sarkar complex, 35 to 75 percent slopes",28434645,Ulloa,Series,55,Yes,false,false,5,,1,127,0,1
+AK645,49455,"Ulloa-Sarkar complex, 35 to 75 percent slopes",28434646,Sarkar,Series,35,Yes,false,false,5,,1,36,0,1
+AK645,49455,"Ulloa-Sarkar complex, 35 to 75 percent slopes",28434647,Kwatahein,Series,4,No,false,false,3,,,,0,0
+AK645,49455,"Ulloa-Sarkar complex, 35 to 75 percent slopes",28434643,Mitkof,Series,3,No,false,false,3,,,,0,0
+AK645,49455,"Ulloa-Sarkar complex, 35 to 75 percent slopes",28434644,McGilvery,Series,3,No,false,false,3,,1,31,0,1
+AK645,49482,"Lithic Humicryods, 5 to 35 percent slopes",28434749,Lithic Humicryods,Taxon above family,85,Yes,false,false,3,,1,33,0,1
+AK645,49482,"Lithic Humicryods, 5 to 35 percent slopes",28434750,Typic Humicryods,Taxon above family,10,No,false,false,4,,,,0,0
+AK645,49482,"Lithic Humicryods, 5 to 35 percent slopes",28434751,Aquepts,Taxon above family,5,No,false,false,1,,,,0,0
+AK644,49624,"Remedios silt loam, 5 to 35 percent slopes",28429678,Remedios,Series,85,Yes,false,false,5,71,1,71,1,0
+AK644,49624,"Remedios silt loam, 5 to 35 percent slopes",28429679,Karta,Series,5,No,false,false,6,,1,,0,0
+AK644,49624,"Remedios silt loam, 5 to 35 percent slopes",28429680,Maybeso,Series,5,No,false,false,3,,,,0,0
+AK644,49624,"Remedios silt loam, 5 to 35 percent slopes",28429681,Wadleigh,Series,5,No,false,false,4,,1,,0,0
+AK644,49776,"Typic Humicryods and Lithic Humicryods, 0 to 35 percent slopes",28430410,Typic Humicryods,Taxon above family,46,Yes,false,false,5,114,1,114,1,0
+AK644,49776,"Typic Humicryods and Lithic Humicryods, 0 to 35 percent slopes",28430411,Lithic Humicryods,Taxon above family,44,Yes,false,false,5,69,1,61,1,0
+AK644,49776,"Typic Humicryods and Lithic Humicryods, 0 to 35 percent slopes",28430408,Meares,Series,5,No,false,false,5,,1,,0,0
+AK644,49776,"Typic Humicryods and Lithic Humicryods, 0 to 35 percent slopes",28430409,McGilvery,Series,5,No,false,false,3,38,1,38,1,0
+AK646,50115,"Kina-Chichagof association, 6 to 35 percent slopes",28477322,Kina,Series,55,Yes,false,false,3,,,,0,0
+AK646,50115,"Kina-Chichagof association, 6 to 35 percent slopes",28477320,Chichagof,Series,25,Yes,false,false,4,,,,0,0
+AK646,50115,"Kina-Chichagof association, 6 to 35 percent slopes",28477323,Baranof,Series,10,No,false,false,5,,,,0,0
+AK646,50115,"Kina-Chichagof association, 6 to 35 percent slopes",28477321,Kushneahin,Series,5,No,false,false,2,,,,0,0
+AK646,50161,"Histic Cryaquepts-Lithic Haplocryods-Rock outcrop complex, 5 to 120 percent slopes",28477447,Histic Cryaquepts,Taxon above family,31,Yes,false,false,4,,,,0,0
+AK646,50161,"Histic Cryaquepts-Lithic Haplocryods-Rock outcrop complex, 5 to 120 percent slopes",28477448,Lithic Haplocryods,Taxon above family,30,Yes,false,false,4,18,1,18,1,0
+AK646,50161,"Histic Cryaquepts-Lithic Haplocryods-Rock outcrop complex, 5 to 120 percent slopes",28477449,Rock outcrop,Miscellaneous area,29,Yes,true,false,1,0,1,0,1,0
+AK646,50161,"Histic Cryaquepts-Lithic Haplocryods-Rock outcrop complex, 5 to 120 percent slopes",28477450,McGilvery,Series,10,No,false,false,3,38,1,38,1,0
+AK600,50258,"Disappoint very cobbly mucky silt loam, 0 to 12 percent",28144467,Disappoint,Series,90,Yes,false,false,4,,1,,0,0
+AK600,50258,"Disappoint very cobbly mucky silt loam, 0 to 12 percent",28144468,Histosol soils in depressions,Taxon above family,4,No,false,false,2,,,,0,1
+AK600,50258,"Disappoint very cobbly mucky silt loam, 0 to 12 percent",28144469,Steeper soils,Taxon above family,4,No,false,false,4,,,,0,0
+AK600,50258,"Disappoint very cobbly mucky silt loam, 0 to 12 percent",28144466,Well drained soils,Taxon above family,2,No,false,false,4,,,,0,0
+AK649,50602,"Cobblank, cool-Rock outcrop complex, 0 to 30 percent slopes",28239249,Cobblank,Series,70,Yes,false,false,5,,1,49,0,0
+AK649,50602,"Cobblank, cool-Rock outcrop complex, 0 to 30 percent slopes",28239250,Rock outcrop,Miscellaneous area,20,Yes,true,false,1,0,,,0,1
+AK649,50602,"Cobblank, cool-Rock outcrop complex, 0 to 30 percent slopes",28239251,Cryaquepts,Taxon above family,5,No,false,false,3,,,,0,0
+AK649,50602,"Cobblank, cool-Rock outcrop complex, 0 to 30 percent slopes",28239252,Steeper soils,Taxon above family,5,No,false,false,5,,1,49,0,0
+AK651,50958,Alpine Diorite Mountains with Discontinuous Permafrost,28240982,Alpine-dwarf scrub gravelly diorite colluvial slopes,Family,40,Yes,false,false,4,,,,0,0
+AK651,50958,Alpine Diorite Mountains with Discontinuous Permafrost,28240983,Alpine-dwarf scrub gravelly diorite fans,Family,25,Yes,false,false,4,,1,,0,0
+AK651,50958,Alpine Diorite Mountains with Discontinuous Permafrost,28240984,Alpine-scrub gravelly diorite till slopes,Family,15,Yes,false,false,4,,1,,0,0
+AK651,50958,Alpine Diorite Mountains with Discontinuous Permafrost,28240880,Interior-nonvegetated rock outcrop,Miscellaneous area,10,No,false,false,1,0,1,0,1,0
+AK651,50958,Alpine Diorite Mountains with Discontinuous Permafrost,28240881,Subalpine-scrub-meadow mosaic gravelly till swales,Taxon above family,5,No,false,false,4,,1,,0,0
+AK651,50958,Alpine Diorite Mountains with Discontinuous Permafrost,28240882,Alpine-scrub-meadow mosaic gravelly diorite swales,Taxon above family,5,No,false,false,4,,1,,0,0
+AK651,50977,"Boreal Terraces with Continuous Permafrost, Very Wet",28240820,Boreal-taiga/tussock silty terraces,Family,70,Yes,false,false,3,,1,,0,0
+AK651,50977,"Boreal Terraces with Continuous Permafrost, Very Wet",28240819,Boreal-taiga peat plateaus,Family,15,Yes,false,false,2,,1,,0,0
+AK651,50977,"Boreal Terraces with Continuous Permafrost, Very Wet",28240818,Boreal-taiga loamy terraces,Family,10,No,false,false,5,,2,,0,0
+AK651,50977,"Boreal Terraces with Continuous Permafrost, Very Wet",28240817,Boreal-loamy wet meadows,Taxon above family,3,No,false,false,3,,1,,0,0
+AK651,50977,"Boreal Terraces with Continuous Permafrost, Very Wet",28240816,Boreal-bog organic depressions,Family,2,No,false,false,3,,,,0,0
+AZ623,52232,"Berzatic family-Rock outcrop-Goblin complex, 35 to 70 percent slopes",28056185,Berzatic family,Family,50,Yes,false,false,3,,1,15,0,0
+AZ623,52232,"Berzatic family-Rock outcrop-Goblin complex, 35 to 70 percent slopes",28056188,Rock outcrop,Miscellaneous area,30,Yes,true,false,,,1,0,,
+AZ623,52232,"Berzatic family-Rock outcrop-Goblin complex, 35 to 70 percent slopes",28056186,Unnamed soils,,10,No,false,false,,,,,,
+AZ623,52232,"Berzatic family-Rock outcrop-Goblin complex, 35 to 70 percent slopes",28056187,Goblin,Series,10,Yes,false,false,3,,1,,0,0
+AZ653,53441,Dumps-Pits association,28520193,Dumps,Miscellaneous area,51,Yes,false,false,,,,,,
+AZ653,53441,Dumps-Pits association,28520194,Pits,Miscellaneous area,49,Yes,false,false,,,1,0,,
+UT633,55337,"Cahona fine sandy loam, 2 to 8 percent slopes",29170786,Cahona,Series,70,Yes,false,false,3,,,,0,0
+UT633,55337,"Cahona fine sandy loam, 2 to 8 percent slopes",29170785,Begay,Series,10,No,false,false,,,,,,
+UT633,55337,"Cahona fine sandy loam, 2 to 8 percent slopes",29170787,Shalako,Series,10,No,false,false,,,,,,
+UT633,55337,"Cahona fine sandy loam, 2 to 8 percent slopes",29170788,Hagerman,Series,10,No,false,false,,,,,,
+UT633,55370,"Meredith stony loam, 20 to 70 percent slopes",29170935,Meredith,Series,70,Yes,false,false,3,,,,0,0
+UT633,55370,"Meredith stony loam, 20 to 70 percent slopes",29170937,Rubble land,Miscellaneous area,15,No,false,true,,,,,,
+UT633,55370,"Meredith stony loam, 20 to 70 percent slopes",29170936,Leighcan,Series,10,No,false,false,,,,,,
+UT633,55370,"Meredith stony loam, 20 to 70 percent slopes",29170938,Broad Canyon,Series,5,No,false,false,,,,,,
+NM600,55629,Badland,28897819,Badland,Miscellaneous area,85,Yes,false,false,1,0,1,,1,0
+NM600,55629,Badland,28897817,Kim,Series,8,No,false,false,2,,,,0,0
+NM600,55629,Badland,28897818,Shingle,Series,7,No,false,false,3,,1,,0,1
+NM612,55760,Agustin fine sandy loam,28798853,Agustin,Series,90,Yes,false,false,2,,,,0,0
+NM612,55760,Agustin fine sandy loam,28798852,Tres Hermanos,Series,4,No,false,false,3,,,,0,0
+NM612,55760,Agustin fine sandy loam,28798850,Pajarito,Series,3,No,false,false,3,,,,0,0
+NM612,55760,Agustin fine sandy loam,28798851,Adelino,Series,3,No,false,false,3,,,,0,0
+NM650,56182,"Stout-Rock outcrop-Carjo complex, 5 to 20 percent slopes",28897208,Stout,Series,40,Yes,false,false,3,36,1,36,1,0
+NM650,56182,"Stout-Rock outcrop-Carjo complex, 5 to 20 percent slopes",28897206,Rock outcrop,Miscellaneous area,20,Yes,true,false,1,0,1,0,1,0
+NM650,56182,"Stout-Rock outcrop-Carjo complex, 5 to 20 percent slopes",28897207,Carjo,Series,20,Yes,false,false,4,97,1,97,1,0
+NM650,56182,"Stout-Rock outcrop-Carjo complex, 5 to 20 percent slopes",28897204,Hogg,Series,10,No,false,false,2,,,,0,0
+NM650,56182,"Stout-Rock outcrop-Carjo complex, 5 to 20 percent slopes",28897205,Topetaul,Series,10,No,false,false,4,,,,0,0
+NM698,57502,Miscellaneous water,28898220,Water,Miscellaneous area,85,Yes,false,false,,,,,,
+NM698,57502,Miscellaneous water,28898219,Embankments,Miscellaneous area,,No,false,false,,,,,,
+OR610,61718,Rubble land,28155813,Rubble land,Miscellaneous area,100,Yes,false,true,1,,,,0,1
+OR051,61825,"Aschoff cobbly loam, 30 to 60 percent slopes",28066755,Aschoff,Series,80,Yes,false,false,4,,,,0,0
+OR051,61825,"Aschoff cobbly loam, 30 to 60 percent slopes",28066748,"Aschoff20-60"" deep",Series,5,No,false,false,3,,1,76,0,1
+OR051,61825,"Aschoff cobbly loam, 30 to 60 percent slopes",28066749,Bull Run,Series,4,No,false,false,2,,,,0,0
+OR051,61825,"Aschoff cobbly loam, 30 to 60 percent slopes",28066750,Wahkeena,Series,4,No,false,false,2,,,,0,0
+OR051,61825,"Aschoff cobbly loam, 30 to 60 percent slopes",28066751,Zygore,Series,3,No,false,false,3,,,,0,0
+OR051,61825,"Aschoff cobbly loam, 30 to 60 percent slopes",28066752,Rock outcrop,Miscellaneous area,2,No,true,false,1,0,1,0,0,1
+OR051,61825,"Aschoff cobbly loam, 30 to 60 percent slopes",28066753,Aschoff <30%,Series,1,No,false,false,2,,,,0,0
+OR051,61825,"Aschoff cobbly loam, 30 to 60 percent slopes",28066754,Aschoff >60%,Series,1,No,false,false,2,,,,0,0
+OR051,61829,"Rock outcrop-Rubble land complex, very steep",28066776,Rock outcrop,Miscellaneous area,55,Yes,true,false,1,0,1,0,0,1
+OR051,61829,"Rock outcrop-Rubble land complex, very steep",28066777,Rubble land,Miscellaneous area,30,Yes,false,true,1,,,,0,1
+OR051,61829,"Rock outcrop-Rubble land complex, very steep",28066775,Aschoff,Series,4,No,false,false,2,,,,0,0
+OR051,61829,"Rock outcrop-Rubble land complex, very steep",28066770,Divers,Series,3,No,false,false,2,,,,0,0
+OR051,61829,"Rock outcrop-Rubble land complex, very steep",28066771,Kinzel,Series,3,No,false,false,2,,,,0,0
+OR051,61829,"Rock outcrop-Rubble land complex, very steep",28066772,Lastance,Series,2,No,false,false,2,,,,0,0
+OR051,61829,"Rock outcrop-Rubble land complex, very steep",28066773,Talapus,Series,2,No,false,false,2,,,,0,0
+OR051,61829,"Rock outcrop-Rubble land complex, very steep",28066774,Wahkeena,Series,1,No,false,false,2,,,,0,0
+OR051,61859,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",28066940,Zygore,Series,55,Yes,false,false,4,,,,0,0
+OR051,61859,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",28066941,Rock outcrop,Miscellaneous area,25,Yes,true,false,1,0,1,0,0,1
+OR051,61859,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",28066936,Aschoff,Series,8,No,false,false,2,,,,0,0
+OR051,61859,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",28066937,Rubble land,Miscellaneous area,6,No,false,true,1,,1,102,0,1
+OR051,61859,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",28066938,Zygore 30-60%,Series,4,No,false,false,3,,,,0,0
+OR051,61859,"Zygore-Rock outcrop complex, 60 to 90 percent slopes",28066939,"Zygore 20-60"" deep",Series,2,No,false,false,3,,,,0,0
+WA749,75961,"Vitrandic Dystrocryepts, 5 to 35 percent slopes",29064859,Vitrandic Dystrocryepts,Taxon above family,85,Yes,false,false,5,79,1,78,0,1
+WA749,75961,"Vitrandic Dystrocryepts, 5 to 35 percent slopes",29064856,Rock outcrop,Miscellaneous area,5,No,true,false,1,0,1,0,0,1
+WA749,75961,"Vitrandic Dystrocryepts, 5 to 35 percent slopes",29064857,Andic Dystrocryepts,Taxon above family,5,No,false,false,5,114,1,,0,1
+WA749,75961,"Vitrandic Dystrocryepts, 5 to 35 percent slopes",29064858,Lithic Dystrocryepts,Taxon above family,5,No,false,false,,,,,,
+NC149,111081,"Edneyville-Chestnut complex, escarpment, 50 to 95 percent slopes, stony",28012086,Edneyville,Series,58,Yes,false,false,3,,,,0,0
+NC149,111081,"Edneyville-Chestnut complex, escarpment, 50 to 95 percent slopes, stony",28012087,Chestnut,Series,31,Yes,false,false,3,,1,,0,0
+NC149,111081,"Edneyville-Chestnut complex, escarpment, 50 to 95 percent slopes, stony",28012084,Cleveland,Series,6,No,false,false,3,43,1,43,1,0
+NC149,111081,"Edneyville-Chestnut complex, escarpment, 50 to 95 percent slopes, stony",28012085,Greenlee,Series,5,No,false,false,3,,,,0,0
+NC149,111081,"Edneyville-Chestnut complex, escarpment, 50 to 95 percent slopes, stony",28012083,Rock outcrop,Miscellaneous area,0,No,true,false,,,1,0,,
+OH049,166412,"Rarden silt loam, 20 to 50 percent slopes, eroded",28151018,Rarden,Series,100,Yes,false,false,3,,1,,0,0
+OH049,166412,"Rarden silt loam, 20 to 50 percent slopes, eroded",28151019,well drained soils with sandstone bedrock at 20 to 40 inches,,,No,false,false,,,,,,
+OH049,166412,"Rarden silt loam, 20 to 50 percent slopes, eroded",28151020,shale bedrock within a depth of 20 inches,,,No,false,false,,,,,,
+OH049,166412,"Rarden silt loam, 20 to 50 percent slopes, eroded",28151021,better drained soils,,,No,false,false,,,,,,
+MA001,276559,Water,28679541,Water,Miscellaneous area,100,Yes,false,false,1,,,,0,1
+RI600,286244,"Lippitt gravelly sandy loam, very rocky, 3 to 15 percent slopes",29230941,Lippitt,Series,85,Yes,false,false,5,183,2,66,1,0
+RI600,286244,"Lippitt gravelly sandy loam, very rocky, 3 to 15 percent slopes",29230939,Rock outcrop,Miscellaneous area,7,No,true,false,1,0,1,0,1,0
+RI600,286244,"Lippitt gravelly sandy loam, very rocky, 3 to 15 percent slopes",29230935,Canton,Series,2,No,false,false,6,,,,0,0
+RI600,286244,"Lippitt gravelly sandy loam, very rocky, 3 to 15 percent slopes",29230937,Gloucester,Series,2,No,false,false,5,,,,0,0
+RI600,286244,"Lippitt gravelly sandy loam, very rocky, 3 to 15 percent slopes",29230940,Sutton,Series,2,No,false,false,6,,,,0,0
+RI600,286244,"Lippitt gravelly sandy loam, very rocky, 3 to 15 percent slopes",29230936,Charlton,Series,1,No,false,false,5,,,,0,0
+RI600,286244,"Lippitt gravelly sandy loam, very rocky, 3 to 15 percent slopes",29230938,Narragansett,Series,1,No,false,false,5,,,,0,0
+CA719,464804,Rubble land-Rock outcrop complex,28256906,Rubble land,Miscellaneous area,60,Yes,false,true,,,,,,
+CA719,464804,Rubble land-Rock outcrop complex,28256907,Rock outcrop,Miscellaneous area,30,Yes,true,false,,,,,,
+CA693,1652136,"Rock outcrop, volcanic",28362193,Rock outcrop,Miscellaneous area,90,Yes,true,false,1,0,1,0,0,1
+CA693,1652136,"Rock outcrop, volcanic",28362188,Rubble land,Miscellaneous area,2,No,false,true,,,,,,
+CA693,1652136,"Rock outcrop, volcanic",28362189,Lithnip,Series,2,No,false,false,3,,1,13,0,0
+CA693,1652136,"Rock outcrop, volcanic",28362190,Meiss,Series,2,No,false,false,3,33,1,33,1,0
+CA693,1652136,"Rock outcrop, volcanic",28362191,Melody,Series,2,No,false,false,5,38,1,38,1,0
+CA693,1652136,"Rock outcrop, volcanic",28362192,Glenalpine,Series,2,No,false,false,4,,1,,0,0
+OR635,1689919,"Lithic Haploxerolls-Lava flows complex, dry, 2 to 15 percent slopes",28373016,Lithic Haploxerolls,Taxon above family,50,Yes,false,false,3,28,1,28,0,1
+OR635,1689919,"Lithic Haploxerolls-Lava flows complex, dry, 2 to 15 percent slopes",28373017,Lava flows,Miscellaneous area,45,Yes,false,false,1,0,1,0,0,1
+OR635,1689919,"Lithic Haploxerolls-Lava flows complex, dry, 2 to 15 percent slopes",28373018,Rock outcrop,Miscellaneous area,5,No,true,false,,,1,0,,

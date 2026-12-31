@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="28 Dec 2026 · D7b Cedar and Blackwood · REGOLITH 0a3e2a4f with scratch grid-reader correction · Forest-RS ae3db413 · static soil capacity, no simulation period">
+<title>How much water could the soil hold? | Cedar and Blackwood</title>
+<style>
+__CSS__
+[hidden]{display:none!important}.maps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+canvas{width:100%;cursor:crosshair;display:block;background:#f2f6f6;border-radius:5px}
+.scale{display:flex;justify-content:space-between;color:#37565b;font-size:12px;padding-top:3px}
+.ramp{height:8px;margin-top:8px;border-radius:3px}.row label{flex:1 1 auto}
+#detail{margin-top:14px}.note{max-width:105ch} .metrics b{font-size:24px}
+#lead{border-left:4px solid var(--pine);padding-left:14px;max-width:102ch}
+#inspect{grid-template-columns:1fr 1.5fr;align-items:center}
+#compare button{min-width:72px}
+#bars{display:grid;gap:6px;font-size:12px}.bin{display:grid;grid-template-columns:66px auto 108px;align-items:center;gap:10px}.bin i{display:block;height:8px}
+.bin div{background:#f2f6f5}.bin span:last-child{text-align:right}
+@media(max-width:780px){.maps,#inspect{grid-template-columns:1fr}.box{padding:12px}.metrics b{font-size:19px}.toc .wrap{gap:10px;font-size:13px}th,td{padding:7px 6px}.row label{min-width:0}.bin{gap:4px}}
+</style></head><body>
+<header><div class="wrap">
+<div class="kicker">WEPP Forest &nbsp; / &nbsp; D7b &nbsp; / &nbsp; Cedar Creek · Blackwood Creek</div>
+<h1>How much water could the soil hold?</h1>
+<p>Does terrain suggest shallower soils that might help explain Cedar’s rapid autumn floods? Compare mapped survey depths with three REGOLITH estimates across 4,239 overland flow elements (OFEs).</p>
+<p>28 December 2026 · Static experiment · Forest-RS ae3db413 · REGOLITH 0a3e2a4f with grid-reader correction</p>
+<a href="../../package.md">Work package</a> · <a href="README.md">Findings and methods</a> · <a href="../factorial/cedar.html">Cedar flood study</a>
+</div></header>
+<nav class="toc" aria-label="Sections"><div class="wrap"><a href="#estimate">Depth</a><a href="#maps">OFE maps</a><a href="#storage">Capacity</a><a href="#sensitivity">Assumptions</a><a href="#method">Methods</a></div></nav>
+<main><p id="loading" role="status">Opening embedded results…</p><div hidden id="content">
+<section id="estimate"><h2><span>01</span>Does the survey miss shallow soils?</h2>
+<p>The slope and curvature estimate puts Cedar’s average depth within 3 cm of the survey, but individual OFEs can be much shallower or deeper. In Blackwood it more than doubles mean survey depth. At the 1.8 m limit, Blackwood gains <strong>329.2 mm</strong> of drainable capacity if the deepest layer continues. Keeping profiles with mapped restrictions from getting deeper changes that to a <strong>loss of 11.1 mm</strong>.</p>
+<div class="box"><div class="row">
+<label>Watershed<select id="basin"><option value="cedar">Cedar Creek, OR</option><option value="blackwood">Blackwood Creek, CA</option></select></label>
+<label>REGOLITH estimate<select id="model"><option value="CESD">CESD · Slope and curvature</option><option value="ESD">ESD · Slope only</option><option value="NASD">NASD · Transport sensitivity</option></select></label>
+<label>Depth assigned to each OFE<select id="policy"><option value="limit">Mean, then limit to 1.8 m</option><option value="survey">Keep mapped restrictions</option><option value="full">Full mean, extend last layer</option><option value="cut">Shorten only, no extension</option><option value="pixel">Limit pixels to 1.8 m, then average</option></select></label>
+</div><p id="choice" class="note"></p></div>
+<div class="metrics" id="stats"></div>
+<p id="lead" aria-live="polite"></p>
+<div class="box"><h3>Where does the hillslope area fall?</h3>
+<div class="key"><strong style="color:#43536c">■ SSURGO profile bottom</strong><strong style="color:#007665">■ REGOLITH mean per OFE, before limits</strong></div>
+<div id="bars"></div><p class="note" id="dist"></p></div>
+</section>
+<section id="maps"><h2><span>02</span>Where would storage change?</h2>
+<p id="extent"></p>
+<div class="box"><div class="maps">
+<div><h3>SSURGO depth · m</h3><canvas id="soil" aria-label="Survey depths by OFE"></canvas></div>
+<div><h3 id="prediction"></h3><canvas id="terrain" aria-label="Terrain depths by OFE"></canvas></div>
+<div><h3 id="diff"></h3><canvas id="change" aria-label="Change in selected capacity by OFE"></canvas></div>
+</div>
+<div class="row"><label>Second map<select id="which"><option value="raw">Raw OFE estimate</option><option value="used">Assigned depth</option></select></label>
+<label>Change from D6<select id="metric"><option value="5">Drainable capacity</option><option value="4">Plant-available capacity</option><option value="6">Capacity above wilting</option><option value="3">Upper water limit</option><option value="2">Field capacity</option></select></label></div>
+<p class="note">Click a map or choose a hillslope and OFE. The ring locates a cell of the selected OFE. Change always uses the assigned depth. Colors saturate at the ends of each scale.</p>
+<div class="grid" id="inspect"><div>
+<div class="row"><label>WEPP hillslope<select id="hill"></select></label><label>OFE<select id="ofe"></select></label></div>
+<p id="info" aria-live="polite"></p></div><div class="scroller" id="detail"></div></div>
+<button class="hot" id="download">Download all OFEs · CSV</button> <span class="note">Current basin, estimate and assignment</span>
+</div></section>
+<section id="storage"><h2><span>03</span>How much capacity would change?</h2>
+<p>Drainable capacity is the space between field capacity and the modeled upper water limit. Plant-available capacity spans wilting point to field capacity. Together they give the modeled water capacity above wilting. Actual space before a storm also depends on liquid water and ice already present.</p>
+<div class="box"><h3 id="budgetTitle"></h3><div class="scroller" id="budget"></div><p id="loss" class="note"></p></div>
+</section>
+<section id="sensitivity"><h2><span>04</span>How much depends on the assumptions?</h2>
+<p>All three estimates use example coefficients from North Charlotte Creek, Oregon. Select a row to compare the spatial pattern. The first table keeps the depth assignment fixed. The second keeps the REGOLITH equation fixed.</p>
+<div class="box"><h3 id="modelTitle"></h3><div class="scroller" id="compare"></div>
+<h3 id="depthTitle" style="margin-top:22px"></h3><div class="scroller" id="limits"></div>
+<p id="scaleNote"></p><button id="summaries">Download both basins · CSV</button></div>
+</section>
+<section id="method"><h2><span>05</span>What can we infer about floods?</h2>
+<p>In Cedar, averaging first lets deep hollows offset shallow ridges in the same OFE. Applying the 1.8 m limit to each pixel first removes much of that compensation. This large difference makes the location and connectivity of shallow ground worth checking against independent field data. The survey and REGOLITH alone cannot establish an October runoff mechanism.</p>
+<p>In Blackwood, 88.8% of the modeled area has a survey restriction. Extending those profiles contributes 340.2 mm of the apparent gain under CESD with the 1.8 m limit. The survey flag identifies a restriction type. It does not establish an impermeable contact at that exact depth. Check the depth to that contact and whether water can enter it before interpreting a gain as real storage.</p>
+<div class="box"><h3>Three terrain estimates</h3>
+<p><strong>CESD</strong> assigns a depth of 0.5 × exp(−0.01θ) m on divergent or zero-curvature cells and 3.5 × exp(−0.01θ) m on convergent cells. θ is slope in degrees. The abrupt switch creates two distinct depth groups. <strong>ESD</strong> uses 2 × exp(−0.01θ) m throughout. Both set 0.1 m below 0.1° and zero above 55°.</p>
+<p><strong>Modified NASD</strong> uses the divergence of a transport estimate derived from slope and upslope cell count. Almost every pixel returns 0.1 m with these settings. Treat it as a failed transfer of example parameters. No model was fitted to local soil measurements.</p>
+<h3>What the comparison holds fixed</h3>
+<p>The last retained SSURGO horizon marks the end of a description. It need not mark bedrock. D6 stops at 1.8 m, affecting 176 Blackwood OFEs. For each alternative depth, we sum the existing layer properties over the retained thickness and continue the bottom layer wherever necessary. These are static model limits, with no soil changes or hydrologic simulation.</p>
+<p>REGOLITH’s example limits steep channel alluvium to 0.5 m above 2 km² of contributing area. A type mismatch corrupted that threshold on this build. A scratch-only correction restored the input value. No mapped OFE pixel reaches it. Independent calculations checked all six output grids.</p>
+<p class="note">Baum, R. L., Bedinger, E. C., &amp; Tello, M. J. (2021). <a href="https://doi.org/10.5066/P9U2RDWJ">REGOLITH</a>. U.S. Geological Survey. <a href="https://github.com/rogerlew/usgs-regolith/tree/0a3e2a4f4fe06115c167cd59ba8332817777bc1e">Source revision</a> · <a href="README.md">Equations, verification and replay</a></p>
+</div></section></div></main>
+<script id="payload" type="application/octet-stream">__DATA__</script>
+<script>__JS__</script></body></html>
