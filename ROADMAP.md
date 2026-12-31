@@ -8,8 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Before R13 scoring | [Agree on the erosion control and Blackwood protection margins](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify) for the [verified private pair](docs/work-packages/20261229_rock_outcrop/r12_refresh/README.md). | Freeze the matched historical inputs, comparison metrics and physical limits before scoring. |
-| R13 and R15 | [Protect Blackwood, then publish the synthesis](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Check historical forcing first, then climate options. Operator reviews adoption. R14 independent basins remain follow-on work. |
+| Before R13 scoring | Agree the [erosion control and protection margins](docs/work-packages/20261229_rock_outcrop/r13/plan.md). | Compare the revised profiles and frozen erosion lookup against the [verified 1980–2025 reference](docs/work-packages/20261229_rock_outcrop/r13/README.md). |
+| R13 climate integration | Resolve [Daymet solar overflow](docs/work-packages/20261229_rock_outcrop/r13/README.md#why-three-daymet-pairs-failed) in CLIGEN. | Repeat both profiles on 549, 581 and 591 with an approved build. Cross the four hills with both modes. |
+| After R13 | [R15 synthesis and operator review](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Decide adoption. R14 independent basins remain follow-on work. |
 
 **Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.
 

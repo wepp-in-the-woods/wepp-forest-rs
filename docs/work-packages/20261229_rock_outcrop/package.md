@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**30 December 2026 · Cedar closed · Private Forest refresh verified · R13 pending**
+**30 December 2026 · Cedar closed · R13 historical reference verified · Protection decision pending**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -82,7 +82,9 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **[Private Forest refresh](r12_refresh/README.md)** · [Pins](r12_refresh/inventory.json) · [Reproduction and rollback](r12_refresh/methods.md). The four private services now use Forest-RS `5c7f9717` with WEPPpy `d84c01172` on `feat/r10-disturbed-oss`. Both affected hills reproduced all 40 R12 files. The daily and hourly gridMET projects retained their water and sediment results through rollback and restoration. The [operator workflow](https://github.com/rogerlew/wepppy/blob/5c60cd34e528bb6eeb3400fe67fd49f4c22a942f/docs/work-packages/20261226_forest_rs_soils/artifacts/r11.md) still requires prepared sources and a private queue submission. Authenticated API and Browse checks passed. Interactive sign-in remains unverified because of CAPTCHA. Shared services remain unchanged.
 
-**Next action** — Agree on the erosion control and physical Blackwood margins before R13 scoring. Treat the [hill 24 deposition limit](r12a/methods.md#water-experiment) separately before fitting mapped sediment. Check hillslope supply before channel calibration. Fully exposed transport and independent basins remain follow-on work.
+**[R13 · Blackwood control and climate verification](r13/README.md)** · [Methods](r13/methods.md) · [Review proposal](r13/plan.md). The refreshed Forest replay matched all 601 GW8 hill passes and all 17 watershed Parquet files from 1980 through 2025. Preserve source anisotropy through the artificial 200 mm split. A zone override would change 635 isotropic splits on the new profiles. The installed CLIGEN passed nine of twelve real weather pairs. Daymet solar overflow on hills 549, 581 and 591 blocked both profiles. A wider text field worked in scratch. Keep these three experimental pairs separate.
+
+**Next action** — Agree on the [erosion control and physical Blackwood margins](r13/plan.md) before R13 scoring. Resolve the [CLIGEN text projection](r13/README.md#why-three-daymet-pairs-failed) and repeat the affected pairs before release. Treat the [hill 24 deposition limit](r12a/methods.md#water-experiment) separately before fitting mapped sediment. Check hillslope supply before channel calibration. Fully exposed transport and independent basins remain follow-on work.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -238,7 +240,7 @@ Use **Forest** as the validation deployment. Confirm the serving host, environme
 | [R12a · Cedar hydraulics and sediment tracing](r12a/README.md) | Compare mapped and uniform bottom conductivity, then trace previously stored material in R12. | Review the water-only exception on hill 24 and the evidence for multiyear storage. |
 | [R12b · Cedar conductivity and discharge](r12b/README.md) | Separate mean conductivity from its spatial distribution over the same 24 years. | Retain the uniform comparison for water and the map for spatial sensitivity. Cedar hydraulic investigation closed. [Anisotropy results](r12b/anisotropy/README.md) remain experimental. |
 | [Private refresh](r12_refresh/README.md) | Install the R12 correction in both Forest roles. | Matched Cedar 741 and 822, both queued climate choices, access and rollback. |
-| R13 | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
+| [R13 · Reference verified, comparison pending](r13/README.md) | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
 | R14 · Follow-on | Test independent rocky terrain and a low-exposure control after this campaign. This does not block R15. | Prefer a basin with independent outcrop mapping, observed floods and sediment data. Distinguish input uncertainty, treatment response and transferability. |
 | R15 | Publish the deployment receipt, scientific synthesis, regression matrix, exceptions, release compatibility and rollback instructions. | Operator decides adoption, defaults and wider rollout. Keep unresolved mechanisms and new calibration outside this campaign. |
 
