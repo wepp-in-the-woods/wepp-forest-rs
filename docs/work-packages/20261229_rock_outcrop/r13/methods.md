@@ -2,6 +2,8 @@
 
 30 December 2026 · [Findings](README.md) · [Approved protection protocol](plan.md) · [Private runtime](../r12_refresh/README.md)
 
+These commands reproduce the historical failures. Use the [correction replay](corrections/README.md#reproduction) for the later builds.
+
 ## Inputs
 
 This manual replay uses the Forest development archives. Run from the repository root with Git LFS content, the [project Python](../../../python.md) and the verified [R12 private runtime](../r12_refresh/methods.md). The installation and survey cache stay fixed. The application operates on prepared weather. The tests exercise its generator and recharge publisher directly in isolated containers. They do not test an interactive Builder session. The worker receives only the soil job in a new private staging directory. Use a fresh scratch output directory.

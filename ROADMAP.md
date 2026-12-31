@@ -8,9 +8,8 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| R13 protection hold | Trace the [negative ice on hill 333](docs/work-packages/20261229_rock_outcrop/r13/README.md#physical-checks-and-one-exception). Review [Blackwood annual discharge and flood flags](docs/work-packages/20261229_rock_outcrop/r13/blackwood.html). | Account for the stock failure and decide whether to isolate upper conductivity on otherwise identical revised profiles. |
-| R13 climate integration | Resolve [Daymet solar overflow](docs/work-packages/20261229_rock_outcrop/r13/README.md#why-three-daymet-pairs-failed) in CLIGEN. | Repeat both profiles on 549, 581 and 591 with an approved build. Compare against the three diagnostic pairs. |
-| After R13 | [R15 synthesis and operator review](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Decide adoption. R14 independent basins remain follow-on work. |
+| R13 release integration | Review [Forest and CLIGEN corrections](docs/work-packages/20261229_rock_outcrop/r13/corrections/README.md) for consumer pins. | Verify the installed binaries reproduce the corrected stock and three affected Daymet pairs before rollout. |
+| After R13 | [R15 synthesis and operator review](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Review Blackwood annual delivery and peak flags before adoption. R14 independent basins remain follow-on work. |
 
 **Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.
 

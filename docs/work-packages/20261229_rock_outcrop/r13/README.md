@@ -2,9 +2,11 @@
 
 30 December 2026 · [Campaign](../package.md) · [Methods and commands](methods.md) · [Protection decision](plan.md) · [Private Forest deployment](../r12_refresh/README.md)
 
-**Hold the preset for review.** [Explore the comparison](blackwood.html) · [Approved protocol](plan.md) · [All checks](assessment/screens.csv)
+**31 December 2026 · [Two verified corrections](corrections/README.md)** · Forest now reports zero frozen water on hill 333. CLIGEN regenerates all 24 typed climates without the workaround. Both fixes preserve the original downstream results. The release decision remains with R15.
 
-The revised soils improve daily NSE and spring timing. They also increase an existing discharge surplus and make several floods too sharp. Neither soil set delivers the observed large sediment events. The [strict stock check](#physical-checks-and-one-exception) failed on a very small negative ice value. Three Daymet pairs still require a [CLIGEN fix](#why-three-daymet-pairs-failed).
+**Original 30 December assessment** [Explore the comparison](blackwood.html) · [Approved protocol](plan.md) · [All checks](assessment/screens.csv)
+
+The revised soils improve daily NSE and spring timing. They also increase an existing discharge surplus and make several floods too sharp. Neither soil set delivers the observed large sediment events. The [strict stock check](#physical-checks-and-one-exception) failed on a very small negative ice value. Three Daymet pairs required a [CLIGEN fix](#why-three-daymet-pairs-failed).
 
 ## Decision evidence
 
@@ -84,11 +86,11 @@ From A to C across all 46 years, hill supply increases by 2,044 t and fresh chan
 
 All five hillslope balance checks passed. In C the maximum daily hill residual was 7.64 × 10⁻¹⁰ m³. Reconstructed recharge agreed within 9.10 × 10⁻¹³ m³ per reach-day. The maximum basin residual was 0.162 m³ with a 46-year signed sum of −4.80 m³. Across 523,019,208 pack calls the maximum mass and heat residuals were 4.45 × 10⁻¹⁶ m and 5.56 × 10⁻¹⁷ m melt equivalent. The revised network sediment residual was at most 6.77 × 10⁻⁸ kg per day, with a full-history source residual of 1.42 × 10⁻⁵ kg. [Hill and pack checks](assessment/closure.csv) · [Route receipts, classes and source budgets](assessment/routes.csv)
 
-**The nonnegative stock requirement failed.** Hill 333, OFE 3, 10 April 1997 reports −7.275957614 × 10⁻⁹ mm frozen water in both revised cases. This is one shared OFE-day out of 39,232,670 per case. The installed executable reproduced all ten output files for that hill. [HBP field 901](assessment/ice.csv) encodes zero at its 1 nm resolution. The value is consistent with cancellation near thaw, but the first operation responsible remains unresolved. The strict check still fails. Diagnostic scoring preserves the signed value without clipping it. The same [3,807 OFE-day keys](assessment/revised_et_days.csv) also exhibit signed ET as in the archive, totaling −0.051 mm over the revised history.
+**The nonnegative stock requirement failed.** Hill 333, OFE 3, 10 April 1997 reports −7.275957614 × 10⁻⁹ mm frozen water in both revised cases. This is one shared OFE-day out of 39,232,670 per case. The installed executable reproduced all ten output files for that hill. [HBP field 901](assessment/ice.csv) encodes zero at its 1 nm resolution. The [follow-up](corrections/README.md) traced the cancellation to report conversion. The original files still fail the strict check. Diagnostic scoring preserves the signed value without clipping it. The same [3,807 OFE-day keys](assessment/revised_et_days.csv) also exhibit signed ET as in the archive, totaling −0.051 mm over the revised history.
 
 ## Recommendation
 
-Keep the preset private. Trace the hill 333 thaw update and fix the Daymet solar publication issue before review. For a subsequent controlled experiment, change only the upper mineral conductivity on the revised profiles while preserving exposure and the lower boundary. Compare the same four hills, half-hour peaks, spring recession and ET first. This would test a plausible driver of the faster response. Revisit channel supply and storage after the water comparison. Altering the erosion lookup alone has little leverage on the missing sediment tail. R15 remains pending.
+Keep the preset private. The [report and producer corrections](corrections/README.md) resolve the two software issues. For a subsequent controlled experiment, change only the upper mineral conductivity on the revised profiles while preserving exposure and the lower boundary. Compare the same four hills, half-hour peaks, spring recession and ET first. This would test a plausible driver of the faster response. Revisit channel supply and storage after the water comparison. Altering the erosion lookup alone has little leverage on the missing sediment tail. R15 remains pending.
 
 ## The historical control
 
@@ -160,7 +162,7 @@ A paired day counts once per hill. Daymet includes 48 masked calendar placeholde
 
 The first failure in each is 7 June 1980, line 174, field 9. Hill 549 has 1,066.729 langleys/day. CLIGEN prints `****` in the four-character solar field and rejects that text when publishing the typed companion. Setting `output.quality: false` still fails because [text projection](https://github.com/rogerlew/cligen-rs/blob/b63800b2508e8d12de19f2d2cb5185458393a43f/crates/cligen/src/runspec/climate.rs#L412-L427) always parses the rendered file. There are 66 overflows on 549, 69 on 581 and 17 on 591.
 
-The [scratch diagnostic](diagnostic.sh) widened only that field. All six affected files then retained exact input solar values. On 381 the [two unaffected Parquet files](results/width.json) remained byte-identical. The installed build is unchanged. Resolve text-reader compatibility in CLIGEN and repeat the three pairs with an approved pin. Avoid clipping radiation or silently substituting generated solar energy. Check Daymet solar units at the application boundary as well. This test used source shortwave times daylight divided by 41,840 J/m² per langley.
+The [scratch diagnostic](diagnostic.sh) widened only that field. All six affected files then retained exact input solar values. On 381 the [two unaffected Parquet files](results/width.json) remained byte-identical. The installed build is unchanged. The [31 December replay](corrections/README.md) verifies text compatibility, both profiles and Daymet units in a local build. This test used source shortwave times daylight divided by 41,840 J/m² per langley.
 
 ### What the air temperature reconstruction changes
 

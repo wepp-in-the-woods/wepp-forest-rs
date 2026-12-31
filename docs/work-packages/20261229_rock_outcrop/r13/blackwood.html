@@ -118,7 +118,8 @@ details{margin-top:12px}
 <main>
 <section id="summary">
 <h2>What changed under the same weather?</h2>
-<p id="verdict"><strong>Hold for review.</strong> Revised soils improve daily NSE and spring timing. They also increase an existing annual water surplus and make several floods too sharp. Snow changes little. Both soil sets miss the largest measured sediment events.</p>
+<p class="note"><strong>31 December 2026 · <a href="corrections/README.md">Verified corrections</a></strong> · Hill 333 now reports zero frozen water. CLIGEN reproduces all 24 climate Parquet files. The original 30 December results and flags remain below.</p>
+<p id="verdict"><strong>Original review.</strong> Revised soils improve daily NSE and spring timing. They also increase an existing annual water surplus and make several floods too sharp. Snow changes little. Both soil sets miss the largest measured sediment events.</p>
 <div id="cards" class="cards"></div>
 <p>Each of the three Forest-RS runs uses the archived Daymet series with precipitation ×1.20, distributed drainage, frost, Harder–Pomeroy partitioning and an hourly snowpack. Management, initial conditions, groundwater and channel settings stay fixed. This is a comparison without refitting.</p>
 <div id="arms"></div>
@@ -186,7 +187,7 @@ details{margin-top:12px}
 <div class="controls"><label>Comparison <select id="compare"><option value="C">Revised vs archive</option><option value="F">Frozen erosion vs archive</option></select></label><label>Group <select id="group"></select></label><label><input type="checkbox" id="only" checked> Flagged only</label><button id="download">Save filtered CSV</button></div>
 <p id="count" aria-live="polite"></p><div id="limits"></div>
 <p class="note">¹ The target for an error or a time offset is zero. Internal processes have no gauge target. The tighter two-day D7a timing check supplements the three-day seasonal check. Review uses unrounded values.</p>
-<div class="callout"><strong>The strict stock check failed.</strong> On 10 April 1997 both revised cases report −7.28 × 10⁻⁹ mm of frozen water on hill 333, element 3. The installed executable reproduced it. The pass file rounds this value to zero. The analysis retains the signed value. Three Daymet pairs also require a climate generator fix.</div>
+<div class="callout"><strong>The original stock check failed.</strong> On 10 April 1997 both revised cases report −7.28 × 10⁻⁹ mm of frozen water on hill 333, element 3. The installed executable reproduced it. The pass file rounds this value to zero. The analysis retains the signed value. Three Daymet pairs also failed in the original climate generator. The <a href="corrections/README.md">corrected builds</a> pass both checks.</div>
 <h3>Maximum absolute residuals</h3><div id="errors"></div>
 <p class="note">The pack observer checked the archive and revised profiles. The frozen-erosion run uses the installed executable. Its water histories match the revised run. Signed evaporation on historical forcing remains in the ledger.</p>
 </section>
@@ -314,7 +315,7 @@ options('hill',[381,591,581,549]);options('source',['Daymet','gridMET','PRISM'])
 function weather(){
  const rows=data.weather.filter(r=>r.hill===+val('hill')&&r.period===val('span'));
  const src=rows.filter(r=>r.source===val('source'));
- $('producer').textContent=src[0].diagnostic?'Diagnostic only. The installed generator rejected solar values above the legacy text width. A scratch build widened that field for this pair.':'Both files passed the installed generator. The archived text run is a separate forcing comparison.';
+ $('producer').textContent=src[0].diagnostic?'Diagnostic at study time. The original generator rejected four-digit solar values. On 31 December the corrected generator reproduced both diagnostic Parquet files byte for byte.':'Both files passed the installed generator. The archived text run is a separate forcing comparison.';
  const nums=['P','RM','swe','soil','ET','surface','lateral','bottom_drainage','kg'];
  const effects={};
  const body=[];
