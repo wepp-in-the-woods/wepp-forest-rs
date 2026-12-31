@@ -1,5 +1,7 @@
 """Trace negative ET fluxes to the historical GW8 archive without correcting them."""
 
+import sys
+
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
@@ -28,16 +30,25 @@ def negatives(p):
     )
 
 
+case = sys.argv[1] if len(sys.argv) > 1 else "A"
+assert case in ("A", "C")
 old = negatives(ref / "output/interchange/H.wat.parquet")
 print("archive", len(old))
-table = pd.read_csv(x / "A.ledger.csv")
+table = pd.read_csv(x / f"{case}.ledger.csv")
 ids = table[table.filter(regex="_negative$").sum(axis=1) > 0].hill.to_list()
 new = (
-    pd.concat([negatives(x / f"A/{i}/output/interchange/H.wat.parquet") for i in ids])
+    pd.concat(
+        [negatives(x / f"{case}/{i}/output/interchange/H.wat.parquet") for i in ids]
+    )
     .sort_values(["year", "julian", "wepp_id", "ofe_id"])
     .reset_index(drop=True)
 )
-pd.testing.assert_frame_equal(new, old, check_exact=True)
+if case == "A":
+    pd.testing.assert_frame_equal(new, old, check_exact=True)
+else:
+    keys = ["year", "julian", "wepp_id", "ofe_id"]
+    print("Matched record keys", len(new.merge(old, on=keys, validate="one_to_one")))
+
 print(len(new), len(ids), new[["year", "julian"]].drop_duplicates().shape[0])
 print(new.head(1).to_string(index=False))
 print(new[["Ep", "Es", "Er"]].min())
@@ -73,4 +84,6 @@ e.groupby(["year", "julian"]).agg(
     min_es_mm=("Es", "min"),
     min_vpd_kPa=("vpd_kPa", "min"),
     max_vpd_kPa=("vpd_kPa", "max"),
-).to_csv(x / "results/et_days.csv")
+).to_csv(
+    x / ("results/et_days.csv" if case == "A" else "assessment/revised_et_days.csv")
+)

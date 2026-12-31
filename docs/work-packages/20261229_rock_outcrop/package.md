@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**30 December 2026 · Cedar closed · R13 historical reference verified · Protection decision pending**
+**30 December 2026 · Cedar closed · R13 comparison complete · Protection on hold**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -82,9 +82,9 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **[Private Forest refresh](r12_refresh/README.md)** · [Pins](r12_refresh/inventory.json) · [Reproduction and rollback](r12_refresh/methods.md). The four private services now use Forest-RS `5c7f9717` with WEPPpy `d84c01172` on `feat/r10-disturbed-oss`. Both affected hills reproduced all 40 R12 files. The daily and hourly gridMET projects retained their water and sediment results through rollback and restoration. The [operator workflow](https://github.com/rogerlew/wepppy/blob/5c60cd34e528bb6eeb3400fe67fd49f4c22a942f/docs/work-packages/20261226_forest_rs_soils/artifacts/r11.md) still requires prepared sources and a private queue submission. Authenticated API and Browse checks passed. Interactive sign-in remains unverified because of CAPTCHA. Shared services remain unchanged.
 
-**[R13 · Blackwood control and climate verification](r13/README.md)** · [Methods](r13/methods.md) · [Review proposal](r13/plan.md). The refreshed Forest replay matched all 601 GW8 hill passes and all 17 watershed Parquet files from 1980 through 2025. Preserve source anisotropy through the artificial 200 mm split. A zone override would change 635 isotropic splits on the new profiles. The installed CLIGEN passed nine of twelve real weather pairs. Daymet solar overflow on hills 549, 581 and 591 blocked both profiles. A wider text field worked in scratch. Keep these three experimental pairs separate.
+**[R13 · Blackwood comparison](r13/README.md)** · [Interactive hydrographs and review flags](r13/blackwood.html) · [Methods](r13/methods.md) · [Approved limits](r13/plan.md). The 1980–2025 reference reproduced all 601 hill passes and all 17 watershed Parquets. Revised profiles improve daily NSE from 0.732 to 0.758 but increase the discharge surplus by 24 mm/year. Twenty-one of 50 flood weeks and four of five half-hour peaks trigger review. Snow changes little. Neither revised case reaches the observed 99th percentile of sediment load. The erosion lookup changes measured-period delivery by just 0.16 t at fixed water. Surface conductivity falls on 98% of area. Preserve source anisotropy at the 200 mm split. A generic override changes 635 isotropic splits.
 
-**Next action** — Agree on the [erosion control and physical Blackwood margins](r13/plan.md) before R13 scoring. Resolve the [CLIGEN text projection](r13/README.md#why-three-daymet-pairs-failed) and repeat the affected pairs before release. Treat the [hill 24 deposition limit](r12a/methods.md#water-experiment) separately before fitting mapped sediment. Check hillslope supply before channel calibration. Fully exposed transport and independent basins remain follow-on work.
+**Next action** — Hold the preset. Review the [hill 333 negative frozen stock](r13/README.md#physical-checks-and-one-exception) and Blackwood water and peak flags. Isolate upper conductivity before attributing the response to rock. Resolve the [CLIGEN text projection](r13/README.md#why-three-daymet-pairs-failed) and repeat the affected pairs before release. Treat the [hill 24 deposition limit](r12a/methods.md#water-experiment) separately before fitting mapped sediment. Check hillslope supply before channel calibration. Fully exposed transport and independent basins remain follow-on work.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -240,7 +240,7 @@ Use **Forest** as the validation deployment. Confirm the serving host, environme
 | [R12a · Cedar hydraulics and sediment tracing](r12a/README.md) | Compare mapped and uniform bottom conductivity, then trace previously stored material in R12. | Review the water-only exception on hill 24 and the evidence for multiyear storage. |
 | [R12b · Cedar conductivity and discharge](r12b/README.md) | Separate mean conductivity from its spatial distribution over the same 24 years. | Retain the uniform comparison for water and the map for spatial sensitivity. Cedar hydraulic investigation closed. [Anisotropy results](r12b/anisotropy/README.md) remain experimental. |
 | [Private refresh](r12_refresh/README.md) | Install the R12 correction in both Forest roles. | Matched Cedar 741 and 822, both queued climate choices, access and rollback. |
-| [R13 · Reference verified, comparison pending](r13/README.md) | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
+| [R13 · Compared, protection on hold](r13/README.md) | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
 | R14 · Follow-on | Test independent rocky terrain and a low-exposure control after this campaign. This does not block R15. | Prefer a basin with independent outcrop mapping, observed floods and sediment data. Distinguish input uncertainty, treatment response and transferability. |
 | R15 | Publish the deployment receipt, scientific synthesis, regression matrix, exceptions, release compatibility and rollback instructions. | Operator decides adoption, defaults and wider rollout. Keep unresolved mechanisms and new calibration outside this campaign. |
 
@@ -263,6 +263,6 @@ On 30 December the operator accepted the measured costs and deferred R14. The op
 | Where users can switch | Select at creation for the first release. A later edit would need an explicit new climate generation and invalidation of dependent passes, runs and reports. | R6 |
 | ERA5 product and variables | Begin with ERA5-Land temperature only. Confirm coverage, sampling and data hosting. Preserve each daily supplier's precipitation and humidity. | R6 |
 | Revised map and preset | Use a versioned derivative of disturbed-rs for disturbed-oss. Review armor eligibility on natural Bare after R3. Keep forest selections intact. | R6 |
-| Deployment and acceptance | Forest development, operator-owned private deployment. Performance accepted. Review Blackwood margins before scoring. Independent basins are follow-on work. | Before R13 |
+| Deployment and acceptance | Forest development, operator-owned private deployment. Performance accepted. Blackwood limits approved and applied. Review the exceptions before adoption. Independent basins are follow-on work. | Before R15 |
 
 The [R6 contracts](r6/README.md) record the implementation choices for the earlier decision points above. Shared rollout, broader donor evaluation and fully exposed receiver interpretation remain open. Production defaults are unchanged.

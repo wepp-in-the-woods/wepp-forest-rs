@@ -30,7 +30,7 @@ toe = ["surface_m3", "lateral_m3", "bottom_drainage_m3", "sediment_kg"]
 pat = r"balance=(\w+) days=(\d+) drift_m3=(\S+) max_signed_m3=(\S+) bound_m3=(\S+)"
 
 
-def load(d, i, dates, trace=True):
+def load(d, i, dates, trace=True, *, record_ice=False):
     rec = {"hill": i, "days": len(dates), "hbp": sha(d / "pass.hbp")}
     assert rec["hbp"] == (d / "ok").read_text().strip()
     records = re.findall(pat, (d / "log").read_text())
@@ -80,7 +80,14 @@ def load(d, i, dates, trace=True):
     rec.update(area_m2=area.sum(), ofes=n)
     for k in water:
         assert np.isfinite(w[k]).all(), (d, k)
-        if k in ("Ep", "Es", "Er"):
+        if k == "frozwt" and record_ice:
+            # Retain every violation in the forensic analysis. The default
+            # strict replay still fails on any negative stock.
+            rec["negative_ice_count"] = int((w[k] < 0).sum())
+            rec["minimum_ice_mm"] = w[k].min()
+            for r, c in zip(*np.where(w[k] < 0), strict=True):
+                print("NEGATIVE ICE", i, c + 1, dates[r], w[k][r, c], flush=True)
+        elif k in ("Ep", "Es", "Er"):
             # EVAPPM can return negative potential ET. Keep every exception
             # visible and reconcile against the original historical records.
             rec[k + "_negative"] = int((w[k] < 0).sum())
@@ -132,9 +139,9 @@ def load(d, i, dates, trace=True):
 
 
 def read(task):
-    case, i = task
+    case, i, record_ice = task
     d = x / case / str(i)
-    rec, f, swe, depth = load(d, i, HISTORY, case != "F")
+    rec, f, swe, depth = load(d, i, HISTORY, case != "F", record_ice=record_ice)
     if case == "A":
         assert rec["hbp"] == sha(ref / f"output/H{i}.hbp"), i
     if case == "F":
@@ -160,7 +167,7 @@ def read(task):
     return rec, f, swe[INDEX], depth[INDEX]
 
 
-def aggregate(case):
+def aggregate(case, record_ice):
     folder = ref if case == "A" else x / "network" / case
     network = folder / ("f100" if case == "A" else "main") / "output/interchange"
     topo = np.loadtxt(folder / "runs/pw0.str", skiprows=1, dtype=int)
@@ -172,7 +179,9 @@ def aggregate(case):
     depths = []
     total = None
     with ProcessPoolExecutor(6) as pool:
-        for rec, f, swe, z in pool.map(read, [(case, i) for i in range(1, 602)]):
+        for rec, f, swe, z in pool.map(
+            read, [(case, i, record_ice) for i in range(1, 602)]
+        ):
             hill = rec["hill"]
             recharge[:, receiver[hill]] += f.bottom_drainage_m3.to_numpy()
             total = f if total is None else total + f
@@ -215,5 +224,6 @@ def aggregate(case):
 
 if __name__ == "__main__":
     assert __debug__
-    for name in sys.argv[1:]:
-        aggregate(name)
+    record_ice = sys.argv[1] == "--record-negative-ice"
+    for name in sys.argv[2 if record_ice else 1 :]:
+        aggregate(name, record_ice)

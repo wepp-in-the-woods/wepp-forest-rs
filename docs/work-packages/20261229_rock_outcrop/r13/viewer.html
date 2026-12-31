@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="R13 · 30 December 2026 · Blackwood Creek · Forest 5c7f9717 · GW8 Rule and revised soils · 1980–2025 Daymet">
+<title>Blackwood Creek | How revised soils change streamflow and sediment</title>
+<style>
+@@THEME@@
+html{scroll-padding-top:62px}
+.wrap,main{max-width:1140px;margin:auto;padding:0 18px}
+header{background:var(--mast);color:white;padding:24px 0}
+header a{color:#b4f6eb;margin-right:18px}
+h1{font-size:clamp(26px,3.3vw,38px);margin:10px 0}
+header p{color:#d2e6e6}
+.eyebrow,h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:700}
+nav{position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid var(--rule)}
+nav div,.controls,.legend{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap}
+nav div.wrap{flex-wrap:nowrap;overflow:auto;padding-block:12px;white-space:nowrap}
+nav a{font-weight:650;text-decoration:none}
+main{padding-block:20px 44px}
+section{margin-bottom:18px;padding:22px;background:white;border:1px solid var(--rule);border-radius:10px}
+h2{margin:0 0 10px;font-size:22px;letter-spacing:-.025em}
+h3{color:var(--pine);margin:20px 0 6px}
+p{max-width:95ch;margin:10px 0}
+small,.note{color:var(--muted);font-size:13px}
+.cards,.split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+.split{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cards div{padding:14px;background:var(--bg);border-top:3px solid var(--pine)}
+.cards b{display:block;font-size:23px;letter-spacing:-.04em}
+.scroll{overflow-x:auto;margin:8px 0}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px}
+th,td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--rule)}
+th{background:var(--bg);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+.controls{margin:16px 0 10px}
+label{font-weight:600;max-width:100%}
+select{margin:3px 0}
+.legend{font-size:13px;margin:5px 0}
+.legend i{display:inline-block;width:25px;margin-right:6px;vertical-align:middle}
+.figure{padding:10px 0;position:relative}
+svg{display:block;width:100%;font:12px system-ui;overflow:visible;touch-action:pan-y}
+.readout{background:#f1f6f6;border-radius:5px;padding:8px;display:block;min-height:34px}
+summary{font-weight:650;color:var(--pine);cursor:pointer}
+details{margin-top:12px}
+.flag{color:#953700;font-weight:700}
+.callout{border-left:3px solid var(--amber);background:#fff7ed;padding:12px 16px;margin-block:12px}
+@media(max-width:720px){.wrap,main{padding-inline:10px}section{padding:14px}.cards,.split{grid-template-columns:minmax(0,1fr);gap:8px}.cards div{padding:10px}.cards b{font-size:20px}h2{font-size:19px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="eyebrow">Blackwood Creek · Lake Tahoe &nbsp; / &nbsp; R13 &nbsp; / &nbsp; 30 December 2026</div>
+<h1>How revised soils change streamflow and sediment</h1>
+<p>Forest 5c7f9717 · Experimental replay · 601 hillslopes · 315 channels · January 1980 through December 2025</p>
+<a href="../package.md">Rock outcrop study</a><a href="README.md">Findings</a><a href="plan.md">Approved limits</a><a href="methods.md">Reproduction</a>
+</div></header>
+<nav aria-label="Study sections"><div class="wrap">
+<a href="#summary">Decision</a><a href="#water">Water</a><a href="#floods">Floods</a><a href="#snow">Snow</a><a href="#sediment">Sediment</a><a href="#weather">Weather</a><a href="#checks">Checks</a>
+</div></nav>
+<main>
+<section id="summary">
+<h2>What changed under the same weather?</h2>
+<p id="verdict"><strong>Hold for review.</strong> Revised soils improve daily NSE and spring timing. They also increase an existing annual water surplus and make several floods too sharp. Snow changes little. Both soil sets miss the largest measured sediment events.</p>
+<div id="cards" class="cards"></div>
+<p>Each of the three Forest-RS runs uses the archived Daymet series with precipitation ×1.20, distributed drainage, frost, Harder–Pomeroy partitioning and an hourly snowpack. Management, initial conditions, groundwater and channel settings stay fixed. This is a comparison without refitting.</p>
+<div id="arms"></div>
+<p class="note">The revised profiles represent 12.48% of modeled area as exposed, counting rock outcrop plus half the mapped rubble. They also change soil selection and depth. Mean first-layer saturated conductivity falls from 205.6 to 56.1 mm/h. Only the erosion lookup has a separate control. Water outputs coincide for the two revised runs.</p>
+</section>
+<section id="water">
+<h2>01 &nbsp; Where the water goes</h2>
+<p>Gauge discharge uses USGS 10336660. The annual series includes initialization. Select a different scoring window to see how estimated days and early years affect the daily fit.</p>
+<div id="years" class="figure"></div>
+<div class="controls"><label>Scoring window <select id="mask"></select></label></div>
+<div id="skill"></div>
+<p>All three seasonal volume errors shrink, yet the annual error grows. A smaller spring deficit offsets less of the winter surplus. Surface export doubles, lateral export falls and annual evapotranspiration declines by 24.8 mm.</p>
+<div class="split"><div><h3>Gauge delivery · mm per year</h3><div id="seasons"></div></div>
+<div><h3>How the hills and channels divide the water</h3><label>Period <select id="period"></select></label><div id="flux"></div></div></div>
+<p class="note">Fluxes sum over the selected months and average across 46 calendar years. Stocks are mean daily depths. Bottom drainage feeds groundwater. The store also receives channel recharge. Adding that drainage to groundwater release would count some water twice.</p>
+</section>
+<section id="floods">
+<h2>02 &nbsp; The rise, peak and recession</h2>
+<p>Each week centers on an observed daily peak. The three-day recession starts the day after the peak. Half-hour observations are available for five separate two-day windows.</p>
+<div class="controls"><label>Resolution <select id="res"><option value="week">Daily · 50 weeks</option><option value="blocks">Half-hour · 5 storms</option></select></label>
+<label>Observed event <select id="event"></select></label><button id="next">Next event →</button></div>
+<p>January 1997 illustrates the tradeoff. The week’s volume gets closer to the gauge. The first peak overshoots, the second day remains too low, and the half-hour peak reaches 140 m³/s against 83 observed.</p>
+<div class="figure" id="hydro"></div><div id="peak"></div>
+<details><summary>All values for the selected event</summary><div id="times"></div></details>
+<h3>Largest observed floods · daily means</h3><div id="pools"></div>
+<p class="note">Duration counts days at or above half the observed peak within each week. A missed flood has a simulated daily maximum below half the observed peak within ±1 day. Half-hour arrival uses the largest block within the displayed panel.</p>
+</section>
+<section id="snow">
+<h2>03 &nbsp; Snow storage and disappearance</h2>
+<p>The 2022 Airborne Snow Observatory (ASO) surveys provide spatial checks on snow water equivalent (SWE) and depth. The comparisons use the final survey day and the same footprint. A two-day flight and a daily model close have different temporal support.</p>
+<div id="aso"></div>
+<p>On 9 April the survey recorded 291 mm SWE. Both profiles retain about 60 mm. Passing the change limits leaves a large spring snow deficit.</p>
+<h3>Station peak SWE · matched water years</h3>
+<label>SNOTEL station and proxy hill <select id="station"></select></label>
+<p class="note" id="location"></p>
+<div id="winter" class="figure"></div><div id="snowtable"></div>
+<p class="note">Five stations, seven proxy pairs. The hills are spatial proxies. A repeated station supplies the same observations. Melt-out timing uses years with a date in both simulations and the observations.</p>
+</section>
+<section id="sediment">
+<h2>04 &nbsp; How much sediment moves, and how often?</h2>
+<p>From 1 January 1982 through 29 September 1992, 36 observed storm windows cover 282 days. The station measures suspended sediment. Model delivery includes every transported class. The ranked daily loads below compare magnitudes independently of event dates on a logarithmic scale.</p>
+<div class="figure" id="loads"></div>
+<div id="totals"></div>
+<p>The revised lookup alone adds 0.16 t at the outlet during the measurement period. The larger increase comes from the change in soils and water delivery. Neither Forest case produces a single day above the observed 99th percentile.</p>
+<div class="controls"><label>Observed daily threshold <select id="quantile"></select></label></div>
+<div id="episodes"></div>
+<p class="note">An episode is a contiguous run of days strictly above the observed threshold. Each model uses the same threshold.</p>
+<h3>What reached the gauge?</h3>
+<label>Sediment ledger <select id="sedperiod"><option value="sample">Observation period</option><option value="storms">Storm windows</option><option value="outside">Other days</option><option value="full">Full 46 years</option></select></label>
+<div id="sedledger"></div>
+<p class="callout"><strong>How much could flushing alone deliver?</strong> Over the observation period the revised run starts with 1,574 t in storage and gains 2,842 t of new sediment. Emptying that entire inventory would supply about 30% of measured suspended load. This upper bound assumes the same opening stock and fresh inputs.</p>
+<p>Subtract the change in bed and suspended stocks from hill supply plus fresh channel detachment to recover outlet tonnes. Gross remobilization can include repeated transport of the same material.</p>
+<details><summary>All 36 storm loads in tonnes</summary><div id="stormloads"></div></details>
+</section>
+<section id="weather">
+<h2>05 &nbsp; Daily or hourly air temperature?</h2>
+<p>Four selected hills cross the two soil sets with each climate source. Each daily v2 and hourly v3 pair shares daily weather, humidity and storm generation. The hourly profile uses a bounded ERA5-Land temperature reconstruction. These are hillslope exports before channel routing.</p>
+<div class="controls"><label>Hill <select id="hill"></select></label><label>Source <select id="source"></select></label><label>Period <select id="span"><option value="common">1981–2025 · annual</option><option value="1997-01-01">29 Dec 1996 – 4 Jan 1997</option></select></label></div>
+<div id="producer" class="callout"></div><div id="cross"></div>
+<p class="note">All depths are mm over the hill. Snow and soil water are mean stocks. The annual option averages the 45 common years, including Daymet calendar placeholders. Each source starts from its earliest available January. Sediment is kg per hill. The climate screen uses the original and revised soils only.</p>
+</section>
+<section id="checks">
+<h2>06 &nbsp; Review thresholds and physical checks</h2>
+<p>The review amount is the increase in absolute error against observations, or the magnitude of a change for internal processes. The screen flags an increase strictly above the agreed limit. These limits guide review and carry no statistical confidence level.</p>
+<div class="controls"><label>Comparison <select id="compare"><option value="C">Revised vs archive</option><option value="F">Frozen erosion vs archive</option></select></label><label>Group <select id="group"></select></label><label><input type="checkbox" id="only" checked> Flagged only</label><button id="download">Save filtered CSV</button></div>
+<p id="count" aria-live="polite"></p><div id="limits"></div>
+<p class="note">¹ The target for an error or a time offset is zero. Internal processes have no gauge target. The tighter two-day D7a timing check supplements the three-day seasonal check. Review uses unrounded values.</p>
+<div class="callout"><strong>The strict stock check failed.</strong> On 10 April 1997 both revised cases report −7.28 × 10⁻⁹ mm of frozen water on hill 333, element 3. The installed executable reproduced it. The pass file rounds this value to zero. The analysis retains the signed value. Three Daymet pairs also require a climate generator fix.</div>
+<h3>Maximum absolute residuals</h3><div id="errors"></div>
+<p class="note">The pack observer checked the archive and revised profiles. The frozen-erosion run uses the installed executable. Its water histories match the revised run. Signed evaporation on historical forcing remains in the ledger.</p>
+</section>
+</main>
+<script>
+const data=@@DATA@@;
+const $=id=>document.getElementById(id), put=(id,html)=>$(id).innerHTML=html, val=id=>$(id).value;
+const label={obs:'Observed',observed:'Observed',native:'wepp_260430',A:'Archive',F:'Frozen erosion',C:'Revised'};
+const color={obs:'#243239',observed:'#243239',A:'#ab4606',C:'#00745d',native:'#3e54a9',F:'#8e4574'};
+const dash={native:'3 5',A:'8 4',F:'9 3 2 3'};
+const sim=['native','A','C'], water=['obs',...sim], sediment=['observed','native','A','F','C'];
+const fmt=(x,n=2)=>x==null?'—':Number(x).toLocaleString('en-US',{maximumFractionDigits:n,minimumFractionDigits:n});
+const delta=(x,n=2)=>(x>0?'+':'')+fmt(x,n);
+function options(id,values){$(id).replaceChildren(...values.map(x=>Array.isArray(x)?new Option(x[1],x[0]):new Option(x,x)))}
+function table(id,headers,rows){
+ put(id,'<div class="scroll" tabindex="0"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((x,i)=>i?'<td>'+x+'</td>':'<th scope="row">'+x+'</th>').join('')+'</tr>').join('')+'</tbody></table></div>')
+}
+function line(id,rows,keys,unit,axis,log=false){
+ const host=$(id),width=Math.max(245,host.clientWidth),height=width<600?222:260,left=50,right=19,top=18,bottom=33;
+ const x=i=>left+i*(width-left-right)/(rows.length-1), values=rows.flatMap(r=>keys.map(k=>r[k]));
+ const low=log?Math.floor(Math.log10(Math.min(...values))):0;
+ const high=log?Math.ceil(Math.log10(Math.max(...values))):Math.max(...values)*1.06;
+ const y=v=>top+(high-(log?Math.log10(v):v))*(height-top-bottom)/(high-low);
+ const legend=keys.map(k=>'<span><i style="border-top:3px '+(dash[k]?'dashed':'solid')+' '+color[k]+'"></i>'+label[k]+'</span>').join('');
+ let svg='<svg tabindex="0" role="img" aria-label="'+axis+' in '+unit+'. Use left and right arrows to inspect points." viewBox="0 0 '+width+' '+height+'">';
+ const count=log?high-low:4;
+ for(let j=0;j<=count;j++){
+  const v=log?10**(low+j):high*j/count;
+  svg+='<path d="M'+left+' '+y(v)+'H'+(width-right)+'" stroke="#d3dfe1"/><text x="'+(left-7)+'" y="'+(y(v)+4)+'" fill="#49636b" text-anchor="end">'+fmt(v,v<1&&v>0?2:(high<20&&!log?1:0))+'</text>'
+ }
+ const labels=Math.min(rows.length,width<550?3:7);
+ for(let j=0;j<labels;j++){
+  const i=Math.round(j*(rows.length-1)/(labels-1));
+  svg+='<text x="'+x(i)+'" y="'+(height-8)+'" fill="#49636b" text-anchor="'+(j===labels-1?'end':j?'middle':'start')+'">'+rows[i].tick+'</text>'
+ }
+ for(const k of keys){
+  svg+='<polyline points="'+rows.map((r,i)=>x(i)+','+y(r[k])).join(' ')+'" fill="none" stroke="'+color[k]+'" stroke-width="2.4" stroke-dasharray="'+(dash[k]||'none')+'"/>';
+  if(rows.length<=10) svg+=rows.map((r,i)=>'<circle cx="'+x(i)+'" cy="'+y(r[k])+'" r="3" fill="'+color[k]+'"/>').join('')
+ }
+ svg+='<path class="cursor" stroke="#49636b" stroke-dasharray="2 2"/></svg>';
+ host.innerHTML='<div class="legend"><strong>'+unit+'</strong>'+legend+'</div>'+svg+'<output class="readout"></output>';
+ const el=host.querySelector('svg');
+ let pos=0;
+ function show(i){
+  pos=Math.max(0,Math.min(i,rows.length-1));
+  const r=rows[pos];
+  el.querySelector('.cursor').setAttribute('d','M'+x(pos)+' '+top+'V'+(height-bottom));
+  host.querySelector('output').textContent=r.title+'   ·   '+keys.map(k=>label[k]+' '+fmt(r[k])).join('   /   ')+' '+unit
+ }
+ function pointer(e){show(Math.round(((e.clientX-el.getBoundingClientRect().left)*width/el.getBoundingClientRect().width-left)*(rows.length-1)/(width-left-right)))}
+ el.onpointermove=el.onpointerdown=pointer;
+ el.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(pos+(e.key==='ArrowLeft'?-1:1))}};
+ show(rows.length===7?3:0)
+}
+const budget=(k,p)=>data.budget.find(r=>r.model===k&&r.period===p);
+const win=t=>data.windows.find(r=>r.window===t);
+const flags=data.screens.filter(r=>r.case==='C'&&r.flag);
+const counts=group=>new Set(flags.filter(r=>r.group===group).map(r=>r.target)).size;
+put('cards','<div>Annual discharge change<b>'+delta(budget('C','annual').gauge_mm-budget('A','annual').gauge_mm,1)+' mm</b>Revised minus archive</div><div>Flood weeks flagged<b>'+counts('flood')+' / 50</b>At least one limit exceeded</div><div>Revised sediment delivery<b>'+fmt(win('all').C,0)+' t</b>Observed '+fmt(win('all').observed,0)+' t in 1982–92</div>');
+table('arms',['Simulation','Soil and exposure','Erosion inputs'],[['Archive · A','Historical Rule','Historical'],['Frozen erosion · F','Revised per OFE','Historical'],['Revised · C','Revised per OFE','Current lookup on 39 changed elements'],['wepp_260430','Historical native comparison','Historical native configuration']]);
+function annual(){
+ const rows=data.annual.filter(r=>r.model==='obs').map(r=>({title:r.year,tick:r.year,...Object.fromEntries(water.map(k=>[k,data.annual.find(a=>a.year===r.year&&a.model===k).mm]))}));
+ line('years',rows,water,'mm','Annual discharge')
+}
+options('mask',[...new Set(data.fit.map(r=>r.mask))]);
+function skill(){table('skill',['Model','Samples','NSE','KGE','Bias (%)','RMSE (m³/s)'],data.fit.filter(r=>r.mask===val('mask')&&r.model!=='F').map(r=>[label[r.model],fmt(r.days,0),fmt(r.nse,3),fmt(r.kge,3),delta(r.bias_pct),fmt(r.rmse,3)]))}
+$('mask').onchange=skill;
+const periods=['annual','Nov–Mar','Apr–Jul','Aug–Oct'];
+options('period',periods);
+table('seasons',['Months',...water.map(k=>label[k])],periods.map(p=>[p,...water.map(k=>fmt(data.season.find(a=>a.model===k&&a.period===p).mm,1))]));
+function flux(){
+ const a=budget('A',val('period')),c=budget('C',val('period'));
+ const fields={P:'Precipitation',snow_mm:'Snow into pack',RM:'Rain and melt',et:'Evapotranspiration',surface_mm:'Surface export',lateral_mm:'Lateral export',bottom_drainage_mm:'Bottom drainage',channel_recharge_mm:'Channel recharge',spring_mm:'Groundwater release',spill_admitted_mm:'Overflow',gauge_mm:'Gauge delivery',SoilWaterTotal:'Soil water stock','Snow-Water':'Snow stock',closing_shallow_mm:'Shallow storage'};
+ table('flux',['mm','Archive','Revised','Change'],Object.entries(fields).map(([k,name])=>[name,fmt(a[k],1),fmt(c[k],1),delta(c[k]-a[k],1)]))
+}
+$('period').onchange=flux;
+function choose(){
+ const old=val('event'),daily=val('res')==='week';
+ options('event',daily?data.peaks.filter(r=>r.model==='C').map(r=>[r.date,'#'+r.rank+' · '+r.date]):data.storms.filter(r=>r.model==='C').map(r=>r.event));
+ if([...$('event').options].some(o=>o.value===old))$('event').value=old;
+ hydro()
+}
+function hydro(){
+ const t=val('event'),daily=val('res')==='week';
+ const rows=data[val('res')].filter(r=>r.event===t).map(r=>daily?{...r,tick:r.date.slice(5),title:r.date+(r.estimated?' (estimated)':'')}:{...r,tick:r.start.slice(5,16),title:r.start});
+ const keys=daily?water:['observed','A','C'];
+ line('hydro',rows,keys,'m³/s','Outlet streamflow');
+ table('times',['Date and time',...keys.map(k=>label[k]+' (m³/s)')],rows.map(r=>[r.title,...keys.map(k=>fmt(r[k]))]));
+ if(daily){
+ const group=data.peaks.filter(r=>r.date===t),o=group[0];
+ table('peak',['Daily mean','Peak day (m³/s)','Best ±1 d','Lag (d)','Week (Mm³)','Recession (Mm³)'],[['Observed',fmt(o.obs),fmt(o.obs),0,fmt(o.obs7/1e6),fmt(o.obs3/1e6)],...group.map(r=>[label[r.model],fmt(r.same),fmt(r.best),r.lag,fmt(r.sim7/1e6),fmt(r.sim3/1e6)])])
+ }else{
+ const group=data.storms.filter(r=>r.event===t&&r.model!=='F'),o=group[0];
+ table('peak',['Half-hour mean','Peak (m³/s)','Lag (h)','Volume (Mm³)'],[['Observed',fmt(o.obs),0,fmt(o.observed_m3/1e6)],...group.map(r=>[label[r.model],fmt(r.peak),r.lag_h,fmt(r.volume_m3/1e6)])])
+ }
+}
+$('res').onchange=choose;$('event').onchange=hydro;
+$('next').onclick=()=>{$('event').selectedIndex=($('event').selectedIndex+1)%$('event').length;hydro()};
+table('pools',['Model','Events','Daily MAE (m³/s)','Week bias (%)','Recession bias (%)','Duration (d)','Observed (d)','Missed'],data.pools.filter(r=>r.pool==='all'&&r.model!=='F').map(r=>[label[r.model],r.n,fmt(r.mae),delta(r.week_pct,1),delta(r.tail_pct,1),fmt(r.duration),fmt(r.observed_duration),r.missed]));
+table('aso',['ASO close','SWE (mm)','Archive','Revised','Depth (cm)','Archive','Revised'],data.grids.map(r=>[r.end,...[r.grid_mm,r.A,r.C,r.grid_depth_m*100,r.A_depth_m*100,r.C_depth_m*100].map(x=>fmt(x,1))]));
+options('station',data.stations.filter(r=>r.model==='A').map(r=>[r.site+'-'+r.hill,r.name+' · Hill '+r.hill]));
+function snow(){
+ const match=r=>r.site+'-'+r.hill===val('station'), pair=data.stations.filter(match),s=pair[0];
+ $('location').textContent=fmt(s.km,1)+' km separation · Station '+fmt(s.station_m,0)+' m · Hill '+fmt(s.hill_m,0)+' m · '+s.years+' peak years · '+s.melt_years+' matched melt years';
+ const annual=data.sites.filter(match),rows=annual.filter(r=>r.model==='A').map(r=>({title:r.year,tick:r.year,obs:r.observed,A:r.peak,C:annual.find(v=>v.year===r.year&&v.model==='C').peak}));
+ line('winter',rows,['obs','A','C'],'mm SWE','Annual peak');
+ table('snowtable',['Model','Mean peak (mm)','Peak MAE (mm)','Peak date MAE (d)','Melt MAE (d)'],[['Observed',fmt(s.observed,1),'—','—','—'],...pair.map(r=>[label[r.model],fmt(r.peak,1),fmt(r.peak_mae,1),fmt(r.peak_day_mae,1),fmt(r.melt_mae,1)])])
+}
+$('station').onchange=snow;
+function loads(){
+ line('loads',data.rank.map((r,i)=>({...r,title:'Rank '+(i+1),tick:i+1})),sediment,'t/day','Top 100 daily sediment loads, logarithmic scale',true)
+}
+const loadHeaders=sediment.map(k=>label[k]),mass=r=>sediment.map(k=>fmt(r[k],1));
+table('totals',['Tonnes',...loadHeaders],['all','storms','outside'].map(k=>[k,...mass(win(k))]));
+table('stormloads',['From','Through',...loadHeaders],data.windows.slice(3).map(r=>[r.first,r.last,...mass(r)]));
+options('quantile',data.frequency.filter(r=>r.model==='observed').map(r=>[r.probability,fmt(100*r.probability,1)+'th percentile · '+fmt(r.threshold_t,2)+' t/day']));
+$('quantile').value='0.99';
+function frequency(){
+ table('episodes',['Model','Days','Episodes','Days per episode','Largest episode (t)','Largest day (t)'],data.frequency.filter(r=>r.probability===+val('quantile')).map(r=>[label[r.model],r.days,r.episodes,fmt(r.mean_days,1),fmt(r.episode_max_t,1),fmt(r.largest_day_t,1)]))
+}
+$('quantile').onchange=frequency;
+function ledger(){table('sedledger',['Tonnes','Hill supply','New detachment','Bed change','Suspended change','Outlet'],data.sources.filter(r=>r.period===val('sedperiod')).map(r=>[label[r.model],...[r.hills_t,r.detached_t,r.bed_change_t,r.susp_change_t,r.outlet_t].map(v=>fmt(v,2))]))}
+$('sedperiod').onchange=ledger;
+options('hill',[381,591,581,549]);options('source',['Daymet','gridMET','PRISM']);
+function weather(){
+ const rows=data.weather.filter(r=>r.hill===+val('hill')&&r.period===val('span'));
+ const src=rows.filter(r=>r.source===val('source'));
+ $('producer').textContent=src[0].diagnostic?'Diagnostic only. The installed generator rejected solar values above the legacy text width. A scratch build widened that field for this pair.':'Both files passed the installed generator. The archived text run is a separate forcing comparison.';
+ const nums=['P','RM','swe','soil','ET','surface','lateral','bottom_drainage','kg'];
+ const effects={};
+ const body=[];
+ for(const k of ['A','C']){
+  const d=src.find(r=>r.case===k&&r.mode==='daily'),h=src.find(r=>r.case===k&&r.mode==='hourly');
+  const text=rows.find(r=>r.case===k&&r.mode==='text');
+  for(const [name,r] of [['Archive text',text],['Daily v2',d],['Hourly v3',h]]) body.push([label[k],name,...nums.map(n=>fmt(r[n],2))]);
+  effects[k]=nums.map(n=>h[n]-d[n]);
+  body.push([label[k],'v3 − v2',...effects[k].map(v=>delta(v))])
+ }
+ body.push(['Interaction','Revised Δ − archive Δ',...effects.C.map((v,i)=>delta(v-effects.A[i]))]);
+ table('cross',['Soils','Forcing','Precip.','Rain + melt','SWE','Soil water','ET','Surface','Lateral','Bottom','Sediment (kg)'],body)
+}
+for(const k of ['hill','source','span']) $(k).onchange=weather;
+options('group',['All',...new Set(data.screens.map(r=>r.group))]);
+const filtered=()=>data.screens.filter(r=>r.case===val('compare')&&(val('group')==='All'||r.group===val('group'))&&(!$('only').checked||r.flag));
+const metric={same:'Peak day',best:'Best ±1 day',sim7:'Week',sim3:'Recession',lag:'Arrival',peak_mae:'Peak SWE MAE',melt_mae:'Melt date MAE',peak_day_mae:'Peak date MAE'};
+function checks(){
+ const a=filtered();
+ $('count').textContent=a.length+' displayed · '+a.filter(r=>r.flag).length+' flagged · 342 checks per comparison';
+ table('limits',['Group','Window or proxy','Measure','Unit','Observed¹','Archive','Test','Review amount','Limit'],a.map(r=>[r.group,r.target,metric[r.metric]||r.metric,r.unit,fmt(r.observed,3),fmt(r.reference,3),fmt(r.candidate,3),'<span class="'+(r.flag?'flag':'')+'">'+(r.flag?'⚑ ':'')+delta(r.change,3)+'</span>',fmt(r.limit,3)]))
+}
+for(const k of ['compare','group','only'])$(k).onchange=checks;
+$('download').onclick=()=>{
+ const fields=Object.keys(data.screens[0]), lines=[fields.join(','),...filtered().map(r=>fields.map(k=>JSON.stringify(r[k]??'')).join(','))];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/csv'}));a.download='blackwood-review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
+};
+table('errors',['Case','Hill (m³)','Basin (m³)','Network (kg)','Snow mass (m)','Energy (m melt)'],data.closure.map(r=>{
+ const net=data.routes.find(v=>v.model===r.model);
+ return [label[r.model],...[r.hill_peak_m3,net.max_basin_m3,net.max_network_error_kg,r.max_mass_m,r.max_energy_m].map(v=>v==null?'—':v.toExponential(2))]
+}));
+skill();flux();choose();annual();snow();loads();frequency();ledger();weather();checks();
+let timer;
+window.onresize=()=>{clearTimeout(timer);timer=setTimeout(()=>{annual();hydro();snow();loads()},100)};
+</script>
+</body>
+</html>
