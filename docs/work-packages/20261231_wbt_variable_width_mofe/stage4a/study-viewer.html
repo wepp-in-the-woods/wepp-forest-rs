@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where a hillslope narrows · WEPP Forest 4a</title>
+<meta name="wepp-study" content="2026-12-31 · Peridot 976e8c1 · Forest-RS 393823976 · Blackwood WBT geometry, synthetic 1980 days 1–366 · Stage 4a">
+<style>
+@styles
+header { background: var(--mast); color: white }
+nav, main { max-width: 1160px; margin: auto; padding: 18px 3% }
+nav, .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px }
+nav a { color: white }
+nav strong { letter-spacing: .09em }
+nav a:last-child, .row button { margin-left: auto }
+h1, h2, p { margin: 0 }
+h1 { font-size: 26px; line-height: 1.22; letter-spacing: -.025em }
+h2 { font-size: 17px }
+p, section, details { margin-top: 12px }
+section, details { padding: 18px; border: 1px solid var(--rule); border-radius: 8px; background: white }
+small, .context, footer { color: var(--muted); font-size: 13px }
+footer { margin: 20px 0 }
+.scroll { overflow-x: auto; margin-top: 12px }
+table { width: 100%; text-align: right; white-space: nowrap; border-collapse: collapse }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule) }
+thead { background: #f5f9fa; color: var(--muted) }
+th { font-weight: 600 }
+th:first-child { text-align: left }
+tr[aria-current=true] { background: #e1f4ed }
+output{display:block;margin:8px 0;font-weight:600}
+
+h1,h2,p{margin:0}p{margin-top:12px}
+.study-trail~header{display:none}
+body{overflow-wrap:anywhere}
+h1{font-size:clamp(26px,4vw,38px)}
+h3{font-size:15px;margin:14px 0 6px}
+.lead{font-size:17px;max-width:86ch}
+.eyebrow{font-weight:700;color:var(--pine);letter-spacing:.1em;font-size:12px;margin:16px 0 6px}
+button{font-weight:600;color:var(--pine)}
+label{font-weight:600;display:grid;gap:4px;min-width:0}
+.grid,.pair{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0;min-width:0}
+svg{display:block;width:100%;touch-action:pan-y}
+figcaption{font-weight:600;margin:12px 0 5px}
+svg text{fill:var(--muted);font:13px system-ui,sans-serif}
+.legend{display:flex;gap:7px 22px;flex-wrap:wrap;font-weight:650;margin:10px 0}
+#maps svg{background:#f3f7f8;height:165px;border-radius:4px}
+#maps small{display:block;margin-top:6px}
+.summary{padding:12px;background:#e5f4ef;border-left:4px solid var(--pine)}
+td:first-child{text-align:left}
+summary{font-size:15px}
+#hours{max-height:320px}
+@media(max-width:750px){.grid,.pair{grid-template-columns:1fr}.grid{gap:10px}#maps svg{height:145px}}
+</style>
+</head>
+<body>
+<header><nav aria-label="Study navigation">
+<strong>WEPP FOREST &nbsp; / &nbsp; 04A</strong><a href="../package.md">G2 roadmap</a><a href="README.md">Methods and replay</a>
+</nav></header>
+<main>
+<div class="eyebrow">BLACKWOOD CREEK &nbsp; / &nbsp; CONTROLLED HILLSLOPE EXPERIMENT</div>
+<div class="row"><h1>Where a hillslope narrows</h1><button id="export">Download selected CSV</button></div>
+<p class="context">Study 2026-12-31 · Peridot 976e8c1 · Forest-RS 393823976 · 30 m terrain · Synthetic weather, 1980 calendar</p>
+<p class="lead">A narrowing toe can sustain runoff well after rain stops. On hill 191 the variable-width model exported 31 mm more surface water over a wet week. When we removed the final storm, it still exported 36 mm. The extra flow came with a <strong>smaller</strong> response to that storm.</p>
+<p>These are experimental simulations on five mapped hillslopes. The pulses deliberately test routing and storage. Observed storms and gauge discharge belong to the basin studies.</p>
+<section aria-label="Experiment controls">
+<div class="grid">
+<label>WBT hill ID<select id="hill"></select></label>
+<label>Day seven and antecedent rain<select id="storm">
+<option value="wet">100 mm / 12 h after 400 mm</option><option value="omit">No pulse after 400 mm</option>
+<option value="long">100 mm / 12 h after 160 mm</option><option value="burst">140 mm / 2 h after dry days</option>
+<option value="stress">240 mm / 30 min after dry days</option>
+</select></label>
+<label>Overland flow elements (OFEs)<select id="cap"><option value="5">5 elements</option><option value="3">3 elements</option></select></label>
+</div>
+<p id="site"></p>
+<p class="summary" id="finding" aria-live="polite"></p>
+</section>
+<section>
+<h2>01 &nbsp; From a mapped footprint to a routing profile</h2>
+<p>Each square is a 30 m pixel. Colors follow the model from the uppermost element (dark blue) to the toe (gold). G2 divides the mapped area of each distance band by its length to find the equivalent flow width. The rectangle uses one width along the whole path.</p>
+<div id="maps" class="grid"></div>
+<p id="geom"></p>
+<p>Read the plan from left to right. Its steps are effective widths, which summarize terrain across multiple paths. The <strong>matched</strong> calculation holds G2 lengths, gradients and total area fixed, then gives every element the same width. Comparing G2 with matched isolates width redistribution, including changes in each element’s storage and receiving area.</p>
+<div id="geometry" class="scroll" tabindex="0" role="region" aria-label="Geometry by element"></div>
+</section>
+<section>
+<h2>02 &nbsp; What reaches the toe?</h2>
+<p>The two pathways use separate scales. Each plot keeps a common scale across hills and OFE counts for the selected storm. Depths use each profile’s full modeled area. Select an hour by pointer or use the arrow keys.</p>
+<div id="legend" class="legend"></div>
+<div class="pair">
+<figure><figcaption>Surface export · mm/h</figcaption><svg id="q" viewBox="0 0 470 230" tabindex="0" role="slider" aria-label="Surface export by hour" aria-valuemin="0" aria-valuemax="23"></svg></figure>
+<figure><figcaption>Lateral export · mm/h</figcaption><svg id="l" viewBox="0 0 470 230" tabindex="0" role="slider" aria-label="Lateral export by hour" aria-valuemin="0" aria-valuemax="23"></svg></figure>
+</div>
+<output id="readout"></output>
+<div id="totals" class="scroll" tabindex="0" role="region" aria-label="Storm totals"></div>
+<p>Peak means maximum hourly surface export. Soil return can enter the surface flow and infiltrate again. Sediment is mass leaving the final OFE before channel routing.</p>
+<details id="detail"><summary>Hourly measurements and daily recession</summary>
+<div id="hours" class="scroll" tabindex="0" role="region" aria-label="Hourly exports in millimeters"></div>
+<div id="days" class="scroll" tabindex="0" role="region" aria-label="Daily exports in millimeters"></div></details>
+</section>
+<section>
+<h2>03 &nbsp; How much water was already moving?</h2>
+<p>The wet experiment adds 100 mm on day seven after four 100 mm days and one dry day. Each paired control receives the same weather until that pulse, then no further rain. The difference measures the change in export caused by adding rain. It cannot identify the age of the water.</p>
+<p class="context">This panel always compares the wet and omitted pulses for the chosen hill and OFE count. All columns are hillslope-equivalent mm.</p>
+<div id="omit" class="scroll" tabindex="0" role="region" aria-label="Antecedent control"></div>
+<p id="memory" class="summary"></p>
+</section>
+<section>
+<h2>04 &nbsp; Follow the water and sediment downslope</h2>
+<p>Read each group from OFE 1 to the toe. Day-seven fluxes are volumes, so a transfer keeps its units when the receiving area changes. Net rain is throughfall. Gross infiltration can include previously returned water. Δ queue is the change in water awaiting transfer at the upstream boundary.</p>
+<div id="water" class="scroll" tabindex="0" role="region" aria-label="Day seven transfers"></div>
+<details><summary>Day-seven soil storage and sediment ledger</summary><div id="stocks" class="scroll" tabindex="0" role="region" aria-label="Storage and sediment"></div>
+<p>The soil ledger includes signed net atmospheric exchange. A negative net removal is an input. The first return hour refers to local release during day seven, including inherited drainage. A dash means none occurred that day.</p></details>
+</section>
+<section>
+<h2>05 &nbsp; Does the result travel to other hills?</h2>
+<p>Differences are signed, in mm on day seven. “Total” is G2 minus rectangle. “Width” is G2 minus matched. The other OFE count tests sensitivity to spatial aggregation.</p>
+<div id="contrast" class="scroll" tabindex="0" role="region" aria-label="Five hillslope contrasts"></div>
+<p>On widening side 2023 with five elements and wet antecedents, width alone raises lateral export by 0.60 mm. The full change lowers it by 3.48 mm. Changes in profile length and gradient can reverse the inference about width.</p>
+<p>On side 2082 each of five bands contains just two pixels. G2 and matched agree exactly across every weather sequence there. With three bands, pixel counts differ. This small footprint shows how a single pixel can change the apparent shape.</p>
+</section>
+<section>
+<h2>06 &nbsp; Cost and decision</h2>
+<p id="bench"></p>
+<div id="cost" class="scroll" tabindex="0" role="region" aria-label="Timing medians"></div>
+<p id="costnote"></p>
+<p class="summary"><strong>Keep G2 experimental.</strong> The geometry changes runoff persistence, lateral export and sediment response. On hill 191 the wet day delivers more sediment despite less surface water. Measure recession and runtime alongside peak discharge at Cedar before drawing conclusions about benefit.</p>
+</section>
+<details open><summary>Design, checks and limits</summary>
+<p>Of 601 Blackwood hills, 49 were all evergreen and realized both requested counts in both profiles. We selected two narrowing hills, two near-rectangular controls and one widening side from terrain alone. Each pair uses the same forest management and local soil. Cross-hill differences include soil and slope. Input cover and management are deliberately uniform within each hill.</p>
+<p>We regenerated distance on conditioned relief after detecting missing or inconsistent archived distances. All 29,532 hillslope pixels passed the new check. Both profiles use a 60 m target and no buffer. The rectangular slope uses weighted paths. G2 uses the longest path length and area-weighted local gradients in distance intervals.</p>
+<p>Each of 150 single-hill simulations ran for 366 days with warm synthetic weather. The first three pulse designs produced no day-seven soil return. The wetter sequence and its omitted-pulse control were added to expose carryover. No additional pressure term or calibration was introduced.</p>
+<p id="checks"></p>
+<p>CSV includes the three displayed runs with day-seven measurements by OFE and all hourly toe exports repeated by run. The full study data include every scenario, daily recession, mapped labels and input hashes. <a href="README.md">Review the methods</a> or return to the <a href="../package.md">work package</a>.</p>
+<p><button id="all">Download all 150 runs · JSON</button></p></details>
+<footer>Experimental study · Report revision 1 · Documentation updated <time>2026-12-31</time></footer>
+</main>
+<script id="values" type="application/json">@values</script>
+<script>@script</script>
+</body>
+</html>

@@ -1,5 +1,18 @@
 # Campaign roadmap
 
+## WBT variable-width hillslopes
+
+**Branch** `feature/distributed-hillslope-hydrology` · [Stage reports and dependencies](docs/work-packages/20261231_wbt_variable_width_mofe/package.md)
+
+**Goal** — Determine whether mapped flow width improves flood and sediment response at practical watershed cost. Author one interactive HTML report per stage here in Forest-RS.
+
+| When | Next action | Ready to move on when |
+| --- | --- | --- |
+| Now | Review the [4a individual hills](docs/work-packages/20261231_wbt_variable_width_mofe/stage4a/hillslopes.html). | Operator authorizes Cedar. |
+| Waiting | 4b Cedar → 4c Blackwood → 4d synthesis | Each report receives its own operator review before the next study. |
+
+**Stop here** — Hold before 4b. G2 remains experimental.
+
 ## Board rules
 
 - On `main`, keep the template and rules only. On a campaign branch, insert one live board above these rules. Small changes can use a work package alone.
