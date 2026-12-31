@@ -2,6 +2,20 @@
 use super::*;
 use std::cell::RefCell;
 
+// FRWATC stores ice relative to the residual water in the frozen thickness.
+// Preserve the physical zero when converting the two terms to report precision.
+// A negative store already present in the solver must remain visible.
+pub(super) fn report_ice_adjustment(ice: Depth, wp: f32, frozen: Depth, mineral: f32) -> f32 {
+    let rounded = ice as f32 * mineral;
+    let zero = -(wp as Depth) * frozen;
+    let report_zero = -(wp * mineral) * frozen as f32;
+    if ice == zero || (ice > zero && rounded < report_zero) {
+        report_zero
+    } else {
+        rounded
+    }
+}
+
 /// Depths in m over one OFE, except the hourly lateral link in m³.
 /// Hours 1–23 post inside the distributed solve. The common final hour
 /// posts after ET. Only unrouted controls mix return into lateral supply.
@@ -2144,13 +2158,21 @@ pub(in crate::continuous) fn simulate(
                     column
                         .layers
                         .iter()
-                        .map(|l| {
+                        .enumerate()
+                        .map(|(i, l)| {
                             // Equivalent storage and retention over the footprint.
                             // Keep geometric layer and frost depths unchanged.
                             let mut r = l.report();
                             let f = mineral as f32;
                             r.st *= f;
-                            r.ice *= f;
+                            if DISTRIBUTED
+                                && l.ice < 0.
+                                && let Some(state) = &frost
+                            {
+                                r.ice = report_ice_adjustment(l.ice, l.wp, state.frozen_m(i), f);
+                            } else {
+                                r.ice *= f;
+                            }
                             r.wp *= f;
                             r.por *= f;
                             r.theta_fc *= f;

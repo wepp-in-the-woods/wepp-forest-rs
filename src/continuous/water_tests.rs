@@ -240,3 +240,23 @@ fn survey_depth_conductivity_and_empty_receiver() {
     let b = sealed.drainage_batch(0., 75., 0., 100.);
     assert_eq!(b.rates[2].vertical, 0.);
 }
+
+#[test]
+fn frozen_water_zero_survives_report_rounding() {
+    // Blackwood 333, OFE 3, first layer, 1997-04-10.
+    let wp = 0.1494517_f32;
+    let frozen = 0.0006098852847460684_f64;
+    let ice = -9.114839433819613e-5_f64;
+    assert_eq!(ice + f64::from(wp) * frozen, 0.);
+    assert!(ice as f32 + wp * (frozen as f32) < 0.);
+    for fraction in [1., 0.75, 0.09] {
+        let reported = |adjustment| {
+            let offset = super::driver::report_ice_adjustment(adjustment, wp, frozen, fraction);
+            super::hbp::water_stores(0., offset, wp * fraction, 0.1, frozen as f32).1
+        };
+        assert_eq!(reported(ice), 0.);
+        assert!(reported(ice.next_up()) >= 0.);
+        assert!(reported(ice + 1e-6) > 0.);
+        assert!(reported(ice - 1e-6) < 0.);
+    }
+}

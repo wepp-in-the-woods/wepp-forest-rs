@@ -1731,6 +1731,10 @@ impl Frost {
         self.ponded + self.bottom_water
     }
 
+    pub(super) fn frozen_m(&self, layer: usize) -> Depth {
+        self.exchange[layer].frozen_m
+    }
+
     pub(super) fn pass_state(&self, infiltration_enabled: bool) -> PassFrost {
         let depths = self.front_depths();
         let layers = self
