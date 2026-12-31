@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Before R13 | [Review Cedar conductivity and recession](docs/work-packages/20261229_rock_outcrop/r12b/README.md), [sediment tracing](docs/work-packages/20261229_rock_outcrop/r12a/README.md), the hill 24 deposition limit, the R12 correction and R11 sign-in limitation. | Decide the private binary pair, erosion control and Blackwood protection margins before scoring. |
+| Before R13 | Update the [private Forest pair](docs/work-packages/20261229_rock_outcrop/r11/README.md) with the [R12 correction](docs/work-packages/20261229_rock_outcrop/r12/numerics.md). Recheck Cedar 741 and 822, both queued climate choices, access and rollback. | Verify the paired pins, document browser sign-in status and agree on the erosion control and Blackwood protection margins before scoring. |
 | R13 and R15 | [Protect Blackwood, then publish the synthesis](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Check historical forcing first, then climate options. Operator reviews adoption. R14 independent basins remain follow-on work. |
 
 **Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.
