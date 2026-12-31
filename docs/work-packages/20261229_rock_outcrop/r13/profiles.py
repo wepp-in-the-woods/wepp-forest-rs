@@ -65,3 +65,30 @@ data.loc[data.changed].to_csv(out / "erosion.csv", index=False)
 print(lookup.groupby("changed").area_m2.sum())
 print("D0 fraction", np.average(lookup.rock, weights=lookup.area_m2))
 print("Shallow isotropic splits", lookup[["A_iso200", "C_iso200"]].sum())
+
+# Match the first resolved layer after specialization. YAML v2 stores the
+# enabled lower boundary per OFE, while 7778 has a common profile footer.
+paired = lookup[["hill", "ofe", "area_m2"]].copy()
+assert rows.sat.eq(0.75).all()
+for case in ["A", "C"]:
+    first = rows.query("case==@case and layer==1").set_index(["hill", "ofe"])
+    paired = paired.join(first.ksat.rename(case + "_top"), on=["hill", "ofe"])
+    if case == "A":
+        paired = paired.join(first.legacy_bottom.rename("A_bottom"), on=["hill", "ofe"])
+boundaries = []
+for i in range(1, 602):
+    deck = json.loads((x / "C" / str(i) / f"p{i}.soil.yaml").read_bytes())
+    assert "bottom_conductivity_mm_h" not in (deck.get("preparation") or {})
+    for ofe in deck["ofes"]:
+        assert "bottom_conductivity_mm_h" not in (ofe.get("specialization") or {})
+        b = ofe["mineral"]["bottom_boundary"]
+        assert b["enabled"] == 1
+        boundaries.append(b["conductivity_mm_h"])
+paired["C_bottom"] = boundaries
+assert paired.notna().all().all()
+paired.to_csv(out / "conductivity.csv", index=False, float_format="%.12g")
+for field in ["top", "bottom"]:
+    a, b = [paired[k + "_" + field].to_numpy() for k in ["A", "C"]]
+    diff = np.sign(b - a)
+    diff[np.isclose(a, b, rtol=1e-12, atol=0)] = 0
+    print(field, paired.groupby(diff).area_m2.sum() / paired.area_m2.sum())
