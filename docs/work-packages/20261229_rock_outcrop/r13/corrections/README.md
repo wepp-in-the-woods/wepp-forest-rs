@@ -2,7 +2,7 @@
 
 31 December 2026 · [Original comparison](../README.md) · [Interactive report](../blackwood.html) · [Campaign](../../package.md)
 
-Both software failures are resolved in local builds. Forest-RS `39382397` corrects a reported stock. CLIGEN-RS `98ef98d6` publishes all three previously blocked Daymet pairs. The original 601-hill basin comparison used archived Daymet text weather at ×1.20. The climate Parquet experiment used four hills. The corrections leave the evidence for reviewing annual discharge, flood peaks and sediment unchanged. Release pins and deployment remain separate decisions.
+Both software failures are resolved in local builds. Forest-RS `39382397` corrects a reported stock. CLIGEN-RS `98ef98d6` publishes all three previously blocked Daymet pairs. The original 601-hill basin comparison used archived Daymet text weather at ×1.20. The climate Parquet experiment used four hills. The corrections leave the evidence for reviewing annual discharge, flood peaks and sediment unchanged. The [private WEPPpy installation](../../r13_refresh/README.md) uses these revisions. Public adoption remains pending.
 
 ## Zero ice on Blackwood 333
 

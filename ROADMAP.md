@@ -8,7 +8,6 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| R13 release integration | Review [Forest and CLIGEN corrections](docs/work-packages/20261229_rock_outcrop/r13/corrections/README.md) for consumer pins. | Verify the installed binaries reproduce the corrected stock and three affected Daymet pairs before rollout. |
 | After R13 | [R15 synthesis and operator review](docs/work-packages/20261229_rock_outcrop/package.md#phase-3--deploy-to-forest-and-verify). | Review Blackwood annual delivery and peak flags before adoption. R14 independent basins remain follow-on work. |
 
 **Review gate** — Keep the preset unavailable until project verification. Runon partition stays deferred. Performance is accepted as measured. Carry open work in the packages when clearing this board for merge.
