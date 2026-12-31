@@ -1,6 +1,6 @@
 # R · Rock outcrop, Armored Bare and Disturbed OSS
 
-**30 December 2026 · R12a Cedar hydraulics and sediment tracing · Review before R13**
+**30 December 2026 · R12b Cedar conductivity comparison · Review before R13**
 
 [Campaign board](../../../ROADMAP.md) · [Package index](../README.md) · [Decisions](#decisions-for-review) · [Climate delivery](#climate-delivery)
 
@@ -74,7 +74,9 @@ Recommend geological precedence, per-OFE soil assignment and the D0 intact fract
 
 **[R12a · Cedar hydraulics and sediment flushing](r12a/cedar-hydraulics.html)** · [Findings](r12a/README.md) · [Methods](r12a/methods.md). Restoring mapped lower-boundary conductivity reduced mean recharge by 292 mm/year and increased September soil storage by 58 mm. The autumn flood deficit fell from 46.3% to 39.0% and summer bias from +50.9% to +29.7%. Separate tracers on the original R12 runs showed that adding half of surveyed rubble to exposure increased the opening bed contribution in 289 of 296 date-matched episodes. Only 0.58% of C episode export was resting on a channel bed at episode opening. The earlier erosion lookup comparison explains most of the change in load.
 
-**Next action** — Review the water response first. Resolve the additional deposition limit on hill 24 before any mapped sediment fit. Check hillslope supply before considering channel calibration. The private R11 binary stopped on Cedar 741 and 822. R12 used a separate corrected build. Review that pair and the remaining browser sign-in limitation before any deployment change. Agree on physical Blackwood margins and controls before R13. Keep fully exposed transport separate. Independent basins remain follow-on work.
+**[R12b · Cedar conductivity map and flood hydrographs](r12b/cedar-boundary.html)** · [Findings](r12b/README.md) · [Methods](r12b/methods.md). A uniform 0.059168 mm/h matched the whole-area mean of the project map. Relative to the 0.10 mm/h run, the lower uniform value reduced the autumn deficit from 46.3% to 37.0% and summer excess from 50.9% to 25.8%. The map improved four of 23 autumn volumes over this new control. Opposite responses across hills make the map important for studying sources. In eight dry summer low weeks, recharge continued at 1.02 mm/day under the lower uniform setting. Check soil drainage alongside groundwater recession.
+
+**Next action** — Review the lower uniform Cedar benchmark and compare summer recessions before groundwater tuning. Resolve the additional deposition limit on hill 24 before any mapped sediment fit. Check hillslope supply before considering channel calibration. The private R11 binary stopped on Cedar 741 and 822. R12 used a separate corrected build. Review that pair and the remaining browser sign-in limitation before any deployment change. Agree on physical Blackwood margins and controls before R13. Keep fully exposed transport separate. Independent basins remain follow-on work.
 
 ## Phase 1 — Individual hillslopes and Cedar
 
@@ -228,6 +230,7 @@ Use **Forest** as the validation deployment. Confirm the serving host, environme
 | [R11 · Private deployment](r11/README.md) | Deploy the pinned WEPPpy, wepppyo3, Forest-RS and CLIGEN-RS set to Forest. Check web and workers, mounted vs packaged artifacts, data access, native libraries and sidecars. | Verify hashes on each service. Smoke-test legacy, daily and hourly creation, a real queued climate build, a hill, network and reports. Exercise rollback and restore the candidate for qualification. |
 | [R12 · Cedar replay](r12/README.md) | Reproduce the complete R1 cohort, Cedar controls and accepted candidates from fresh projects using identical archived forcing first. | Trace from raw components to actual model inputs and outputs. Reconcile differences due to the revised mapping separately. Verify balances, export, restarts and equivalent segmentation. |
 | [R12a · Cedar hydraulics and sediment tracing](r12a/README.md) | Compare mapped and uniform bottom conductivity, then trace previously stored material in R12. | Review the water-only exception on hill 24 and the evidence for multiyear storage. |
+| [R12b · Cedar conductivity and discharge](r12b/README.md) | Separate mean conductivity from its spatial distribution over the same 24 years. | Retain the uniform comparison for water and the map for spatial sensitivity. Review before fitting sediment. |
 | R13 | Protect Blackwood on the full 1980–2025 reference and verify the climate matrix independently. | Include 381, 591, wet hill 581, January 1997, seasonal snow, ASO, SNOTEL, floods, groundwater and sediment. Match forcing, initialization and coverage. Compare daily and hourly on common available dates within each source. Never fabricate missing years. |
 | R14 · Follow-on | Test independent rocky terrain and a low-exposure control after this campaign. This does not block R15. | Prefer a basin with independent outcrop mapping, observed floods and sediment data. Distinguish input uncertainty, treatment response and transferability. |
 | R15 | Publish the deployment receipt, scientific synthesis, regression matrix, exceptions, release compatibility and rollback instructions. | Operator decides adoption, defaults and wider rollout. Keep unresolved mechanisms and new calibration outside this campaign. |

@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="R12b · 30 December 2026 · Cedar Creek · Forest 5c7f9717 · 1980–2003 gridMET · Lower boundary at equal mean conductivity">
+<title>Cedar Creek | Does the bedrock conductivity map matter?</title>
+<style>
+@@THEME@@
+html{scroll-padding-top:55px}
+.wrap,main{max-width:1150px;margin:auto;padding:0 18px}
+header{background:var(--mast);color:white;padding:25px 0 22px}
+header p{color:#daeaed;margin:6px 0 0}
+header a{color:#a7e8de;margin-right:16px}
+.kicker{font-size:12px;letter-spacing:.105em;text-transform:uppercase;font-weight:650}
+h1{font-size:clamp(24px,3.2vw,36px);letter-spacing:-.03em;margin:10px 0 6px}
+nav.menu{position:sticky;top:0;z-index:4;background:white;border-bottom:1px solid var(--rule)}
+.menu .wrap{display:flex;overflow:auto;gap:22px;padding-block:11px;white-space:nowrap}
+.menu a{font-weight:650;text-decoration:none;font-size:13px}
+.menu a:hover{text-decoration:underline}
+section,.card{border:1px solid var(--rule);border-radius:9px;background:white;margin:15px 0;padding:20px;min-width:0}
+.cards,.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.columns>div{min-width:0}
+.card{padding:14px 18px}
+.card b{display:block;font-size:26px;letter-spacing:-.03em;margin:3px 0}
+.card strong,.muted,small{font-size:13px}
+small,.muted{color:var(--muted)}
+h2{font-size:21px;letter-spacing:-.02em;margin:0 0 10px}
+h2 span{font-size:15px;color:var(--rust);margin-right:10px}
+h3{font-size:15px;margin:13px 0 6px}
+p{max-width:104ch}
+.note{border-left:3px solid var(--rust);padding:5px 14px}
+.controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-block:15px}
+label{display:grid;gap:5px;min-width:0;font-size:13px;font-weight:600;max-width:100%}
+select{min-width:0}
+input[type=range]{width:100%;accent-color:var(--rust);margin:5px 0}
+.scroll{overflow:auto}
+table{font-size:13px;border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}
+th,td{border-bottom:1px solid #dfe7ea;padding:7px 9px}
+th{color:#2d4e5c;background:#edf3f5;font-weight:630}
+tr th:first-child{position:sticky;left:0;text-align:left;z-index:1}
+td:last-child{background:#edf8f4;font-weight:620}
+.key{display:inline-flex;align-items:center;gap:4px;margin:3px 13px 5px 0;font-size:12px;font-weight:640}
+.key i{width:20px;border-top:3px solid}
+svg{display:block;width:100%;height:auto;cursor:crosshair}
+svg text{font:13px system-ui;fill:#38535e}
+canvas{display:block;width:100%;height:auto;cursor:crosshair;background:#f1f5f6;border-radius:5px}
+.ramp{height:10px;margin-top:8px}
+.tick{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.read{background:#eef4f6;padding:10px 12px;border-radius:5px;margin-top:8px}
+summary{font-weight:650;color:var(--pine);cursor:pointer}
+details{margin-top:14px}
+@media(max-width:800px){
+.wrap,main{padding-inline:12px}
+.cards,.columns{grid-template-columns:minmax(0,1fr);gap:8px}
+.cards{margin-top:10px}
+.card{margin:0;padding:9px 12px}
+.card b{font-size:21px}
+section{padding:14px}
+h2{font-size:19px}
+th,td{padding:6px}
+svg text{font-size:15px}
+}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="kicker">WEPP Forest &nbsp; / &nbsp; R12b &nbsp; / &nbsp; 30 December 2026</div>
+<h1>Does Cedar Creek need the bedrock conductivity map?</h1>
+<p>Oregon · 864 hillslopes · 371 channels · 1980–2003 gridMET · USGS 14139700</p>
+<p><a href="../package.md">Campaign</a><a href="README.md">Findings</a><a href="methods.md">Methods</a><a href="../r12a/cedar-hydraulics.html">Earlier flushing study</a></p>
+</div></header>
+<nav class="menu" aria-label="Study"><div class="wrap"><a href="#experiment">01 Comparison</a><a href="#geography">02 Hillslope map</a><a href="#season">03 Seasons</a><a href="#floods">04 Floods</a><a href="#decision">05 Decision</a></div></nav>
+<main>
+<div class="cards" id="cards"></div>
+<section id="experiment">
+<h2><span>01</span>Separate the mean conductivity from the map</h2>
+<p><strong>The lower mean explains the improvement at the gauge.</strong> Applying the map at that mean brought only four of 23 autumn flood volumes closer to observations. The map still changed which hills supplied the floodwater.</p>
+<p>Water that drains through the bottom of the soil enters a shallow groundwater store. Slower drainage can leave more water in the soil when autumn storms arrive. The earlier Cedar experiment changed both the average drainage rate allowed by the boundary and its distribution across hills. A third run separates those effects.</p>
+<div class="columns">
+<div>
+<h3>Three versions of the same watershed</h3>
+<p><b>C · Original uniform.</b> The continental soil build assigns 0.10 mm/h on every hill.</p>
+<p><b>U · Lower uniform.</b> Every hill gets 0.059168 mm/h, the area-weighted mean of the Cedar map.</p>
+<p><b>H · Mapped.</b> Each hill gets its own value from the project’s bedrock map, including the original ×0.25 multiplier. The whole-watershed mean is the same as U.</p>
+</div>
+<div><h3>How well does each reproduce discharge?</h3><div id="score"></div><p class="muted">Daily means on 7,942 matched dates. Peak days and seven-day windows come from the gauge. A negative bias means too little simulated water.</p></div>
+</div>
+<p class="note" id="split"></p>
+<details><summary>What stayed fixed, and what does the map test?</summary>
+<p>All three histories use Forest 5c7f9717 with distributed D6 drainage, hourly Harder–Pomeroy, a single snow layer, frost and the same 1980–2003 gridMET weather. Initialization covers 1980 and 1981. The observed discharge series ends 29 September 2003. Annual budgets include all of 2003.</p>
+<p>U and H have identical input files apart from bottom conductivity. Both use the same earlier erosion settings on hill 24 following the R12a sediment failure. This experiment evaluates water only. The comparison includes no sediment calibration.</p>
+<div id="weights"></div>
+<p>Only mineral soil drains through the lower boundary. Multiplying each input conductivity by its mineral area and the hours in a year gives the nominal depth above. That calculation assumes a unit gradient throughout the year. Actual drainage depends on the soil and bedrock resistances, frost and mobile water. The mapped case tests the combined effect of variation and its placement relative to soils and climate.</p>
+</details>
+</section>
+<section id="geography">
+<h2><span>02</span>Where does water accumulate?</h2>
+<p>Choose a quantity to see how restoring the map changes an individual hill. Each colored area represents a modeled hillslope. Select a hill on the map or use the list to inspect all three runs.</p>
+<div class="controls">
+<label>Show on map<select id="layer">
+<option value="H_mm_h">Mapped conductivity · mm/h</option><option value="sept">September soil water change · mm</option><option value="recharge">Annual recharge change · mm/year</option><option value="surface">Annual surface change · mm/year</option><option value="lateral">Annual lateral change · mm/year</option><option value="autumn">Autumn flood delivery change · mm</option>
+</select></label>
+<label>Hillslope<select id="hill"></select></label><button id="csvHill">Download hills CSV</button></div>
+<div class="columns">
+<div><canvas id="map" role="img" aria-label="Cedar Creek hillslopes. Use the adjacent list to select a hill."></canvas><div class="ramp" id="ramp"></div><div class="tick" id="tick"></div>
+<p class="muted">North up · 10 m cells · 8.23 km across. Gray gaps include channels. The selected hill has a dark outline. Changes are H minus U, expressed over each hill’s area.</p></div>
+<div><h3 id="hillTitle"></h3><div id="profile"></div><p class="read" id="local" aria-live="polite"></p>
+<p class="muted">Soil water is the mean closing stock on the last day of the month. Autumn delivery sums surface and lateral water leaving the hill during the 23 flood weeks, before channel routing.</p></div>
+</div>
+<h3>Do local gains and losses cancel at watershed scale?</h3>
+<div id="groups"></div><p class="muted">Each column is a contribution to the basin-wide change. Read across the row to add the two groups. The split uses the uniform mean as the dividing point.</p>
+<p class="note">All 431 hills with lower mapped conductivity ended September wetter on average and delivered more water across the 23 autumn weeks. All 433 higher-conductivity hills did the reverse. The first group added 174 mm over Cedar and the second removed 261 mm, leaving an 87 mm reduction before routing.</p>
+</section>
+<section id="season">
+<h2><span>03</span>What changes between summer and autumn?</h2>
+<div class="columns">
+<div>
+<div class="controls"><label>Monthly averages<select id="metric"><option value="q">Discharge · m³/s</option><option value="storage">Soil water · mm</option><option value="recharge">Recharge · mm/day</option><option value="surface">Surface export · mm/day</option><option value="lateral">Lateral flow · mm/day</option><option value="springs">Springs · mm/day</option></select></label></div>
+<div id="monthlyKey"></div><div id="monthlyPlot"></div><label>Water year month<input type="range" id="month" min="0" max="11" value="0"></label>
+<div id="monthlyRead" class="read" aria-live="polite"></div></div>
+<div><h3>Annual fluxes and seasonal stocks</h3><div id="budget"></div><p class="muted">Annual fluxes in mm/year and stocks in mm for 1982–2003. Springs return stored water to channels. Adding springs to recharge would count that water twice.</p><p id="summer" class="note"></p></div>
+</div>
+</section>
+<section id="lowflow">
+<h2>Why does summer discharge stay high?</h2>
+<p>Each year we selected the seven consecutive days in July–September when the gauge averaged its lowest flow. Every run exceeded the gauge in all 22 weeks. Even the lower uniform case supplied more water through springs alone than the gauge recorded in 18 of those weeks.</p>
+<div class="controls"><label>Summer low weeks<select id="lowWeeks"><option value="dry">No modeled precipitation or snowpack · 8 weeks</option><option value="all">All 22 weeks</option></select></label><button id="saveLow">Download weeks CSV</button></div>
+<div id="lowTable"></div>
+<p class="note" id="lowRead"></p>
+<p class="muted">All rows use equivalent depth over Cedar. Recharge feeds the shallow store. Its change equals hillslope recharge plus channel seepage minus spring return. Surface and lateral flows enter channels alongside springs. Channel storage and routing separate these inputs from discharge measured at the outlet.</p>
+</section>
+<section id="floods">
+<h2><span>04</span>Did the map improve individual storms?</h2>
+<div class="controls"><label>Observation sample<select id="sample"><option value="autumn">October–November</option><option value="autumn_no_flags">Autumn without estimates</option><option value="other">Other months</option><option value="all">All 100 floods</option></select></label>
+<label>Observed peak<select id="event"></select></label>
+<button id="save">Download week CSV</button></div>
+<div id="scores"></div><p class="muted" id="uncertainty"></p>
+<div class="columns">
+<div><h3>Daily mean discharge · m³/s</h3><div id="floodKey"></div><div id="hydro"></div>
+<label>Day in flood window<input type="range" id="day" min="0" max="6" value="3"></label><div class="read" id="cursor" aria-live="polite"></div></div>
+<div><h3 id="weekTitle"></h3><div id="eventTable"></div>
+<p class="muted">Opening soil water is the stock before the first day. Fluxes cover seven days. An observed peak is missed when the simulated maximum within one day is less than half that peak.</p><p id="storm" class="note"></p></div>
+</div>
+<div id="sourcePanel"><h3>Where did the difference in this autumn flood come from?</h3>
+<div id="contributions"></div><p class="muted">H minus U, expressed in mm over Cedar. The last column sums terminal surface and lateral water. Recharge is stored separately and can return later. Choose another autumn peak above to compare the hills supplying that week.</p>
+<p id="contrast" class="note"></p></div>
+</section>
+<section id="decision">
+<h2><span>05</span>Implications for calibration</h2>
+<p id="recommend"><strong>Keep the lower uniform run as the Cedar water benchmark.</strong> It reduced summer excess and improved 21 of 23 autumn volumes relative to the original run. Floods still fell short by 37% in aggregate. On the lowest observed weeks it averaged 0.418 m³/s against 0.238 m³/s measured.</p>
+<p>The map improved daily errors in 57 of 100 flood windows, yet brought only 27 weekly volumes closer to the gauge. Keep it as a spatial comparison when investigating which hills feed channels. Check independent evidence on drainage and summer recession before adopting a conductivity or fitting sediment delivery.</p>
+<h3>How much does the result depend on the years sampled?</h3>
+<div id="paired"></div>
+<p class="muted">Each cell shows the paired change and its central 95% range from 10,000 resamples of the same calendar years. Lower absolute errors are better. Bias changes are in percentage points. These ranges describe sensitivity to the sampled years. They exclude measurement, forcing and parameter uncertainty.</p>
+<p>The gauge measures total streamflow. Agreement at the outlet cannot establish the actual subsurface pathways or locate real saturated areas. The map represents a hillslope average. Simulated storage and recharge lack paired field measurements here.</p>
+<p><a href="README.md">Findings and next experiment</a> · <a href="methods.md">Methods and checks</a> · <a href="../package.md">Campaign</a></p>
+</section>
+</main>
+<script>
+const data=@@DATA@@;
+const $=id=>document.getElementById(id), runs=['C','U','H'];
+const label={C:'C · 0.10',U:'U · Mean',H:'H · Map',obs:'Gauge',wepp_260430:'wepp_260430'};
+const color={C:'#ab4606',U:'#715297',H:'#00745d',obs:'#243941',wepp_260430:'#3e54a9'};
+const dash={C:'8 4',U:'10 3 2 3',H:'',obs:'',wepp_260430:'2 4'};
+const fmt=(x,n=1)=>x.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const sign=(v,n=1)=>(v>0?'+':'')+fmt(v,n),pct=x=>sign(x)+'%';
+const mean=(rows,k)=>rows.reduce((sum,v)=>sum+v[k],0)/rows.length;
+const windowRow=(model,group)=>data.windows.find(v=>v.model===model&&v.group===group);
+const score=model=>data.discharge.find(v=>v.sample==='all'&&v.model===model);
+const annual=(model,k)=>mean(data.annual.filter(r=>r.model===model),k);
+const options=(id,pairs)=>$(id).replaceChildren(...pairs.map(([k,v])=>new Option(v,k)));
+function table(id,heads,rows){
+ $(id).innerHTML='<div class="scroll" tabindex="0"><table><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr><th scope="row">'+row[0]+'</th>'+row.slice(1).map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function comparison(id,col,rows){
+ table(id,[col,...runs.map(a=>label[a])],rows.map(([name,f])=>[name,...runs.map(f)]));
+}
+function download(name,rows){
+ const fields=Object.keys(rows[0]),text=[fields,...rows.map(row=>fields.map(k=>row[k]))].map(row=>row.join(',')).join('\n')+'\n';
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+ a.href=url;a.download='cedar-'+name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+function lowFlow(){
+ const weeks=data.low.filter(v=>$('lowWeeks').value==='all'||(v.weather===0&&v.swe===0));
+ const rate=(a,k)=>mean(weeks.filter(v=>v.model===a),k);
+ const fields=[['obs_mm_day','Observed outlet'],['gauge','Simulated outlet'],['surface','Surface export'],['lateral','Lateral export'],['springs','Spring return'],['recharge','Hillslope recharge'],['bed_recharge','Channel seepage'],['gw_change','Shallow storage change']];
+ comparison('lowTable','Mean rate · mm/day',fields.map(([k,name])=>[name,a=>fmt(rate(a,k),3)]));
+ $('lowRead').textContent='U · The shallow store received '+fmt(rate('U','recharge')+rate('U','bed_recharge'),3)+' mm/day and released '+fmt(rate('U','springs'),3)+' mm/day through springs. Lateral flow supplied another '+fmt(rate('U','lateral'),3)+' mm/day directly to channels.';
+ $('saveLow').onclick=()=>download('low-weeks',weeks);
+}
+$('lowWeeks').onchange=lowFlow;
+lowFlow();
+const autumn=a=>windowRow(a,'autumn');
+$('cards').innerHTML=runs.map(a=>'<div class="card"><strong style="color:'+color[a]+'">'+({C:'C · Uniform 0.10 mm/h',U:'U · Uniform 0.059168 mm/h',H:'H · Mapped conductivity'})[a]+'</strong><b>'+pct(autumn(a).volume_pct)+'</b><small>Autumn volume bias · '+autumn(a).misses+' of 23 missed</small></div>').join('');
+comparison('score','Measure',[
+ ['NSE',a=>fmt(score(a).nse,3)],['KGE',a=>fmt(score(a).kge,3)],['Total bias',a=>pct(score(a).bias_pct)],['Summer bias',a=>pct(score(a).summer_pct)],['All flood weeks',a=>pct(windowRow(a,'all').volume_pct)],['Autumn weeks',a=>pct(autumn(a).volume_pct)]
+]);
+$('split').textContent='Lowering the uniform conductivity changed autumn volume bias by '+sign(autumn('U').volume_pct-autumn('C').volume_pct,2)+' percentage points. Applying the map at the same basin mean changed it by another '+sign(autumn('H').volume_pct-autumn('U').volume_pct,2)+' points. Positive shifts move an underprediction toward the gauge.';
+table('weights',['Run','Whole area mm/h','Mineral area mm/h','Nominal mm/yr','Recharge mm/yr'],data.weights.map(r=>[label[r.model],fmt(r.total_mean,6),fmt(r.mineral_mean,6),fmt(r.nominal_mm),fmt(r.recharge_mm)]));
+table('paired',['Change','Mean alone · U − C','Map at equal basin mean · H − U'],[
+ ['summer_bias_pp','Summer bias, pp'],['autumn_bias_pp','Autumn volume bias, pp'],
+ ['autumn_volume_abs_mm','Mean absolute week error, mm'],['autumn_mae_m3_s','Autumn daily MAE, m³/s']
+].map(([k,n])=>[n,...['C','U'].map(a=>{
+ const t=data.sensitivity.find(v=>v.metric===k&&v.base===a&&v.trial===(a==='C'?'U':'H'));
+ return sign(t.effect,3)+' ('+sign(t.lo,3)+' to '+sign(t.hi,3)+')';
+})]));
+const groupRow=(group,k)=>data.groups.find(r=>r.group===group&&r.variable===k);
+const measures=[['surface','Surface mm/yr'],['lateral','Lateral mm/yr'],['recharge','Recharge mm/yr'],['sept','Sep stock mm'],['nov','Nov stock mm'],['autumn','Autumn delivery mm']];
+table('groups',['H minus U','Lower K · '+groupRow('lower','sept').hills+' hills','Higher K · '+groupRow('higher','sept').hills+' hills','Basin change'],measures.map(([k,v])=>[v,...['lower','higher','all'].map(name=>sign(groupRow(name,k).basin_delta,2))]));
+const canvas=$('map'), ctx=canvas.getContext('2d'), W=canvas.width=data.mask.width, Y=canvas.height=data.mask.height;
+const mask=new Uint16Array(W*Y);
+let offset=0;
+for(let i=0;i<data.mask.runs.length;i+=2){
+ const count=data.mask.runs[i+1];
+ mask.fill(data.mask.runs[i],offset,offset+count);offset+=count;
+}
+function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
+function mix(a,b,t){return a.map((v,i)=>Math.round(v*(1-t)+t*b[i]))}
+const meanK=data.hills[0].U_mm_h;
+options('hill',data.hills.map(h=>[h.hill,'Hill '+h.hill+' · TOPAZ '+h.topaz]));
+$('hill').value='625';
+function paint(){
+ const key=$('layer').value, selected=+$('hill').value, original=key==='H_mm_h';
+ const candidates=data.hills.map(h=>original?h.H_mm_h:h['H_'+key]-h['U_'+key]);
+ const limit=Math.max(...candidates.map(Math.abs));
+ const palette=original?['#e2f2ee','#5eb3a9','#064854']:['#bb480e','#fbf7ef','#007360'];
+ const colors=[rgb('#edf2f4'),...candidates.map(v=>{
+  const t=original?v/limit:(1+v/limit)/2;
+  return t<0.5?mix(rgb(palette[0]),rgb(palette[1]),2*t):mix(rgb(palette[1]),rgb(palette[2]),2*t-1);
+ })];
+ const image=ctx.createImageData(W,Y);
+ for(let i=0;i<mask.length;i++){
+  const k=mask[i],border=k===selected&&(mask[i-1]!==k||mask[i+1]!==k||mask[i-W]!==k||mask[i+W]!==k);
+  const c=border?[21,24,47]:colors[k];
+  image.data[4*i]=c[0];image.data[4*i+1]=c[1];image.data[4*i+2]=c[2];image.data[4*i+3]=255;
+ }
+ ctx.putImageData(image,0,0);
+ $('ramp').style.background='linear-gradient(to right,'+palette.join(',')+')';
+ $('tick').innerHTML=(original?['0',fmt(limit/2,4),fmt(limit,4)]:[fmt(-limit),'0',sign(limit)]).map(t=>'<span>'+t+'</span>').join('');
+ const h=data.hills[selected-1];
+ $('hillTitle').textContent='Hill '+selected+' · '+fmt(h.area_m2/1e4,2)+' ha · '+h.ofes+' soil '+(h.ofes===1?'element':'elements');
+ comparison('profile','Hill measure',[['K, mm/h',a=>fmt(a==='C'?0.1:h[a+'_mm_h'],6)],...measures.map(([k,n])=>[n,a=>fmt(h[a+'_'+k])])]);
+ $('local').textContent='Mapped K is '+(h.H_mm_h<meanK?'below':'above')+' the basin mean. Mineral soil covers '+fmt(100*h.mineral_m2/h.area_m2)+'% of this hill. Relative to U, the map changed September storage by '+sign(h.H_sept-h.U_sept)+' mm and annual recharge by '+sign(h.H_recharge-h.U_recharge)+' mm.';
+}
+function hit(e){
+ const b=canvas.getBoundingClientRect();
+ return mask[Math.floor((e.clientY-b.top)*Y/b.height)*W+Math.floor((e.clientX-b.left)*W/b.width)];
+}
+canvas.onclick=e=>{const k=hit(e);if(k){$('hill').value=k;paint()}};
+canvas.onmousemove=e=>{const k=hit(e);canvas.title=k?'Hill '+k+' · '+fmt(data.hills[k-1].H_mm_h,6)+' mm/h':''};
+$('hill').onchange=paint;$('layer').onchange=paint;$('csvHill').onclick=()=>download('hills',data.hills);paint();
+function lines(id,key,series,ticks,index,slider,description,callback){
+ const L=56,R=475,T=15,B=202,n=series[0][1].length;
+ const top=Math.max(...series.flatMap(a=>a[1]))||1;
+ const x=i=>L+(R-L)*i/(n-1),y=z=>B-z*(B-T)/top;
+ $(key).innerHTML=series.map(([a])=>'<span class="key" style="color:'+color[a]+'"><i style="border-top-style:'+(dash[a]?'dashed':'solid')+'"></i>'+label[a]+'</span>').join('');
+ let svg='<svg viewBox="0 0 500 240" role="img" aria-label="'+description+'">';
+ for(let i=0;i<=4;i++){
+  const v=top*i/4;
+  svg+='<path d="M56 '+y(v)+' H475" stroke="#d3dfe1"/><text x="49" text-anchor="end" y="'+(y(v)+4)+'">'+fmt(v,top>100?0:top>10?1:top>1?2:3)+'</text>';
+ }
+ for(const [j,t] of ticks)svg+='<text x="'+x(j)+'" text-anchor="middle" y="224">'+t+'</text>';
+ svg+='<path d="M'+x(index)+' 10 V202" stroke="#95aab5"/>';
+ for(const [a,values] of series){
+  svg+='<polyline stroke="'+color[a]+'" stroke-dasharray="'+dash[a]+'" stroke-width="2.8" stroke-linejoin="round" fill="none" points="'+values.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
+  svg+='<circle cx="'+x(index)+'" cy="'+y(values[index])+'" r="4.7" fill="'+color[a]+'" stroke="white"/>';
+ }
+ $(id).innerHTML=svg+'</svg>';
+ $(id).onclick=e=>{
+  const rect=$(id).querySelector('svg').getBoundingClientRect();
+  $(slider).value=Math.round(((e.clientX-rect.left)*500/rect.width-L)*(n-1)/(R-L));callback();
+ };
+}
+const months=['Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep'];
+function month(){
+ const k=$('metric').value,i=+$('month').value;
+ const ids=k==='q'?['obs',...runs]:runs;
+ const chart=ids.map(m=>[m,months.map((_,j)=>{
+  const row=data.monthly.find(v=>v.model===(m==='obs'?'C':m)&&v.month===(j+9)%12+1);
+  return row[m==='obs'?'obs':k];
+ })]);
+ lines('monthlyPlot','monthlyKey',chart,[0,2,4,6,8,10].map(j=>[j,months[j]]),i,'month','Mean conditions by month',month);
+ const unit=k==='q'?'m³/s':k==='storage'?'mm':'mm/day';
+ $('monthlyRead').textContent=months[i]+' · '+chart.map(([a,v])=>label[a]+' '+fmt(v[i],k==='storage'?1:3)).join(' · ')+' '+unit;
+}
+$('month').oninput=month;$('metric').onchange=month;month();
+comparison('budget','Measure',[...measures.slice(0,3),['springs','Springs mm/yr'],['et','ET mm/yr'],['gauge','Gauge mm/yr'],...measures.slice(3,5)].map(([k,v])=>[v,a=>fmt(annual(a,k))]));
+$('summer').textContent='Mean discharge in the observed summer low weeks was '+fmt(mean(data.low,'obs'),3)+' m³/s. On those dates the simulations averaged '+runs.map(a=>fmt(mean(data.low.filter(v=>v.model===a),'sim'),3)+' in '+a).join(', ')+' m³/s.';
+function sample(){
+ const k=$('sample').value,prev=$('event').value||'1999-11-25';
+ const choices=data.floods.filter(e=>{
+  const autumn=['10','11'].includes(e.date.slice(5,7));
+  return k==='all'||(k==='other'?!autumn:autumn&&(k!=='autumn_no_flags'||!e.week.some(r=>r.estimated)));
+ });
+ options('event',choices.map(e=>[e.date,e.date+' · '+fmt(e.week[3].obs,2)+' m³/s']));
+ if(choices.some(r=>r.date===prev))$('event').value=prev;
+ table('scores',['Run','Volume bias','Peak-day bias','Recession bias','Daily MAE m³/s','Missed','On time'],runs.map(a=>{
+  const m=windowRow(a,k);
+  return [label[a],pct(m.volume_pct),pct(m.same_pct),pct(m.recession_pct),fmt(m.mae,2),m.misses+' / '+m.count,m.on_day+' / '+m.count];
+ }));
+ const t=data.contrasts.find(v=>v.sample===k&&v.base==='U'&&v.trial==='H');
+ $('uncertainty').textContent='Compared with U, H was closer to the observed volume in '+t.closer+' of '+t.n+' windows and changed the peak day in '+t.peak_day_changed+'. Omitting each peak year in turn gave changes in volume bias from '+sign(t.min_delete_pp,2)+' to '+sign(t.max_delete_pp,2)+' percentage points. Recession covers the three days after the observed peak.';
+ $('day').value=3;eventView();
+}
+function selected(){return data.floods.find(r=>r.date===$('event').value)}
+function eventView(){
+ const e=selected(),w=e.week,m=e.metrics,i=+$('day').value;
+ const series=['obs','wepp_260430',...runs].map(a=>[a,w.map(r=>r[runs.includes(a)?a+'_q':a])]);
+ lines('hydro','floodKey',series,w.map((r,j)=>[j,r.date.slice(5).replace('-','/')]),i,'day','Seven daily mean discharges in cubic metres per second',eventView);
+ $('cursor').textContent=w[i].date+(w[i].estimated?' · estimated':'')+' · '+series.map(([a,v])=>label[a]+' '+fmt(v[i],2)).join(' · ')+' m³/s';
+ const parts=data.contributors.filter(t=>t.date===e.date);
+ $('sourcePanel').hidden=parts.length===0;
+ if(parts.length){
+  const difference=['lower','higher'].map(g=>{
+   const row=k=>parts.find(t=>t.model===k&&t.group===g);
+   const fields=['opening','surface','lateral','recharge'].map(k=>row('H')[k]-row('U')[k]);
+   return [...fields,fields[1]+fields[2]];
+  });
+  difference.push(difference[0].map((v,j)=>v+difference[1][j]));
+  table('contributions',['Hills','Opening soil','Surface','Lateral','Recharge','Surface + lateral'],difference.map((r,j)=>[['Lower mapped K','Higher mapped K','All hills'][j],...r.map(v=>sign(v,2))]));
+  $('contrast').textContent='Across the hills, the map changed opening soil water by '+sign(difference[2][0],2)+' mm and delivery to channels by '+sign(difference[2][4],2)+' mm. Compare 27 October 1994 with 25 November 1999. The mapped soils opened drier in both cases, yet the effect on delivery reversed.';
+ }
+ $('weekTitle').textContent='Seven days centered on '+e.date+' · mm';
+ comparison('eventTable','Measure',[['Opening soil','opening'],['Surface','surface'],['Lateral','lateral'],['Recharge','recharge'],['Springs','springs'],['Outlet','sim7_mm']].map(([n,k])=>[n,a=>fmt(m[a][k])]));
+ $('storm').textContent='The gauge recorded '+fmt(m.C.obs7_mm)+' mm over seven days. Changing the mean shifted modeled delivery by '+sign(m.U.sim7_mm-m.C.sim7_mm,2)+' mm. Restoring the map shifted it by '+sign(m.H.sim7_mm-m.U.sim7_mm,2)+' mm.';
+}
+$('event').onchange=()=>{$('day').value=3;eventView()};$('day').oninput=eventView;$('sample').onchange=sample;$('save').onclick=()=>download('week-'+selected().date,selected().week);sample();
+</script>
+</body></html>
