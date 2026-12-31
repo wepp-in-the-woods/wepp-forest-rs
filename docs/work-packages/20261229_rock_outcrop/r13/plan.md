@@ -12,7 +12,9 @@ Freeze the 601-hill GW8 Rule f100 decks and their 315-channel network. Verify th
 
 For the separate weather check cross A and C on hills 381, 591, 581 and 549 with the two CLIGEN profiles for each of Daymet, gridMET and PRISM. Require identical daily weather and storm generation within each pair. Check the actual coverage and masks. Run complete available years per source. Compare January 1997 and the full common record. Keep these hill effects separate from the historical watershed test.
 
-## Proposed review limits
+## Approved review limits
+
+The operator approved this design on 30 December 2026 before the revised hill runs. Flag only increases strictly above the stated limits. Use the observed same-day discharge and the best daily mean within one day for floods. Retain the D7a three-hour arrival screen for the five half-hour panels. Apply the load screen to the full record, each storm, the storm aggregate and the intervening days. Keep historical A as the protection reference for both F and C. Report C minus F separately.
 
 Use increases in absolute error against the same observations. Flag 10 mm in mean annual or seasonal discharge, 10 mm SWE, 5 cm snow depth, three days in snow or seasonal timing, 5% of the observed peak, seven-day volume or three-day recession, one day in peak arrival and 10% of observed sediment load. Also retain the tighter D7a two-day spring timing screen, its 0.02 m³/s low-flow check and separate 15 mm seasonal process diagnostics. Report individual flood exceptions, with January 1997 explicit. Evaluate sediment frequency and magnitude as well as total delivery. USGS suspended load is an imperfect proxy for total export.
 
