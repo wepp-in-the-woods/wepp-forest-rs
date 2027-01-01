@@ -63,7 +63,7 @@ The [separate timing trial](profile-pair/trials.csv) used the lookup build as th
 | 548 | Daily reuse | 29.815 / 12.165 | 29.830 / 12.170 | 87.38 / 69.16 | 2.45 |
 | 548 | Both | 29.125 / 12.215 | 29.135 / 12.230 | 87.87 / 69.40 | 2.38 |
 
-Both changes together saved 1.92 G2 CPU seconds on 350 (4.1%) and 1.365 on 548 (4.5%). On mapped 350 the combined version was faster in three of four comparisons and 0.31 s slower in the fourth. On mapped 548 it was faster in all four. Only 1.15 s and 0.86 s of the savings respectively count toward the paired 1.50 limit after allowing for the faster rectangles. Keep both changes experimental. Next test a simpler strip update when the soil has no room for infiltration, with 350 as the demanding case and 548 as a second control.
+Both changes together saved 1.92 G2 CPU seconds on 350 (4.1%) and 1.365 on 548 (4.5%). On mapped 350 the combined version was faster in three of four comparisons and 0.31 s slower in the fourth. On mapped 548 it was faster in all four. Only 1.15 s and 0.86 s of the savings respectively count toward the paired 1.50 limit after allowing for the faster rectangles. Keep both changes experimental. The [strip follow-up](no-room.md) tested simplified updates for zero soil room and empty strips on the same profiles.
 
 ## Measurement and replay
 
