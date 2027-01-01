@@ -2,7 +2,7 @@
 
 1 January 2027 · Blackwood 548, 1980–2025 · [Profile](profile548.md) · [Hourly model](../hourly.md) · [Work package](../../package.md) · [Follow-up on conductivity scaling](ks.md)
 
-**Test the bounded Green–Ampt increment on the remaining four hill pairs before adopting it.** The corrected hourly model spent most of its infiltration time recovering a small increment from a much larger cumulative depth. A direct increment with a correction near onset cut mapped CPU by 57% while preserving annual peak hours, flood recession and sediment totals to practical precision on 548. This was a scratch comparison. The production algorithm and hydraulic clock are unchanged.
+**The [five-hill follow-up](lookup.md) extends this screen to the other four pairs.** The corrected hourly model spent most of its infiltration time recovering a small increment from a much larger cumulative depth. A direct increment with a correction near onset cut mapped CPU by 57% while preserving annual peak hours, flood recession and sediment totals to practical precision on 548. This was a scratch comparison. The production algorithm and hydraulic clock are unchanged.
 
 ## What drives the cost
 

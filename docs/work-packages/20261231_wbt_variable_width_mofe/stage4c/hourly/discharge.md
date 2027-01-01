@@ -2,7 +2,7 @@
 
 1 January 2027 · 1980–2025 · [Work package](../../package.md) · [Bounded profile](bounded.md) · [Five hills](five.md)
 
-**Take the direct lookup to the other four hill pairs in scratch.** It reduced median CPU by 16.9% on G2 and 7.7% on the rectangle while retaining every annual peak hour. The largest change in the volume discharged over the 24 hours following a peak was 4.6 litres. The corrected lookup is the fastest candidate that also satisfies the existing local discharge-law test. Both retain the original [bounded infiltration increment](intake.md), the ten-minute hydraulic step and hourly erosion.
+**The [five-hill follow-up](lookup.md) tested the same lookup on the other four pairs.** It reduced median CPU by 16.9% on G2 and 7.7% on the rectangle while retaining every annual peak hour. The largest change in the volume discharged over the 24 hours following a peak was 4.6 litres. The corrected lookup is the fastest candidate that also satisfies the existing local discharge-law test. Both retain the original [bounded infiltration increment](intake.md), the ten-minute hydraulic step and hourly erosion.
 
 The paired CPU ratio fell from 2.73 to **2.46**. At the new rectangular cost, G2 still needs to save 11.91 CPU seconds to reach 1.50. Check the short storm on 350, wet hill 581, 547 and the class allocation on 549 before drawing a broader conclusion. Keep the watershed on hold.
 
