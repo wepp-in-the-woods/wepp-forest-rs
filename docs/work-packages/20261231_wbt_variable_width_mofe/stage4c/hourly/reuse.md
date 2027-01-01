@@ -76,7 +76,7 @@ On 13 October 2009 production delivered 5,010.95 kg and the continuous coupled r
 
 Under ten-minute coupling, OFEs 8 and 9 admitted an additional 547.18 and 265.58 m³ respectively. Direct runon to OFE 11 fell from 1,324.54 to 152.62 m³. The last OFE absorbed the remaining direct flow. The shift persists with identical opening conditions and all finer coupled steps. Field accuracy remains unknown.
 
-Internal deposition still changes markedly. At ten minutes OFEs 9 and 10 deposited 268 and 1,668 kg. At 15 seconds they deposited 1,566 and 65 kg. Zero export alone would miss this difference. Determine which hourly load and transport capacity changes move deposition across this boundary before selecting a production exchange interval.
+Internal deposition still changes markedly. At ten minutes OFEs 9 and 10 deposited 268 and 1,668 kg. At 15 seconds they deposited 1,566 and 65 kg. Zero export alone would miss this difference. The [hourly deposition trace](transfer.md) isolates the first transfer across OFE 9 at 03:00.
 
 [Matched day and opening hashes](reuse/october.csv) · [Hourly outlet](reuse/october_hours.csv) · [Element water volumes in m³ and masses in kg](reuse/october_elements.csv)
 
