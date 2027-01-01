@@ -1,0 +1,31 @@
+profile,geometry,category,samples,all_samples,estimated_s
+g2/350,g2,sweep incl inlined helpers,292,18665,0.5841564425395124
+g2/350,g2,route incl inlined helpers,331,18665,0.6621773372622555
+g2/350,g2,full solve,18,18665,0.03600964371818912
+g2/547,g2,route incl inlined helpers,325,14433,0.6692302362641169
+g2/547,g2,sweep incl inlined helpers,255,14433,0.5250883392226148
+g2/547,g2,full solve,26,14433,0.053538418901129356
+g2/548,g2,full solve,29,12536,0.05873564135290364
+g2/548,g2,route incl inlined helpers,259,12536,0.5245700382897256
+g2/548,g2,sweep incl inlined helpers,193,12536,0.39089582003828977
+g2/549,g2,sweep incl inlined helpers,214,15130,0.43705221414408457
+g2/549,g2,route incl inlined helpers,331,15130,0.6760013218770654
+g2/549,g2,full solve,60,15130,0.12253800396563119
+g2/581,g2,sweep incl inlined helpers,197,11550,0.4131030303030303
+g2/581,g2,route incl inlined helpers,174,11550,0.36487272727272735
+g2/581,g2,full solve,18,11550,0.03774545454545455
+rect/350,rect,route incl inlined helpers,158,7928,0.31607971745711405
+rect/350,rect,sweep incl inlined helpers,106,7928,0.21205348133198787
+rect/350,rect,full solve,7,7928,0.014003531786074672
+rect/547,rect,sweep incl inlined helpers,187,10776,0.3703210838901262
+rect/547,rect,route incl inlined helpers,214,10776,0.42378990348923534
+rect/547,rect,full solve,20,10776,0.03960653303637714
+rect/548,rect,route incl inlined helpers,85,5187,0.17091767881241565
+rect/548,rect,sweep incl inlined helpers,61,5187,0.12265856950067476
+rect/548,rect,full solve,9,5187,0.018097165991902836
+rect/549,rect,route incl inlined helpers,163,10762,0.3295744285448801
+rect/549,rect,sweep incl inlined helpers,153,10762,0.3093551384501022
+rect/549,rect,full solve,12,10762,0.024263148113733507
+rect/581,rect,full solve,7,6631,0.013385613029708941
+rect/581,rect,sweep incl inlined helpers,76,6631,0.1453295128939828
+rect/581,rect,route incl inlined helpers,92,6631,0.17592519981903182

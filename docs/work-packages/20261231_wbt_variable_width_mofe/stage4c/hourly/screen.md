@@ -2,6 +2,8 @@
 
 1 January 2027 · Forest-RS · 1980–2025 · [Work package](../../package.md) · [Previous mass and time measurements](transport.md) · [Erosion interval sensitivity](sediment.md)
 
+**Follow-up.** [Deferred transport was adopted](deferred.md) after replacing the recursive trial and checking all screened transfers. The radius bound remains experimental.
+
 **Dry-outlet screening is in production at `1add7513`.** The next worthwhile change is to defer the transport calculation for clean water at flowing outlets. That experiment remains in scratch. Both retain the hourly erosion clock and the accepted water. Neither spends an annual sediment error allowance.
 
 ## What the screen saves
