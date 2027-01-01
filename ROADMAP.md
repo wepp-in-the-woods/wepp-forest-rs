@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Benchmark [adaptive water steps](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/onset.md) across continuous histories in scratch. Rank by hillslope deposition capture, excess and cost. Keep erosion hourly and coupling experimental. | Check all five classes, internal redistribution and the 350 and 548 storms against the [adopted solver](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/adoption.md). The paired budget remains unmet. |
+| Now | Review [five-minute refinement through the following hour](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/flow5.md). Check the remaining deposition gap on 350 and the paired CPU cost before adoption. Keep erosion hourly. | Check all five classes, internal redistribution and the 350 and 548 storms against the [adopted solver](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/adoption.md). The paired budget remains unmet. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
 **Stop here** — Keep H2–H6, watershed runs and 4d on hold for operator review. G2 remains experimental.
