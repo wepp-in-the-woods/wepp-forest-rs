@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Test [pore-space timing](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/pore.md) against soil exchange within the hour on 581, 350 and 548 in scratch. Keep hourly erosion and reporting. | Check all five classes, internal redistribution and the 350 and 548 storms against the [adopted solver](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/adoption.md). The paired budget remains unmet. |
+| Now | Profile the cost of [coupled soil and surface updates](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/exchange.md) in scratch. Test reusing D6 rates and overlap maps. Keep hourly erosion and reporting. | Check all five classes, internal redistribution and the 350 and 548 storms against the [adopted solver](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/adoption.md). The paired budget remains unmet. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
 **Stop here** — Keep H2–H6, watershed runs and 4d on hold for operator review. G2 remains experimental.

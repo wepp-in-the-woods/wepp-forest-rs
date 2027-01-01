@@ -91,6 +91,8 @@ Each timing pair used the same release inputs and reports, one worker per profil
 
 ## Reproduction and next test
 
+The [coupled storm replays](exchange.md) completed the proposed test and compared the cost of four exchange schedules.
+
 The local archive `/home/workdir/scratch/blackwood-pore.6cyayiXl/pore.tar.gz` contains the decks, input hashes, earlier trace, scratch patches, analysis and evidence. From a fresh extraction on the study host run `bash reproduce.sh /home/workdir/wepp-forest-rs`. The scripts rebuild from `6c29f5d4` and compare the numerical tables with the archived results. In the tables, `base`, `control` and `immediate` are the reference, `full` and `all` spread access everywhere, `gated` is restricted, `up` changes upstream elements and `last` changes only OFE 8. The `isolated` rows reset every hour. The hourly flow field in the differences table sums rates across hours. Multiply by 3,600 s to recover volume.
 
 Next, use the three dated events as a diagnostic reference. Start from matching soil and surface stocks. Exchange water with the soil during the hour as drainage actually opens space, reconcile every transfer once and retain hourly erosion and reporting. Compare hourly runon, peak time, detachment, deposition and delivery against both timing rules. This tests whether the lag introduced by spreading last hour's renewed space explains the storm changes. Keep the watershed and H roadmap on hold.
