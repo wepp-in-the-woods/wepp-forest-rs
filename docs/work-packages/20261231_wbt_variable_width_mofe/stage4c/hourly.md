@@ -1,6 +1,6 @@
 # Hourly soil return and connected surface routing
 
-1 January 2027 · [Blackwood 4c](../package.md) · [Run contract](../../../run-files/v1/hillslope.md)
+1 January 2027 · [Blackwood 4c](../package.md) · [Run contract](../../../run-files/v1/hillslope.md) · [Subsequent 46-year benchmark](hourly/five.md)
 
 The previous code could apply an hour of soil overflow in one hydraulic step and put the entire outlet return into the last pass interval. That concentrated discharge could overcome infiltration and critical shear on the next element. The defect affected both standard timed routing and distributed hydrology (D6), including hills without exposed rock. A change to the low-flow solver alone would have left the same problem during floods.
 
