@@ -40,6 +40,8 @@ In 90.4% of G2 inverse calls, entry was below both available water and remaining
 
 ## Next experiment
 
+The [subsequent ponded infiltration study](intake.md) tested these alternatives over both full histories.
+
 Replay the [bounded Green–Ampt increment](../speed/methods.md) in scratch against the corrected solver on both 548 profiles. Compare annual water and final stocks, hourly peak and recession, erosion and class balances, then check CPU and memory. The earlier study cannot predict the result under the corrected timing.
 
 Even eliminating the measured inverse cost on both profiles would leave about 36.78 versus 13.35 CPU s, or **2.75×**. At that limit another 16.75 G2 CPU s would have to go to reach 1.50×. Also assess how much of the upstream cost is due to the number of rock-bearing OFEs. Preserve area, material, management and width changes when testing any coarser representation.
