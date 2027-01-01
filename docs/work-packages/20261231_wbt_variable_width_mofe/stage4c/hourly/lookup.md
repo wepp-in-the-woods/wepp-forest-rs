@@ -18,7 +18,7 @@ The [same-core comparison](lookup/paired.csv) uses cores 0–9 for each method, 
 
 Total CPU went from 434.01 / 188.17 s on release to 232.58 / 117.15 s with bounded infiltration and 179.25 / 99.33 s with both changes. With rectangular cost held fixed, G2 still needs to save 69.99 s to reach the aggregate target.
 
-Across the two rounds that exchanged sockets, lookup alone reduced summed CPU by 23.2% on G2 and 15.7% on rectangles relative to bounded Newton. Across all three lookup rounds the paired total ranged from 1.786 to 1.815. Only 547 and 549 met the 1.50 per-hill target in every round. G2 350 and 548 together accounted for 45.44 of the 79.92 additional CPU seconds in the same-core comparison. Profile these two pairs next with both changes in place.
+Across the two rounds that exchanged sockets, lookup alone reduced summed CPU by 23.2% on G2 and 15.7% on rectangles relative to bounded Newton. Across all three lookup rounds the paired total ranged from 1.786 to 1.815. Only 547 and 549 met the 1.50 per-hill target in every round. G2 350 and 548 together accounted for 45.44 of the 79.92 additional CPU seconds in the same-core comparison. See the [paired profile and Wave-1 tests](profile-pair.md) with both changes in place.
 
 Median, 95th percentile and maximum lookup wall times on cores 0–9 were 36.97, 44.55 and 46.43 s for G2, and 19.05, 26.79 and 27.01 s for the rectangle. G2 missed the 30 s median target. Both geometries met the 90 s and 180 s targets for the other two measures. Maximum worker RSS across all lookup rounds was 100.37 MiB.
 

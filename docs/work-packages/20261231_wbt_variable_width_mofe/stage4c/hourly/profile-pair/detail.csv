@@ -1,0 +1,77 @@
+profile,calculation,part,samples,pct_user,estimate_s,low_s,high_s
+g2/350,Strip intake and retention,Strip intake and retention,8083,11.489041,5.352744,5.276949,5.420642
+g2/350,Other and unresolved,Other and unresolved,7835,11.136538,5.188513,3.920891,5.853829
+g2/350,Kinematic routing,Other wave interval,6967,9.902777,4.613704,4.488591,4.794255
+g2/350,D6 and soil,Layer losses,5970,8.485658,3.953468,3.896005,4.110439
+g2/350,D6 and soil,Other drainage sweep,5960,8.471444,3.946846,3.897642,3.996677
+g2/350,Erosion and sediment,Other erosion,4641,6.596640,3.073375,2.979125,3.115174
+g2/350,Output and compression,Output and compression,4517,6.420388,2.991259,2.781224,3.412332
+g2/350,"Weather, snow and frost",Frost,4293,6.101998,2.842921,2.805778,2.873858
+g2/350,Erosion and sediment,Other Wave-1 continuity,3718,5.284703,2.462143,2.270169,2.555321
+g2/350,Erosion and sediment,Transport capacity,3026,4.301106,2.003885,1.997112,2.013738
+g2/350,Erosion and sediment,Erosion operands,2946,4.187395,1.950907,1.866711,2.079103
+g2/350,Kinematic routing,Discharge partition,2255,3.205219,1.493312,1.468193,1.533655
+g2/350,Erosion and sediment,Wave-1 station totals,2154,3.061660,1.426427,1.302267,1.523683
+g2/350,D6 and soil,Other soil,2102,2.987748,1.391992,1.070977,1.994350
+g2/350,Kinematic routing,Direct lookup,1931,2.744691,1.278752,1.256440,1.289938
+g2/350,"Weather, snow and frost",Winter and snow,1689,2.400716,1.118494,1.078519,1.134785
+g2/350,"Weather, snow and frost",Solar,1452,2.063849,0.961547,0.951305,0.988014
+g2/350,Erosion and sediment,Rill hydraulics,569,0.808767,0.376805,0.339394,0.396876
+g2/350,"Weather, snow and frost",Other weather,246,0.349660,0.162907,0.160898,0.165531
+rect/350,Other and unresolved,Other and unresolved,3395,11.892252,2.239311,1.688977,2.947983
+rect/350,D6 and soil,Other drainage sweep,2864,10.032226,1.889068,1.861199,1.922755
+rect/350,Output and compression,Output and compression,2814,9.857083,1.856089,1.688745,1.987764
+rect/350,D6 and soil,Layer losses,2807,9.832563,1.851472,1.802739,1.880722
+rect/350,"Weather, snow and frost",Frost,2378,8.329830,1.568507,1.525202,1.651090
+rect/350,Strip intake and retention,Strip intake and retention,2015,7.058288,1.329076,1.295030,1.382684
+rect/350,Kinematic routing,Other wave interval,1909,6.686983,1.259159,1.226353,1.282670
+rect/350,Erosion and sediment,Other erosion,1896,6.641446,1.250584,1.109561,1.353973
+rect/350,Erosion and sediment,Other Wave-1 continuity,1366,4.784924,0.901001,0.846000,0.941201
+rect/350,D6 and soil,Other soil,1365,4.781421,0.900342,0.629619,1.096738
+rect/350,Erosion and sediment,Erosion operands,1253,4.389099,0.826467,0.797606,0.875397
+rect/350,Erosion and sediment,Transport capacity,1059,3.709542,0.698507,0.666019,0.741877
+rect/350,"Weather, snow and frost",Winter and snow,859,3.008967,0.566589,0.556407,0.582268
+rect/350,"Weather, snow and frost",Solar,855,2.994956,0.563950,0.542572,0.572677
+rect/350,Erosion and sediment,Wave-1 station totals,843,2.952921,0.556035,0.528750,0.576286
+rect/350,Kinematic routing,Discharge partition,265,0.928261,0.174792,0.173484,0.177524
+rect/350,"Weather, snow and frost",Other weather,243,0.851198,0.160281,0.152931,0.167502
+rect/350,Kinematic routing,Direct lookup,224,0.784643,0.147748,0.133603,0.160021
+rect/350,Erosion and sediment,Rill hydraulics,138,0.483396,0.091024,0.087854,0.095013
+g2/548,Other and unresolved,Other and unresolved,6924,15.033219,4.603172,4.538965,4.702647
+g2/548,Strip intake and retention,Strip intake and retention,4868,10.569282,3.236314,3.177663,3.294152
+g2/548,D6 and soil,Layer losses,4139,8.986495,2.751665,2.566196,2.823844
+g2/548,D6 and soil,Other drainage sweep,4090,8.880108,2.719089,2.670398,2.779841
+g2/548,Output and compression,Output and compression,3717,8.070259,2.471113,2.450779,2.499633
+g2/548,Erosion and sediment,Other erosion,3108,6.748013,2.066242,2.013315,2.148729
+g2/548,Kinematic routing,Other wave interval,2684,5.827435,1.784361,1.741137,1.829934
+g2/548,Erosion and sediment,Other Wave-1 continuity,2552,5.540840,1.696605,1.647076,1.763186
+g2/548,"Weather, snow and frost",Frost,2472,5.367146,1.643420,1.593867,1.718983
+g2/548,Erosion and sediment,Erosion operands,2195,4.765730,1.459267,1.385009,1.521875
+g2/548,Erosion and sediment,Transport capacity,2074,4.503018,1.378824,1.301516,1.458953
+g2/548,Erosion and sediment,Wave-1 station totals,1455,3.159060,0.967304,0.928607,1.009289
+g2/548,"Weather, snow and frost",Winter and snow,1347,2.924573,0.895504,0.883994,0.912596
+g2/548,"Weather, snow and frost",Solar,1190,2.583699,0.791129,0.753897,0.826540
+g2/548,D6 and soil,Other soil,1149,2.494681,0.763871,0.741684,0.810378
+g2/548,Kinematic routing,Discharge partition,827,1.795562,0.549801,0.528345,0.574631
+g2/548,Kinematic routing,Direct lookup,661,1.435147,0.439442,0.419923,0.460301
+g2/548,Erosion and sediment,Rill hydraulics,356,0.772938,0.236674,0.218142,0.251135
+g2/548,"Weather, snow and frost",Other weather,250,0.542794,0.166203,0.157164,0.175794
+rect/548,Other and unresolved,Other and unresolved,2793,14.932635,1.842687,1.235248,2.073073
+rect/548,Output and compression,Output and compression,2206,11.794269,1.455413,1.355736,1.706888
+rect/548,D6 and soil,Other drainage sweep,1779,9.511334,1.173699,1.121818,1.272679
+rect/548,D6 and soil,Layer losses,1640,8.768178,1.081993,1.070989,1.090519
+rect/548,Strip intake and retention,Strip intake and retention,1297,6.934346,0.855698,0.836710,0.865921
+rect/548,Erosion and sediment,Other erosion,1204,6.437126,0.794341,0.736305,0.893371
+rect/548,"Weather, snow and frost",Frost,1118,5.977331,0.737603,0.722524,0.768599
+rect/548,Kinematic routing,Other wave interval,1090,5.827630,0.719130,0.687087,0.741290
+rect/548,Erosion and sediment,Other Wave-1 continuity,1020,5.453379,0.672947,0.645746,0.691240
+rect/548,Erosion and sediment,Erosion operands,908,4.854577,0.599055,0.571458,0.628025
+rect/548,D6 and soil,Other soil,666,3.560736,0.439395,0.364215,0.613881
+rect/548,Erosion and sediment,Transport capacity,623,3.330838,0.411025,0.377996,0.448068
+rect/548,"Weather, snow and frost",Winter and snow,618,3.304106,0.407727,0.405558,0.410180
+rect/548,Erosion and sediment,Wave-1 station totals,601,3.213216,0.396511,0.389290,0.399652
+rect/548,"Weather, snow and frost",Solar,559,2.988666,0.368801,0.345935,0.385871
+rect/548,"Weather, snow and frost",Other weather,281,1.502352,0.185390,0.169673,0.214592
+rect/548,Kinematic routing,Discharge partition,137,0.732464,0.090386,0.057395,0.107075
+rect/548,Kinematic routing,Direct lookup,104,0.556031,0.068614,0.062598,0.076780
+rect/548,Erosion and sediment,Rill hydraulics,60,0.320787,0.039585,0.039375,0.039927
