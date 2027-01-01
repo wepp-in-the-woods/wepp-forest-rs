@@ -42,6 +42,8 @@ The mapped sweep needed only 11.4% of the deferred calculations. On 548 it neede
 
 ## Remaining cost
 
+**Follow-up.** The [mean-slope shear study](shear.md) checks the hourly width update and dry-outlet screen against the original two-slope calculation.
+
 Linux perf sampled one additional release replay per profile at 499 Hz on the user CPU clock with DWARF call stacks. Estimates multiply each sample fraction by that hill's uninstrumented CPU time from round 2 in the timing file. Inlining limits attribution. The totals for that single round were 147.57 and 82.07 seconds. [Whole-run categories and first erosion frame](deferred/categories.csv) · [Sediment groups](deferred/profile.csv) · [Shear callers](deferred/shears.csv)
 
 | CPU seconds | Mapped | Rectangle |
