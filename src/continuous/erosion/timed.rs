@@ -948,6 +948,7 @@ impl Chain {
                 let interval = flow.interval(h);
                 stations.interrill = 0.;
                 distributed::Hour {
+                    physics: &p,
                     source,
                     h,
                     plane,

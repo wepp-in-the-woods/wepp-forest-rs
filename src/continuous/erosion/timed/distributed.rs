@@ -103,6 +103,7 @@ impl Chain {
 pub(super) type Ledger = std::collections::BTreeMap<usize, Link>;
 
 pub(super) struct Hour<'a> {
+    pub physics: &'a Physics,
     pub source: Source,
     pub h: usize,
     pub plane: &'a SlopeOfe,
@@ -114,7 +115,49 @@ pub(super) struct Hour<'a> {
     pub dt: usize,
 }
 
+// At a dry toe the distributed sweep always uses the full OFE (or
+// contour) length. XINFLO then gives qostar = -1 and maps each linear
+// slope a*x+b to (1-x)*(a*x+b). Check the interior as well as both ends.
+fn dry_below_critical(segments: &[DirectWave1SlopeSegment], critical: f64) -> bool {
+    critical.is_finite()
+        && critical >= 0.
+        && segments.iter().all(|s| {
+            wave1_xcrit(-s.a, s.a - s.b, s.b, critical, s.xu, s.xl)
+                .is_ok_and(|c| c.regime == Wave1ShearRegime::BelowCritical)
+        })
+}
+
 impl Hour<'_> {
+    // Only clean, fully absorbed water is eligible. A dry toe suppresses
+    // interrill delivery, but rill detachment and redeposition can coexist.
+    // Reuse the first successful solution's validated profile for this day.
+    fn dry_zero(&self, qin: f64, cache: Option<&DailyInputs>) -> bool {
+        let Some(c) = cache else {
+            return false;
+        };
+        let p = self.physics;
+        let slope = f64::from(self.day.surface.slope);
+        let contour = self.day.contour.is_some();
+        let slopes = ErosionShearSlopes {
+            cnslp: slope,
+            slpend: if contour {
+                slope
+            } else {
+                self.plane.points[0].slpinp
+            },
+        };
+        let width = f64::from(self.width);
+        erosion_rill_hydraulics(
+            qin * p.spacing,
+            &slopes,
+            &p.cover,
+            if contour { width.min(p.spacing) } else { width },
+            p.spacing,
+            p.temporary,
+        )
+        .is_ok_and(|h| dry_below_critical(&c.segments, p.critical / h.shrsol_pa))
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn sweep(
         self,
@@ -136,6 +179,7 @@ impl Hour<'_> {
             return Ok(());
         }
         let Self {
+            physics: _,
             source,
             h,
             plane,
@@ -186,7 +230,14 @@ impl Hour<'_> {
             let mut b = link.boundary.take().map(|x| *x);
             let mut exported = [0.; 5];
             let (mut det, mut dep) = (0., 0.);
-            if direct > 0. || accepted > 0. {
+            let qin = accepted / plane.fwidth / seconds;
+            if direct == 0. && load == 0. && qin > 0. && self.dry_zero(qin, daily_inputs.as_deref())
+            {
+                // Preserve existing gross changes and the normal station grid.
+                // There is no direct carrier. Clean return still crosses below.
+                gross.resize(DIRECT_WAVE1_GRID_POINTS - 1, [0.; 2]);
+                b = None;
+            } else if direct > 0. || accepted > 0. {
                 let rain = chunk.iter().map(|a| a.rain).sum::<f64>();
                 let excess = chunk.iter().map(|a| a.excess).sum::<f64>();
                 let runoff = direct as f32;
@@ -203,7 +254,6 @@ impl Hour<'_> {
                 if load > 0. {
                     b.as_mut().unwrap().fractions = link.kg.map(|m| m / load);
                 }
-                let qin = accepted / plane.fwidth / seconds;
                 let mut top = top;
                 let quantum = Quantum {
                     tail,
@@ -455,6 +505,72 @@ fn account(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dry_screen_follows_critical_shear_across_the_full_reach() {
+        let flat = DirectWave1SlopeSegment {
+            xu: 0.,
+            xl: 1.,
+            a: 0.,
+            b: 1.,
+        };
+        // On a uniform slope the normalized shear is greatest at the inlet.
+        for critical in [1_f64.next_down(), 1., 1_f64.next_up()] {
+            assert_eq!(dry_below_critical(&[flat], critical), critical >= 1.);
+        }
+        assert!(!dry_below_critical(&[flat], f64::NAN));
+
+        // On the second segment (1-x)*(4x+0.1) reaches 1.050625
+        // inside the reach even though both ends fall below one.
+        let rising = [
+            DirectWave1SlopeSegment {
+                xu: 0.,
+                xl: 0.2,
+                a: 0.,
+                b: 0.9,
+            },
+            DirectWave1SlopeSegment {
+                xu: 0.2,
+                xl: 1.,
+                a: 4.,
+                b: 0.1,
+            },
+        ];
+        // Compare with the unscreened distributed solve. The dry toe
+        // exports nothing in either case, even when the interior erodes.
+        for critical in [1., 1.1] {
+            let inputs = DirectWave1ContinuityInputs {
+                enabled: true,
+                segments: rising.to_vec(),
+                qin_m2_s: 0.001,
+                slplen_m: 10.,
+                efflen_m: 10.,
+                cntlen_m: 10.,
+                field_width_m: 1.,
+                rspace_m: 1.,
+                width_m: 0.1,
+                effdrn_s: 3600.,
+                kr_s_m: 0.0001,
+                kradjf: 1.,
+                shcrit_pa: critical,
+                tcadjf: 1.,
+                shrsol_pa: 1.,
+                tcend_kg_s_m: 0.01,
+                ktrato: 1.,
+                veleff_m_s: 0.001,
+                beta: 1.,
+                ..DirectWave1ContinuityInputs::zero()
+            };
+            let r = distributed_quantum(&inputs).unwrap();
+            assert_eq!(r.exported_sediment_kg_m, 0.);
+            assert_eq!(r.total_detachment_kg > 0., critical == 1.);
+            assert_eq!(r.total_deposition_kg > 0., critical == 1.);
+            assert_eq!(
+                dry_below_critical(&rising, critical),
+                r.total_detachment_kg == 0.
+            );
+        }
+    }
 
     #[test]
     fn wave1_subnormal_budget_is_bounded_in_kg() {
