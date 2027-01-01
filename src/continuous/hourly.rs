@@ -106,7 +106,7 @@ use std::collections::VecDeque;
 use std::task::{Context, Poll, Waker};
 
 /// Only distributed routing suspends. Standard and isolated wave solves
-/// must finish in one poll, as must day close after the 24th soil update.
+/// must finish in one poll, as must day close after the final soil exchange.
 pub(super) fn complete<F: Future>(future: F) -> F::Output {
     let Poll::Ready(result) = std::pin::pin!(future).poll(&mut Context::from_waker(Waker::noop()))
     else {
@@ -117,6 +117,7 @@ pub(super) fn complete<F: Future>(future: F) -> F::Output {
 
 pub(super) type Arrivals = RefCell<VecDeque<Arrival>>;
 pub(super) struct SurfaceLink<'a> {
+    pub refinement: Option<&'a super::d6::Refinement>,
     pub inbox: &'a Arrivals,
     pub outlet: Option<&'a Arrivals>,
 }

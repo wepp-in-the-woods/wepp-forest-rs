@@ -1338,6 +1338,9 @@ pub(in crate::continuous) fn simulate(
             let mut drainage = Drainage::default();
             let mut deep = 0.;
             let mut entered = 0.;
+            let mut entry_error = 0.;
+            let mut exchange = 0;
+            let mut pending = (0. as Depth, 0. as Depth);
             let (rows, mut storm, mut q) = if let Some(line) = line {
                 *routing_spacing = spacing;
                 let forcing = if melt_event {
@@ -1348,25 +1351,56 @@ pub(in crate::continuous) fn simulate(
                     hourly::Forcing::Generated(&shape)
                 };
                 let post = async |h: usize, supply: f64| -> Result<Option<f64>, String> {
-                    entered += supply as Depth;
-                    let a = f64::from(area);
-                    let batch = if mineral == 0. {
-                        d6::Batch::default()
+                    let exchanges = line.exchanges(h);
+                    if line.adaptive() {
+                        // Sum daily intake accurately across a variable number of posts.
+                        let y = supply as Depth - entry_error;
+                        let next = entered + y;
+                        entry_error = (next - entered) - y;
+                        entered = next;
                     } else {
-                        column.drainage_batch(supply / mineral, a * mineral, gradient, length)
-                    };
-                    line.submit(index, batch).await;
+                        entered += supply as Depth;
+                    }
+                    let a = f64::from(area);
+                    {
+                        let b = &mut line.batches.borrow_mut()[index];
+                        if mineral == 0. {
+                            b.reset_fluxes();
+                        } else {
+                            let rate = supply / mineral * exchanges as f64;
+                            if h == 0 && exchange == 0 {
+                                *b = column.drainage_batch(rate, a * mineral, gradient, length);
+                            } else {
+                                column.reload_batch(b, rate);
+                            }
+                        }
+                    }
+                    d6::synchronize().await;
                     let mut batches = line.batches.borrow_mut();
                     let b = &mut batches[index];
                     column.settle_batch(b);
                     deep += (b.deep * mineral) as Depth;
-                    // The last hour keeps evaporation before redistribution.
-                    if h == 23 {
+                    exchange += 1;
+                    let end = exchange == exchanges;
+                    if end {
+                        exchange = 0;
+                    }
+                    // The final exchange still closes after evaporation.
+                    if h == 23 && end {
                         return Ok(Some(0.));
                     }
-                    let flux = column.close_footprint(entered, b, phase.pipe.as_ref(), mineral, a);
-                    line.send_return(index, h, f64::from(flux.1 * area as Depth));
-                    drainage.post(h, flux, area as Depth, true);
+                    // Tile withdrawal and delivery of accumulated soil return
+                    // stay hourly even when the soil is updated every ten minutes.
+                    let pipe = if end { phase.pipe.as_ref() } else { None };
+                    let (lat, ret, tile) =
+                        column.close_footprint(entered, b, pipe, mineral, a, exchanges > 1);
+                    pending.0 += lat;
+                    pending.1 += ret;
+                    if end {
+                        line.send_return(index, h, f64::from(pending.1 * area as Depth));
+                        drainage.post(h, (pending.0, pending.1, tile), area as Depth, true);
+                        pending = (0., 0.);
+                    }
                     Ok(Some(
                         mineral
                             * column
@@ -1738,11 +1772,13 @@ pub(in crate::continuous) fn simulate(
                 let flux = if let Some(line) = line {
                     let flux = column.close_footprint(
                         daily_fin,
-                        &line.batches.borrow()[index],
+                        &mut line.batches.borrow_mut()[index],
                         phase.pipe.as_ref(),
                         mineral,
                         f64::from(area),
+                        false,
                     );
+                    let flux = (flux.0 + pending.0, flux.1 + pending.1, flux.2);
                     line.send_return(index, hour, f64::from(flux.1 * area as Depth));
                     flux
                 } else if hourly_balance {
@@ -2251,7 +2287,13 @@ pub(in crate::continuous) fn simulate(
     let mut year = 0;
     let mut julian = 0;
     let mut trace_written = false;
-    let line = distributed.then(|| d6::Line::new(planes.len()));
+    let line = distributed.then(|| {
+        let variable_width = slope
+            .ofes
+            .windows(2)
+            .any(|pair| pair[0].fwidth != pair[1].fwidth);
+        d6::Line::new(planes.len(), variable_width)
+    });
     let mut inverse_origin = 0.;
     let mut groundwater = 0.;
     let mut previous_base = 0.;

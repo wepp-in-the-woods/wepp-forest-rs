@@ -844,7 +844,7 @@ impl Column {
         length: f32,
         pipe: Option<&super::tile::Pipe>,
     ) -> (Depth, Depth, Depth) {
-        self.redistribute_excess(input, None);
+        self.redistribute_excess(input, None, None);
         let tile = self.withdraw_tile(pipe, 24.);
         let wet = |l: &Layer| l.st >= (l.threshold as Depth - l.ice).max(0.);
         let depth: Depth = if self.count_disconnected_wet_layers {
@@ -916,7 +916,12 @@ impl Column {
     // WATBAL and WATBAL_HOURLY test the daily FIN, even for an
     // hourly step. Without external water, melting ice alone does
     // not force liquid up from the subsurface layers.
-    fn redistribute_excess(&mut self, input: Depth, opening: Option<&d6::Layers>) {
+    fn redistribute_excess(
+        &mut self,
+        input: Depth,
+        opening: Option<&d6::Layers>,
+        mut carry: Option<&mut d6::Layers>,
+    ) {
         for i in (1..self.layers.len()).rev() {
             let layer = &mut self.layers[i];
             let pore = (layer.ul as Depth - layer.ice).max(0.);
@@ -936,7 +941,14 @@ impl Column {
             if let Some(log) = &mut self.flows {
                 log.push(Flow::Up(i, f64::from(excess)));
             }
-            self.layers[i - 1].st += excess;
+            let upper = &mut self.layers[i - 1].st;
+            let before = *upper;
+            *upper += excess;
+            if let Some(errors) = carry.as_deref_mut() {
+                // TwoSum residual, with the sign used by the next D6 update.
+                let added = *upper - before;
+                errors[i - 1] -= f64::from((before - (*upper - added)) + (excess - added));
+            }
         }
     }
 
@@ -995,6 +1007,21 @@ impl Column {
         b
     }
 
+    // Within a day, only water stocks, source rates and the flow log
+    // change between exchanges. Ice, layer thickness and conductivity
+    // were fixed when the column was prepared.
+    pub(super) fn reload_batch(&mut self, b: &mut d6::Batch, rate: f64) {
+        b.reset_fluxes();
+        for (i, l) in self.layers.iter().enumerate() {
+            b.state[i] = f64::from(l.st);
+            if b.state[i] == 0. {
+                b.carry[i] = 0.;
+            }
+        }
+        b.flows = self.flows.take();
+        b.set_input(rate);
+    }
+
     pub(super) fn settle_batch(&mut self, b: &mut d6::Batch) {
         for (l, st) in self.layers.iter_mut().zip(b.state) {
             l.st = st as Depth;
@@ -1006,27 +1033,27 @@ impl Column {
     pub(super) fn close_footprint(
         &mut self,
         fin: Depth,
-        b: &d6::Batch,
+        b: &mut d6::Batch,
         pipe: Option<&super::tile::Pipe>,
         mineral: f64,
         area: f64,
+        refined: bool,
     ) -> (Depth, Depth, Depth) {
         if mineral == 0. {
             return (0., (b.diverted / area) as Depth, 0.);
         }
         let share = mineral as Depth;
-        let (lat, ret, tile) = self.close_distributed(fin / share, b, pipe);
-        (lat * share, ret * share, tile * share)
-    }
-    pub(super) fn close_distributed(
-        &mut self,
-        daily_fin: Depth,
-        b: &d6::Batch,
-        pipe: Option<&super::tile::Pipe>,
-    ) -> (Depth, Depth, Depth) {
-        self.redistribute_excess(daily_fin, Some(&b.opening));
+        self.redistribute_excess(
+            fin / share,
+            Some(&b.opening),
+            refined.then_some(&mut b.carry),
+        );
         let tile = self.withdraw_tile(pipe, 1.);
-        (b.lateral() as Depth, self.surface_return(), tile)
+        (
+            b.lateral() as Depth * share,
+            self.surface_return() * share,
+            tile * share,
+        )
     }
 
     pub fn drain_hourly(
@@ -1036,7 +1063,7 @@ impl Column {
         length: f32,
         pipe: Option<&super::tile::Pipe>,
     ) -> (Depth, Depth, Depth) {
-        self.redistribute_excess(daily_fin, None);
+        self.redistribute_excess(daily_fin, None, None);
         let mut transmissivity = 0.;
         let tile = self.withdraw_tile(pipe, 1.);
         let mut wet_depth = 0.;
@@ -1484,7 +1511,7 @@ probe
         // Ice beyond the nominal capacity cannot create negative liquid.
         c.layers[1].ice = 0.05;
         c.layers[1].st = 0.001;
-        c.redistribute_excess(0.01,None);
+        c.redistribute_excess(0.01,None,None);
         assert_eq!(c.layers[1].st, 0.);
         c.layers[0].ice = 0.05;
         let before = c.layers[0].st;

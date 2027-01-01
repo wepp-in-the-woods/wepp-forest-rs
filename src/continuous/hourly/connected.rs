@@ -57,6 +57,22 @@ pub(super) fn supply(
     hours
 }
 
+// The column returns a mean available depth. Preserve within-hour
+// differences in strip intake. Add newly drained space uniformly, or
+// reduce remaining space proportionally when subsurface runon fills it.
+fn update_room(strips: &mut [f64], room: f64) {
+    let remaining = strips.iter().sum::<f64>() / strips.len() as f64;
+    if room >= remaining {
+        for r in strips {
+            *r += room - remaining;
+        }
+    } else {
+        for r in strips {
+            *r *= room / remaining;
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn route(
     mut surface: Wave,
@@ -79,6 +95,17 @@ pub(super) async fn route(
         ..Default::default()
     };
     let mut departures = Vec::new();
+    if let Some(clock) = link.refinement {
+        let mut previous = 0.;
+        for (h, input) in hours.iter().enumerate() {
+            if input.net > previous {
+                clock.trigger(h);
+            }
+            previous = input.net;
+        }
+        // Register every OFE's forcing before choosing the first exchange.
+        crate::continuous::d6::synchronize().await;
+    }
     let mut incoming = link.inbox.take();
     if opening.volume() > 0. {
         incoming.push_front(opening);
@@ -96,7 +123,9 @@ pub(super) async fn route(
         let mut soil = 0.;
         let ponded = surface.mean().ponded;
         let mut active = surface.active() || input.wet;
-        let first = departures.len();
+        let refined = link.refinement.is_some_and(|r| r.active(h));
+        let mut first = departures.len();
+        let mut block = 0.;
         if rock > 0. && input.dated.is_none() {
             departures.push(Arrival {
                 at_s: t,
@@ -129,37 +158,67 @@ pub(super) async fn route(
                 history.intake.push(a);
             }
             active |= direct > 0. || clean > 0.;
-            if !active {
+            if active {
+                let inlet = (direct + clean / STEPS as f64) / area;
+                let f = surface.interval(plane, DT, net * mineral, !input.wet, inlet, &mut work);
+                soil += f.entry;
+                block += f.entry;
+                partition.direct[h] += f.runoff;
+                partition.excess[h] += f.excess;
+                reinfiltration += f.reinfiltration;
+                capture += f.capture;
+                history.water_steps += 1;
+                let end = start + DT;
+                if surface.track_runon {
+                    history
+                        .steps
+                        .push(work.step(start, end, net * mineral / DT));
+                } else {
+                    history.steps.faces.push(Face {
+                        start,
+                        end,
+                        dt: DT,
+                        depth: f.runoff,
+                    });
+                }
+                if f.runoff > 0. {
+                    departures.push(Arrival {
+                        at_s: start,
+                        direct_m3: f.runoff * area,
+                        return_m3: 0.,
+                    });
+                }
+            }
+            let end_hour = j + 1 == STEPS;
+            if !refined && !end_hour {
                 continue;
             }
-            let inlet = (direct + clean / STEPS as f64) / area;
-            let f = surface.interval(plane, DT, net * mineral, !input.wet, inlet, &mut work);
-            soil += f.entry;
-            partition.direct[h] += f.runoff;
-            partition.excess[h] += f.excess;
-            reinfiltration += f.reinfiltration;
-            capture += f.capture;
-            history.water_steps += 1;
-            let end = start + DT;
-            if surface.track_runon {
-                history
-                    .steps
-                    .push(work.step(start, end, net * mineral / DT));
+            if let Some(outlet) = link.outlet {
+                outlet.borrow_mut().extend(&departures[first..]);
+            }
+            first = departures.len();
+            debug_assert!(incoming.is_empty());
+            if end_hour && let Some(clock) = link.refinement {
+                let previous = if h == 0 { 0. } else { partition.direct[h - 1] };
+                if partition.direct[h] > previous {
+                    clock.trigger(h + 1);
+                }
+            }
+            let input = if refined {
+                block + bypass * mineral / STEPS as f64
             } else {
-                history.steps.faces.push(Face {
-                    start,
-                    end,
-                    dt: DT,
-                    depth: f.runoff,
-                });
+                soil + bypass * mineral
+            };
+            if let Some(room) = post(h, input).await? {
+                if end_hour {
+                    work.room.fill(room);
+                } else {
+                    update_room(&mut work.room, room);
+                }
             }
-            if f.runoff > 0. {
-                departures.push(Arrival {
-                    at_s: start,
-                    direct_m3: f.runoff * area,
-                    return_m3: 0.,
-                });
-            }
+            block = 0.;
+            // The upstream task has already published the next interval.
+            incoming.append(&mut link.inbox.borrow_mut());
         }
         partition.rain[h] = water + bypass;
         partition.soil[h] = (soil + bypass * mineral) as f32;
@@ -185,16 +244,6 @@ pub(super) async fn route(
                 ..Default::default()
             });
         }
-        if let Some(outlet) = link.outlet {
-            outlet.borrow_mut().extend(&departures[first..]);
-        }
-        debug_assert!(incoming.is_empty());
-        if let Some(room) = post(h, soil + bypass * mineral).await? {
-            work.room.fill(room);
-        }
-        // The upstream task has completed its soil update and routed the
-        // next hour before this task resumes. Only soil crosses midnight.
-        incoming.append(&mut link.inbox.borrow_mut());
     }
     let mut transit = Arrival::default();
     for a in incoming {
@@ -224,10 +273,99 @@ mod tests {
     use super::*;
 
     #[test]
+    fn all_elements_follow_rising_input_and_completed_outflow() {
+        use crate::continuous::d6::{Line, synchronize};
+        use std::cell::Cell;
+
+        let line = Line::new(2, true);
+        // Only the downstream OFE has rain. Its first rise selects the
+        // same hour on both OFEs. Equal and falling supplies do not renew it.
+        for wet in [true, false] {
+            let counts = [Cell::new([0; N]), Cell::new([0; N])];
+            let mut tasks = [0, 1]
+                .map(|i| {
+                    let link = line.link(i).unwrap();
+                    let records = &counts[i];
+                    async move {
+                        let mut hours = std::array::from_fn(|_| Supply::default());
+                        if wet && i == 1 {
+                            for h in [4, 5, 6, 23] {
+                                hours[h].net = 0.006;
+                                hours[h].wet = true;
+                            }
+                        }
+                        // No local input at midnight. Direct water on the
+                        // upstream element first triggers the following hour.
+                        let opening = Arrival {
+                            direct_m3: if wet && i == 0 { 0.1 } else { 0. },
+                            ..Default::default()
+                        };
+                        route(
+                            Wave::new(1),
+                            Plane {
+                                length: 2.,
+                                alpha: 1.,
+                                ks: 0.,
+                                suction: 0.,
+                                percolation: 0.,
+                                depression: 0.,
+                            },
+                            0.,
+                            hours,
+                            0.,
+                            10.,
+                            opening,
+                            &link,
+                            if i == 0 { 1. } else { 0. },
+                            async |h, _| {
+                                let mut calls = records.get();
+                                calls[h] += 1;
+                                records.set(calls);
+                                synchronize().await;
+                                Ok(Some(0.))
+                            },
+                        )
+                        .await
+                        .map(|_| ())
+                    }
+                })
+                .map(Box::pin);
+            line.advance_day(&mut tasks).unwrap();
+            for task in tasks {
+                complete(task).unwrap();
+            }
+            for calls in counts {
+                assert_eq!(
+                    calls.get(),
+                    std::array::from_fn(|h| if wet && matches!(h, 1 | 2 | 4 | 5 | 23) {
+                        STEPS
+                    } else {
+                        1
+                    })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn subhour_room_preserves_strip_differences_and_mean() {
+        let mut room = [0., 0.002];
+        update_room(&mut room, 0.0005);
+        assert_eq!(room, [0., 0.001]);
+        update_room(&mut room, 0.0015);
+        assert_eq!(room, [0.001, 0.002]);
+        update_room(&mut room, 0.);
+        assert_eq!(room, [0., 0.]);
+        update_room(&mut room, 0.);
+        assert_eq!(room, [0., 0.]);
+    }
+
+    #[test]
     fn rock_follows_supplied_rain_and_soil_waits_for_its_receiving_hour() {
         let link = SurfaceLink {
             inbox: &Arrivals::default(),
             outlet: None,
+            refinement: None,
         };
         let rain = 0.006;
         let hours = supply(
@@ -287,6 +425,7 @@ mod tests {
         let link = SurfaceLink {
             inbox: &Arrivals::default(),
             outlet: None,
+            refinement: None,
         };
         let plane = Plane {
             length: 2.,

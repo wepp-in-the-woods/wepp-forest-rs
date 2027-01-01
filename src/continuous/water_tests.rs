@@ -216,7 +216,7 @@ fn survey_depth_conductivity_and_empty_receiver() {
     assert!(rock.layers.is_empty());
     let mut empty = d6::Batch::default();
     empty.diverted = 0.4;
-    let flux = rock.close_footprint(0., &empty, None, 0., 100.);
+    let flux = rock.close_footprint(0., &mut empty, None, 0., 100., false);
     assert_eq!((flux.0, flux.2), (0., 0.));
     assert!((flux.1 * 100. - 0.4).abs() < 1e-15);
     let mut soil = build(&hill, 0);
@@ -229,7 +229,7 @@ fn survey_depth_conductivity_and_empty_receiver() {
     let mut b = soil.drainage_batch(0.01, 100. * share, 0., 100.);
     d6::sweep(std::slice::from_mut(&mut b));
     soil.settle_batch(&mut b);
-    let (lat, ret, tile) = soil.close_footprint(0.0075, &b, None, share, 100.);
+    let (lat, ret, tile) = soil.close_footprint(0.0075, &mut b, None, share, 100., false);
     assert_eq!((lat, tile), (0., 0.));
     assert_eq!(ret, 0.); // Rock bypass never enters the soil return ledger.
     assert!((soil.layers.iter().map(|l| l.st).sum::<f64>() * 75. - 0.75).abs() < 1e-15);

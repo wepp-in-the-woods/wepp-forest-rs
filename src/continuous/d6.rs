@@ -198,7 +198,7 @@ pub(super) struct Batch {
     pub flows: Option<Vec<Flow>>,
     pub deep: f64,
     source: Layers,
-    carry: Layers,
+    pub carry: Layers,
     pub diverted: f64, // m³ returned from a receiver without soil
     total: Layers,
     smooth: [bool; MAX_LAYERS],
@@ -225,14 +225,20 @@ impl Batch {
         self.source[0] = (input * self.dz[0] / (self.dz[0] + self.dz[1])).min(input);
         self.source[1] = input - self.source[0];
     }
+    // Reuse the prepared layer laws and overlap map within this day.
+    pub fn reset_fluxes(&mut self) {
+        self.deep = 0.;
+        self.diverted = 0.;
+        self.total.fill(0.);
+    }
     pub fn lateral(&self) -> f64 {
         self.total[..self.n].iter().sum()
     }
 }
 
-// Synchronize all source OFEs before the next hour of surface routing.
-pub(super) fn sweep(line: &mut [Batch]) {
-    let dt = 1. / STEPS as f64;
+// Integrated face eligibility depends on dt. Revisit it when the clock
+// changes, even though the layer geometry is constant for the day.
+fn prepare_faces(line: &mut [Batch], dt: f64) {
     let count = line.len();
     for x in 0..count {
         let (left, rest) = line.split_at_mut(x);
@@ -251,13 +257,24 @@ pub(super) fn sweep(line: &mut [Batch]) {
                 && same(&right[0]);
         }
     }
+}
+
+#[cfg(test)]
+pub(super) fn sweep(line: &mut [Batch]) {
+    let dt = 1. / STEPS as f64;
+    prepare_faces(line, dt);
+    integrate(line, STEPS, dt);
+}
+
+fn integrate(line: &mut [Batch], steps: usize, dt: f64) {
+    let count = line.len();
     if line
         .iter()
         .all(|c| (0..c.n).all(|i| c.source[i] == 0. && c.state[i] <= c.rates[i].guard))
     {
         return;
     }
-    for _ in 0..STEPS {
+    for _ in 0..steps {
         let mut upstream = [0.; MAX_LAYERS];
         let mut volume = [0.; MAX_LAYERS];
         for x in 0..count {
@@ -348,27 +365,71 @@ pub(super) fn sweep(line: &mut [Batch]) {
 }
 
 use super::hourly;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::task::{Context, Poll, Waker};
 
-/// One local, single-threaded line of OFEs. Each surface task stops once
-/// per hour with its accepted intake. Resume in slope order so direct flow
-/// and return arrive in the same order as in the original surface wave.
+/// One decision for the whole slope. A rising input affects this hour
+/// and the next. A rise in completed runoff first affects the next hour.
+/// The mask only lives for the current day. See stage4c/hourly/flow10.md
+/// in docs/work-packages/20261231_wbt_variable_width_mofe.
+#[derive(Default)]
+pub(super) struct Refinement(Cell<u32>);
+
+impl Refinement {
+    pub fn trigger(&self, hour: usize) {
+        self.0.set(self.0.get() | (0b11 << hour));
+    }
+
+    pub fn active(&self, hour: usize) -> bool {
+        self.0.get() & (1 << hour) != 0
+    }
+}
+
+/// Each task yields once per soil exchange. The extra initial yield for
+/// variable widths lets all elements register their net liquid forcing.
+pub(super) async fn synchronize() {
+    let mut first = true;
+    std::future::poll_fn(|_| {
+        if std::mem::take(&mut first) {
+            Poll::Pending
+        } else {
+            Poll::Ready(())
+        }
+    })
+    .await
+}
+
 pub(super) struct Line {
     pub batches: RefCell<Vec<Batch>>,
     arrivals: Vec<hourly::Arrivals>,
+    refinement: Option<Refinement>,
 }
 impl Line {
-    pub fn new(count: usize) -> Self {
+    pub fn new(count: usize, variable_width: bool) -> Self {
         Self {
             batches: RefCell::new((0..count).map(|_| Batch::default()).collect()),
             arrivals: (0..count).map(|_| hourly::Arrivals::default()).collect(),
+            refinement: variable_width.then(Refinement::default),
         }
     }
+
+    pub fn adaptive(&self) -> bool {
+        self.refinement.is_some()
+    }
+
+    pub fn exchanges(&self, hour: usize) -> usize {
+        if self.refinement.as_ref().is_some_and(|r| r.active(hour)) {
+            crate::pass_day::PER_HOUR
+        } else {
+            1
+        }
+    }
+
     pub fn link(&self, index: usize) -> Option<hourly::SurfaceLink<'_>> {
         (self.arrivals.len() > 1).then(|| hourly::SurfaceLink {
             inbox: &self.arrivals[index],
             outlet: self.arrivals.get(index + 1),
+            refinement: self.refinement.as_ref(),
         })
     }
     // Soil overflow becomes available after the synchronized sweep.
@@ -384,33 +445,44 @@ impl Line {
             });
         }
     }
-    pub async fn submit(&self, index: usize, batch: Batch) {
-        self.batches.borrow_mut()[index] = batch;
-        // The only suspension point. advance_day explicitly polls again
-        // after all OFEs have advanced through eight soil intervals.
-        let mut first = true;
-        std::future::poll_fn(|_| {
-            if std::mem::take(&mut first) {
-                Poll::Pending
-            } else {
-                Poll::Ready(())
-            }
-        })
-        .await
-    }
     pub fn advance_day<T, E, F: Future<Output = Result<T, E>> + Unpin>(
         &self,
         tasks: &mut [F],
     ) -> Result<(), E> {
         let mut ctx = Context::from_waker(Waker::noop());
-        for _ in 0..24 {
+        let mut resume = || {
             for task in tasks.iter_mut() {
                 if let Poll::Ready(result) = std::pin::Pin::new(task).poll(&mut ctx) {
                     result?;
                     unreachable!("distributed day closed before its last soil exchange");
                 }
             }
-            sweep(&mut self.batches.borrow_mut());
+            Ok(())
+        };
+        if let Some(r) = &self.refinement {
+            r.0.set(0);
+            resume()?;
+        }
+        let mut previous = 0;
+        for hour in 0..24 {
+            let exchanges = self.exchanges(hour);
+            // Two five-minute D6 steps per ten-minute exchange. Ordinary
+            // hours keep the eight-step distributed drainage calculation.
+            let steps = if exchanges == 1 { STEPS } else { 2 };
+            let per_hour = steps * exchanges;
+            let dt = 1. / per_hour as f64;
+            for b in self.batches.borrow_mut().iter_mut() {
+                b.carry.fill(0.);
+            }
+            for _ in 0..exchanges {
+                resume()?;
+                let mut batches = self.batches.borrow_mut();
+                if per_hour != previous {
+                    prepare_faces(&mut batches, dt);
+                    previous = per_hour;
+                }
+                integrate(&mut batches, steps, dt);
+            }
         }
         Ok(())
     }
