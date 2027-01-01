@@ -777,20 +777,23 @@ pub struct ErosionShearSlopes {
     pub slpend: f64,
 }
 
-/// Compute the rill hydraulics for one runoff event.
-///
-/// `qshear = qout*rspace` (`xinflo.for:186`); `shrsol` at the average
-/// gradient and `shrend` at the end gradient (`param.for:201-209`), both
-/// floored at 1e-6. The rill-width growth is applied once at `qshear`
-/// (the legacy `shears` is invoked with `qshear` for both evaluations).
-pub fn erosion_rill_hydraulics(
+// Hourly width and peak shear, and the dry-outlet screen, need only
+// the mean slope. Retain the friction pair for callers that need both.
+pub(super) struct MeanRill {
+    pub width_m: f64,
+    pub shrsol_pa: f64,
+    frcsol: f64,
+    frctrl: f64,
+}
+
+pub(super) fn erosion_rill_mean(
     qshear_m2_s: f64,
     slopes: &ErosionShearSlopes,
     cover: &ErosionRillCoverInputs,
     width_seed_m: f64,
     rspace_m: f64,
     temporary: bool,
-) -> Result<ErosionRillHydraulics, DirectRuntimeError> {
+) -> Result<MeanRill, DirectRuntimeError> {
     validate_finite("erosion.rill.qshear", qshear_m2_s)?;
     validate_finite("erosion.rill.width_seed", width_seed_m)?;
     validate_finite("erosion.rill.cnslp", slopes.cnslp)?;
@@ -807,8 +810,7 @@ pub fn erosion_rill_hydraulics(
     }
     let (frcsol, frctrl) =
         erosion_rill_friction(cover.rilcov, cover.canhgt_m, cover.hmax_m, cover.flivmx)?;
-    // Grow the rill width at the shear discharge (`shears.for` rwflag=1),
-    // then evaluate both shears on the grown width.
+    // SHEARS grows and caps width before solving depth.
     let (shrsol_raw, width_m) = erosion_shears(
         qshear_m2_s,
         slopes.cnslp,
@@ -818,10 +820,46 @@ pub fn erosion_rill_hydraulics(
         frcsol,
         frctrl,
     )?;
+    // PARAM floors both the mean and end shear at 1e-6 Pa (param.for:202,209).
+    Ok(MeanRill {
+        width_m,
+        shrsol_pa: shrsol_raw.max(0.000_001),
+        frcsol,
+        frctrl,
+    })
+}
+
+/// Compute the rill hydraulics for one runoff event.
+///
+/// `qshear = qout*rspace` (`xinflo.for:186`); `shrsol` at the average
+/// gradient and `shrend` at the end gradient (`param.for:201-209`), both
+/// floored at 1e-6. The rill-width growth is applied once at `qshear`
+/// (the legacy `shears` is invoked with `qshear` for both evaluations).
+pub fn erosion_rill_hydraulics(
+    qshear_m2_s: f64,
+    slopes: &ErosionShearSlopes,
+    cover: &ErosionRillCoverInputs,
+    width_seed_m: f64,
+    rspace_m: f64,
+    temporary: bool,
+) -> Result<ErosionRillHydraulics, DirectRuntimeError> {
+    let MeanRill {
+        width_m,
+        shrsol_pa,
+        frcsol,
+        frctrl,
+    } = erosion_rill_mean(
+        qshear_m2_s,
+        slopes,
+        cover,
+        width_seed_m,
+        rspace_m,
+        temporary,
+    )?;
     // A strip supplies the same slope twice. SHEARS grows and caps the
     // width before solving depth, so that solve already used width_m.
-    let shrend_raw = if slopes.slpend == slopes.cnslp {
-        shrsol_raw
+    let shrend_pa = if slopes.slpend == slopes.cnslp {
+        shrsol_pa
     } else {
         erosion_shears(
             qshear_m2_s,
@@ -833,10 +871,8 @@ pub fn erosion_rill_hydraulics(
             frctrl,
         )?
         .0
+        .max(0.000_001)
     };
-    // `param.for:202,209`: floor both shear surfaces at 1e-6.
-    let shrsol_pa = shrsol_raw.max(0.000_001);
-    let shrend_pa = shrend_raw.max(0.000_001);
     Ok(ErosionRillHydraulics {
         width_m,
         shrsol_pa,
@@ -972,9 +1008,12 @@ mod rill_boundary_tests {
                 (1., 0., true),
             ] {
                 let h = erosion_rill_hydraulics(q, &slopes, &cover, seed, 1., temporary).unwrap();
+                let hourly = erosion_rill_mean(q, &slopes, &cover, seed, 1., temporary).unwrap();
                 let (mean, width) =
                     erosion_shears(q, slope, seed, 1., temporary, soil, total).unwrap();
                 let (toe, _) = erosion_shears(q, end, width, 1., false, soil, total).unwrap();
+                assert_eq!(hourly.width_m, width);
+                assert_eq!(hourly.shrsol_pa, mean.max(1e-6));
                 assert_eq!(h.width_m, width);
                 assert_eq!(h.shrsol_pa, mean.max(1e-6));
                 assert_eq!(h.shrend_pa, toe.max(1e-6));

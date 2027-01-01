@@ -273,7 +273,7 @@ impl Hour<'_> {
             },
         };
         let width = f64::from(self.width);
-        erosion_rill_hydraulics(
+        erosion_rill_mean(
             qin * p.spacing,
             &slopes,
             &p.cover,

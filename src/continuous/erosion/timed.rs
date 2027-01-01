@@ -925,7 +925,7 @@ impl Chain {
             let hydraulic_length = day.contour.map_or(plane.slplen, |c| f64::from(c.length));
             let q = flow.water[h] * hydraulic_length / HOUR;
             if q > 0. {
-                let r = erosion_rill_hydraulics(
+                let r = erosion_rill_mean(
                     q * p.spacing,
                     &slopes,
                     &p.cover,
