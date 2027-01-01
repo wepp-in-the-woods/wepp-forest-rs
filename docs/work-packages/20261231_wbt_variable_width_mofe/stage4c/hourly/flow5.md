@@ -4,6 +4,8 @@
 
 **Keep the extra hour of five-minute exchange as the leading experimental schedule.** On mapped widths it captured 99.984% of fixed five-minute deposition with 0.022% excess, using five-minute steps in 19.45% of hours. It saved 11.2% of fixed-five CPU. The mapped run still cost 36.4% more CPU than production. Keep production unchanged while reviewing the cost and the remaining large events.
 
+The [adaptive ten-minute follow-up](flow10.html) evaluates the cost of returning to hourly exchange between triggers.
+
 ## Mapped widths compared with continuous 30-second exchange
 
 | Water schedule | Captured | Excess | Daily outlet gap | Daily peak gap | Hours at 5 min |
