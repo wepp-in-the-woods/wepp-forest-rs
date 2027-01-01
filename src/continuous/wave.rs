@@ -458,28 +458,72 @@ impl Wave {
     }
 }
 
-// Solve h + k h^(3/2) = supply by Newton iteration from the upper
-// bound. The root is unique and the iterates decrease. Compute the
-// smaller of outflow and storage directly and obtain its complement
-// by subtraction, even for very long recessions.
+// Set x = k sqrt(supply), w = sqrt(h/supply). Tabulate the positive
+// solution of w²(1 + xw) = 1. The exponent and high fraction bits of
+// 1 + x select the interval. With 64 intervals per doubling the relative
+// interpolation error is at most (5/4) sqrt(65/64) / (8 * 64²).
+// See stage4c/hourly/discharge.md in the variable-width work package.
+const FRACTION_BITS: u32 = 6;
+const INDEX_SHIFT: u32 = f64::MANTISSA_DIGITS - 1 - FRACTION_BITS;
+const INTERVALS: usize = 32 << FRACTION_BITS; // 16 KiB plus the final knot
+static ROOTS: [f64; INTERVALS + 1] = {
+    let mut table = [0.; INTERVALS + 1];
+    let mut i = 0;
+    while i <= INTERVALS {
+        let x = f64::from_bits(1f64.to_bits() + ((i as u64) << INDEX_SHIFT)) - 1.;
+        let (mut lo, mut hi) = (0., 1.);
+        table[i] = loop {
+            let w = (lo + hi) / 2.;
+            if w == lo || w == hi {
+                break w;
+            }
+            if w * w * (1. + x * w) < 1. {
+                lo = w;
+            } else {
+                hi = w;
+            }
+        };
+        i += 1;
+    }
+    table
+};
+
+// Divide the supply using u = k sqrt(h). Compute the smaller depth
+// directly, including during long recessions, and subtract it once.
 fn discharge(supply: f64, k: f64) -> (f64, f64) {
     if supply == 0. {
         return (0., 0.);
     }
+    let x = k * supply.sqrt();
+    let bits = (1. + x).to_bits() - 1f64.to_bits();
+    let index = bits >> INDEX_SHIFT;
+    let u = if index < INTERVALS as u64 {
+        let i = index as usize;
+        const SCALE: u64 = 1 << INDEX_SHIFT;
+        let t = (bits & (SCALE - 1)) as f64 / SCALE as f64;
+        x * (ROOTS[i] + t * (ROOTS[i + 1] - ROOTS[i]))
+    } else {
+        newton_ratio(supply, k)
+    };
+    if u <= 1. {
+        let out = supply * u / (1. + u);
+        (supply - out, out)
+    } else {
+        let stored = supply / (1. + u);
+        (stored, supply - stored)
+    }
+}
+
+// Above the table, solve h + k h^(3/2) = supply from the upper bound.
+// The root is unique and the Newton iterates decrease.
+fn newton_ratio(supply: f64, k: f64) -> f64 {
     let mut h = supply;
     loop {
         let c = k * h.sqrt();
         let next = (supply + 0.5 * c * h) / (1. + 1.5 * c);
         // One final Newton update squares a sqrt(epsilon) relative error.
         if h - next <= f64::EPSILON.sqrt() * h {
-            let u = k * next.sqrt();
-            return if u <= 1. {
-                let out = supply * u / (1. + u);
-                (supply - out, out)
-            } else {
-                let stored = supply / (1. + u);
-                (stored, supply - stored)
-            };
+            return k * next.sqrt();
         }
         h = next;
     }
@@ -519,7 +563,6 @@ impl Wave {
         let n = self.len() as f64;
         let mut incoming = inlet * n;
         let k = f64::from(p.alpha) * dt * n / f64::from(p.length);
-        let mut solve = reuse_ponded_depth(ponded_depth);
         if self.track_runon {
             w.strips.resize(self.len(), Strip::default());
             w.mixing.resize(self.len(), Mixing::default());
@@ -528,12 +571,36 @@ impl Wave {
             cell.mobile_m += incoming;
             let start = cell.mobile_m;
             let local = rain + cell.retained_m;
-            let f = cell.step(p, dt, rain, dry && incoming == 0., *room, &mut solve);
-            *room -= f.entry;
-            sum.entry += f.entry;
+            let f = if *room == 0. {
+                // No entry. Fill depression storage from local water first.
+                let (excess, capture) = if local >= p.depression {
+                    let excess = local - p.depression;
+                    cell.retained_m = p.depression;
+                    cell.mobile_m += excess;
+                    (excess, 0.)
+                } else {
+                    let capture = start.min(p.depression - local);
+                    cell.retained_m = local + capture;
+                    cell.mobile_m = start - capture;
+                    (0., capture)
+                };
+                if dry && incoming == 0. && cell.retained_m == 0. && cell.mobile_m == 0. {
+                    cell.front_m = 0.;
+                }
+                Flux {
+                    excess,
+                    capture,
+                    ..Default::default()
+                }
+            } else {
+                let f = cell.step_bounded(p, dt, rain, dry && incoming == 0., *room);
+                *room -= f.entry;
+                sum.entry += f.entry;
+                sum.reinfiltration += f.reinfiltration;
+                f
+            };
             sum.excess += f.excess;
             sum.capture += f.capture;
-            sum.reinfiltration += f.reinfiltration;
             let mobile = cell.mobile_m;
             (cell.mobile_m, incoming) = discharge(mobile, k);
             cell.ponded = cell.mobile_m > 0. || cell.retained_m > 0.;
@@ -559,6 +626,13 @@ impl Wave {
 mod tests {
     use super::*;
 
+    // Linear interpolation of w (see ROOTS). The relative law residual
+    // is bounded by 1 - (1 + error)^(-3/2) <= 1.5 * error.
+    fn interpolation_bound() -> f64 {
+        let n = (1 << FRACTION_BITS) as f64;
+        1.25 * (1. + 1. / n).sqrt() / (8. * n * n)
+    }
+
     #[test]
     fn implicit_discharge_closes_storage_and_the_kinematic_law() {
         // Include very shallow recession, dry and level strips and fast
@@ -568,7 +642,70 @@ mod tests {
                 let (h, out) = discharge(s, k);
                 assert!(h >= 0. && out >= 0. && h <= s && out <= s);
                 assert!((h + out - s).abs() <= f64::EPSILON * s);
-                assert!((k * h.sqrt() * h - out).abs() <= 8. * f64::EPSILON * out);
+                let tolerance = 1.5 * interpolation_bound() + 8. * f64::EPSILON;
+                assert!((k * h.sqrt() * h - out).abs() <= tolerance * out);
+            }
+        }
+    }
+
+    #[test]
+    fn lookup_preserves_both_depths_through_the_newton_boundary() {
+        let mut previous = (1., 0.);
+        let n = (1 << FRACTION_BITS) as f64;
+        for exponent in 0..32 {
+            for j in 0..2 << FRACTION_BITS {
+                let k = 2f64.powi(exponent) * (1. + f64::from(j) / (2. * n)) - 1.;
+                let (h, q) = discharge(1., k);
+                assert!(0. < h && h <= previous.0 && q >= previous.1 && q < 1.);
+                assert!((h + q - 1.).abs() <= f64::EPSILON);
+                let u = newton_ratio(1., k);
+                for (actual, reference) in [(h, 1. / (1. + u)), (q, u / (1. + u))] {
+                    assert!(
+                        (actual - reference).abs()
+                            <= (interpolation_bound() + 8. * f64::EPSILON) * reference
+                    );
+                }
+                previous = (h, q);
+            }
+        }
+        let edge = 2f64.powi(32) - 1.;
+        for k in [edge.next_down(), edge, edge.next_up(), 2. * edge] {
+            let (h, q) = discharge(1., k);
+            assert!(h > 0. && q < 1.);
+            assert!((h + q - 1.).abs() <= f64::EPSILON);
+            assert!((k * h.sqrt() * h - q).abs() <= 8. * f64::EPSILON * q);
+        }
+    }
+
+    #[test]
+    fn full_soil_still_captures_runon_and_retires_a_dry_front() {
+        let mut p = plane(2., 1e-7);
+        p.depression = 0.002;
+        for rain in [
+            0.,
+            p.depression.next_down(),
+            p.depression,
+            p.depression.next_up(),
+        ] {
+            for inlet in [0., 1e-24, 0.001, 0.01] {
+                for dry in [false, true] {
+                    let mut wave = Wave::new(1);
+                    wave.track_runon = true;
+                    wave.cells[0].front_m = 0.04;
+                    let mut reference = wave.cells[0];
+                    reference.mobile_m += inlet;
+                    let f = reference.step(p, 600., rain, dry && inlet == 0., 0., ponded_depth);
+                    let mut w = Workspace::new(vec![0.]);
+                    let balance = wave.interval(p, 600., rain, dry, inlet, &mut w);
+                    assert_eq!(balance.entry, 0.);
+                    assert_eq!(balance.reinfiltration, 0.);
+                    assert_eq!((balance.capture, balance.excess), (f.capture, f.excess));
+                    assert_eq!(wave.cells[0].front_m, reference.front_m);
+                    assert_eq!(wave.cells[0].retained_m, reference.retained_m);
+                    assert!(w.mixing[0] == Mixing::from_flux(&f, rain, inlet));
+                    let total = wave.cells[0].retained_m + wave.cells[0].mobile_m + balance.runoff;
+                    assert!((total - (rain + inlet)).abs() <= 2. * f64::EPSILON * (rain + inlet));
+                }
             }
         }
     }

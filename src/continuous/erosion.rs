@@ -197,6 +197,7 @@ pub fn route(
             rows: &day.rows,
             length: day.effective,
         },
+        &mut None,
     )
 }
 
@@ -222,6 +223,19 @@ fn continuity_length(hydraulic: f32, route: f64, peak: f64, inflow: f64) -> f64 
     }
 }
 
+// Owned by one daily call for one OFE. Publish only after the first
+// successful distributed solution so inactive and failed calls retain order.
+struct DailyInputs {
+    classes: [ErosionParticleClass; 5],
+    adj: ErosionAdjustmentFactors,
+    ratio: f64,
+    fractions: [f64; 5],
+    veleff: f64,
+    segments: Vec<DirectWave1SlopeSegment>,
+    ssa: f64,
+    friction: f64,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn solve<const DISTRIBUTED: bool>(
     plane: &SlopeOfe,
@@ -233,6 +247,7 @@ fn solve<const DISTRIBUTED: bool>(
     top_width: &mut f64,
     boundary: &mut Option<Boundary>,
     step: Quantum<'_>,
+    cache: &mut Option<Box<DailyInputs>>,
 ) -> Result<(f32, f64), DirectRuntimeError> {
     let surface = &day.surface;
     let top = &day.top;
@@ -268,7 +283,10 @@ fn solve<const DISTRIBUTED: bool>(
     let clay = f64::from(top.clay);
     let silt = 1. - sand - clay;
     let orgmat = f64::from(top.organic);
-    let classes = particles(top)?;
+    let classes = match cache {
+        Some(c) => c.classes,
+        None => particles(top)?,
+    };
     let slopes = ErosionShearSlopes {
         cnslp: gradient,
         slpend: if day.contour.is_some() {
@@ -301,7 +319,10 @@ fn solve<const DISTRIBUTED: bool>(
     let transport =
         erosion_transport_coefficients(hydraulics.shrsol_pa, hydraulics.shrend_pa, &classes, sand)?;
     let rough = f64::from(surface.roughness_m);
-    let adj = factors(day, soil)?;
+    let adj = match cache {
+        Some(c) => c.adj,
+        None => factors(day, soil)?,
+    };
     let intervals = step
         .rows
         .windows(2)
@@ -319,7 +340,13 @@ fn solve<const DISTRIBUTED: bool>(
     let intensity = erosion_effective_intensity(&intervals)?;
     let duration = f64::from(step.duration);
     let width = hydraulics.width_m;
-    let delivery = erosion_interrill_delivery(true, rough, &classes)?;
+    let delivery = match cache {
+        Some(c) => InterrillDelivery {
+            ratio: c.ratio,
+            fractions: c.fractions,
+        },
+        None => erosion_interrill_delivery(true, rough, &classes)?,
+    };
     let mineral = day.mineral;
     let detachment = erosion_detinr(
         soil.ki * mineral,
@@ -331,13 +358,22 @@ fn solve<const DISTRIBUTED: bool>(
         spacing,
         width,
     )?;
-    let (diameter, gravity) = erosion_effective_particle(&classes)?;
-    let points = if day.contour.is_some() {
-        vec![(0., gradient), (route_length, gradient)]
+    let veleff = if let Some(c) = cache {
+        c.veleff
     } else {
-        plane.points.iter().map(|p| (p.xinput, p.slpinp)).collect()
+        let (diameter, gravity) = erosion_effective_particle(&classes)?;
+        erosion_falvel(gravity, diameter)
     };
-    let segments = derive_wave1_slope_segments(&points, route_length, gradient)?;
+    let segments = if let Some(c) = cache {
+        std::mem::take(&mut c.segments)
+    } else {
+        let points = if day.contour.is_some() {
+            vec![(0., gradient), (route_length, gradient)]
+        } else {
+            plane.points.iter().map(|p| (p.xinput, p.slpinp)).collect()
+        };
+        derive_wave1_slope_segments(&points, route_length, gradient)?
+    };
     let inter_ofe =
         if let Some(previous) = boundary.as_ref().filter(|_| inflow > 0. && discharge > 0.) {
             // PARAM uses the donor's slopes with the receiver's cover and
@@ -365,18 +401,23 @@ fn solve<const DISTRIBUTED: bool>(
         } else {
             None
         };
+    let tcf1 = erosion_yalin_with_class_shares(
+        0.5 * (hydraulics.shrend_pa + hydraulics.shrsol_pa),
+        &classes,
+        sand,
+    )?
+    .1;
+    let ssa = match cache {
+        Some(c) => c.ssa,
+        None => erosion_surface_soil_ssa(sand, silt, clay, orgmat)?,
+    };
     let inputs = DirectWave1ContinuityInputs {
         enabled: true,
         enrichment: Some(Box::new(Wave1EnrichmentInputs {
             classes,
             fidel: delivery.fractions,
-            tcf1: erosion_yalin_with_class_shares(
-                0.5 * (hydraulics.shrend_pa + hydraulics.shrsol_pa),
-                &classes,
-                sand,
-            )?
-            .1,
-            ssasol: erosion_surface_soil_ssa(sand, silt, clay, orgmat)?,
+            tcf1,
+            ssasol: ssa,
             inflow_fractions: boundary.as_ref().map(|b| b.fractions),
         })),
         segments,
@@ -404,7 +445,7 @@ fn solve<const DISTRIBUTED: bool>(
         shrsol_pa: hydraulics.shrsol_pa,
         tcend_kg_s_m: transport.tcend_kg_s_m,
         ktrato: transport.ktrato,
-        veleff_m_s: erosion_falvel(gravity, diameter),
+        veleff_m_s: veleff,
         beta: if melt { 1. } else { 0.5 },
         strldn: incoming_load * spacing / (duration * width * transport.tcend_kg_s_m),
         surface_frozen: day.surface_frozen || mineral == 0.,
@@ -416,13 +457,31 @@ fn solve<const DISTRIBUTED: bool>(
     } else {
         compute_direct_wave1_continuity_quantum(&inputs, true)?
     };
-    let friction = 1.11
-        + 4.5 * cover.rilcov.powf(1.5544)
-        + if cover.hmax_m > 0. {
-            cover.canhgt_m / cover.hmax_m * cover.flivmx
-        } else {
-            0.
-        };
+    let friction = if let Some(c) = cache {
+        c.segments = inputs.segments;
+        c.friction
+    } else {
+        let friction = 1.11
+            + 4.5 * cover.rilcov.powf(1.5544)
+            + if cover.hmax_m > 0. {
+                cover.canhgt_m / cover.hmax_m * cover.flivmx
+            } else {
+                0.
+            };
+        if DISTRIBUTED {
+            *cache = Some(Box::new(DailyInputs {
+                classes,
+                adj,
+                ratio: delivery.ratio,
+                fractions: delivery.fractions,
+                veleff,
+                segments: inputs.segments,
+                ssa,
+                friction,
+            }));
+        }
+        friction
+    };
     *boundary = Some(Boundary {
         composition: DISTRIBUTED.then(|| Composition {
             soil: classes.map(|p| p.frac),
@@ -587,6 +646,7 @@ impl HourlyChain {
                 top_width,
                 &mut slot.boundary,
                 step,
+                &mut None,
             )
             .map_err(|e| {
                 format!(
@@ -727,6 +787,48 @@ mod hourly_tests {
         accumulate_cells(&mut cells, &[0., 2., 1.], 2.);
         accumulate_cells(&mut cells, &[1., 0., 1.], 3.);
         assert_eq!(cells, [[4., -3.], [3., -2.]]);
+    }
+
+    // Reuse the Cedar particle and hydraulic fixture. One linear normalized
+    // segment puts the critical crossing exactly at the toe for taucn = 1.
+    #[test]
+    fn zero_load_route_respects_critical_shear_inlet_load_and_partial_flow() {
+        let mut q = cedar_298_hour();
+        q.segments = vec![DirectWave1SlopeSegment {
+            xu: 0.,
+            xl: 1.,
+            a: 0.,
+            b: 1.,
+        }];
+        q.efflen_m = q.slplen_m;
+        q.tcadjf = 1.;
+        q.shrsol_pa = 1.;
+        q.surface_frozen = false;
+        q.ktrato = 1.;
+        for critical in [1_f64.next_down(), 1., 1_f64.next_up()] {
+            q.shcrit_pa = critical;
+            let r = distributed_quantum(&q).unwrap();
+            assert_eq!(r.taucn, critical);
+            let regime = wave1_xcrit(0., 1., 0., critical, 0., 1.).unwrap().regime;
+            assert_eq!(regime == Wave1ShearRegime::BelowCritical, critical >= 1.);
+            if critical >= 1. {
+                assert!(r.load.iter().all(|v| *v == 0.));
+                assert_eq!(r.tcap.last(), Some(&1.));
+            }
+        }
+        q.strldn = 0.01;
+        q.qin_m2_s = q.peakro_m_s * q.efflen_m / 2.;
+        let loaded = distributed_quantum(&q).unwrap();
+        assert!(loaded.inflow_sediment_kg_m > 0.);
+        q.peakro_m_s = 0.;
+        q.runoff_depth_m = 0.;
+        q.efflen_m *= 0.5;
+        let partial = distributed_quantum(&q).unwrap();
+        assert_eq!(partial.qostar, -0.5);
+        assert_eq!(partial.exported_sediment_kg_m, 0.);
+        q.strldn = 0.;
+        q.ktrato = f64::NAN;
+        assert!(distributed_quantum(&q).is_err());
     }
 
     // Cedar H298, OFE 3, 1990 day 330 hour 17, Kcb 1.0. The lower

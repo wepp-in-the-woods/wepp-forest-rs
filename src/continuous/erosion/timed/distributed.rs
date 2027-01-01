@@ -118,6 +118,7 @@ impl Hour<'_> {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn sweep(
         self,
+        daily_inputs: &mut Option<Box<DailyInputs>>,
         exchange: &mut Exchange,
         hour_export: &mut Classes,
         gross: &mut Vec<[f64; 2]>,
@@ -214,7 +215,7 @@ impl Hour<'_> {
                     length: plane.slplen as f32,
                 };
                 let (_, mass) = solve::<true>(
-                    plane, soil, ini, day, qin, load / plane.fwidth, &mut top, &mut b, quantum,
+                    plane, soil, ini, day, qin, load / plane.fwidth, &mut top, &mut b, quantum, daily_inputs,
                 )
                 .map_err(|e| format!("Wave-1 minute {start}, duration {dt} min, inflow {qin} m²/s, runoff {direct} m, load {load} kg. {e}"))?;
 

@@ -769,6 +769,7 @@ impl Chain {
         } else {
             vec![[0.; 2]; cells]
         };
+        let mut daily_inputs = None;
         let mut bins = std::mem::take(&mut self.bins);
         if DISTRIBUTED {
             distributed::begin_day(&mut bins, &mut state.pending);
@@ -958,6 +959,7 @@ impl Chain {
                     dt: self.durations[h],
                 }
                 .sweep(
+                    &mut daily_inputs,
                     &mut self.exchange,
                     &mut hour.exported,
                     &mut gross,

@@ -2319,11 +2319,62 @@ fn validate_wave1_nonnegative(field: &'static str, value: f64) -> Result<(), Dir
     Ok(())
 }
 
+enum StationRoute {
+    Full(Wave1RouteGrid),
+    Zero(Vec<f64>),
+}
+
+// Specialize only the existing distributed BelowCritical branch in
+// wave1_route. The first du is dl. Each accepted segment writes +0 to dl,
+// leaving ldlast at +0. With theta zero the independent quadrature, station
+// differences and eligible block scales all vanish identically.
+fn zero_load_capacities(
+    segments: &[Wave1SegmentCoefficients],
+    d: &Wave1Drivers,
+    load: f64,
+) -> Option<Vec<f64>> {
+    if load.to_bits() != 0
+        || d.theta != 0.
+        || d.qout_m2_s <= 0.
+        || !(d.qostar >= 0. || d.qostar <= -1.)
+    {
+        return None;
+    }
+    let first = segments.first()?;
+    let inlet = wave1_transport_capacity(first.atc, first.btc, first.ctc, d.ktrato, 0.);
+    let dl = inlet_rate(d.qostar, d.phi, inlet, load, d.ktrato * first.btc - d.theta);
+    if !dl.is_finite() || dl < 0. {
+        return None;
+    }
+    let mut capacity = Vec::with_capacity(DIRECT_WAVE1_GRID_POINTS);
+    capacity.push(inlet);
+    for seg in segments {
+        // A failed classification must go through normal error handling.
+        let regime = wave1_xcrit(seg.a, seg.b, seg.c, d.taucn, seg.xu, seg.xl)
+            .ok()?
+            .regime;
+        if regime != Wave1ShearRegime::BelowCritical {
+            return None;
+        }
+        while capacity.len() < DIRECT_WAVE1_GRID_POINTS {
+            let x = capacity.len() as f64 * WAVE1_GRID_DX;
+            if x > seg.xl {
+                break;
+            }
+            capacity.push(wave1_transport_capacity(
+                seg.atc, seg.btc, seg.ctc, d.ktrato, x,
+            ));
+        }
+    }
+    // The final station must have been written before terminal enrichment.
+    (capacity.len() == DIRECT_WAVE1_GRID_POINTS).then_some(capacity)
+}
+
 /// `sloss.for` denormalization + conservation gates.
 fn wave1_totals(
     inputs: &DirectWave1ContinuityInputs,
     drivers: &Wave1Drivers,
-    grid: &Wave1RouteGrid,
+    route: StationRoute,
     coefficients: &[Wave1SegmentCoefficients],
     enrichment: Option<&super::Wave1EnrichmentState>,
 ) -> Result<DirectWave1ContinuityState, DirectRuntimeError> {
@@ -2333,18 +2384,30 @@ fn wave1_totals(
     let denorm = inputs.effdrn_s * tcend * inputs.width_m / inputs.rspace_m;
     validate_finite("erosion.wave1.denorm_scale", denorm)?;
 
-    let inflow_kg_m = grid.load[0] * denorm;
-    let exported_kg_m = grid.load[grid.load.len() - 1] * denorm;
-    let mut total_detach_kg_m = 0.0;
-    let mut total_depos_kg_m = 0.0;
-    for j in 1..grid.load.len() {
-        let delta = (grid.load[j] - grid.load[j - 1]) * denorm;
-        if delta >= 0.0 {
-            total_detach_kg_m += delta;
-        } else {
-            total_depos_kg_m -= delta;
+    let (inflow_kg_m, exported_kg_m, total_detach_kg_m, total_depos_kg_m) = match &route {
+        StationRoute::Zero(_) => (0., 0., 0., 0.),
+        StationRoute::Full(grid) => {
+            let inflow_kg_m = grid.load[0] * denorm;
+            let exported_kg_m = grid.load[grid.load.len() - 1] * denorm;
+            let mut total_detach_kg_m = 0.0;
+            let mut total_depos_kg_m = 0.0;
+            for j in 1..grid.load.len() {
+                let delta = (grid.load[j] - grid.load[j - 1]) * denorm;
+                if delta >= 0.0 {
+                    total_detach_kg_m += delta;
+                } else {
+                    total_depos_kg_m -= delta;
+                }
+            }
+
+            (
+                inflow_kg_m,
+                exported_kg_m,
+                total_detach_kg_m,
+                total_depos_kg_m,
+            )
         }
-    }
+    };
 
     // Hard publication-closure gate: telescoping identity between the
     // signed per-cell sums and the boundary loads (INV-SED-010 payload
@@ -2369,7 +2432,10 @@ fn wave1_totals(
 
     // Independent matched-order discretization diagnostic (TOL-SED-008).
     // This remains separate from the exact publication mass identity above.
-    let (flux_residual, flux_scale) = wave1_flux_closure(grid, drivers.theta);
+    let (flux_residual, flux_scale) = match &route {
+        StationRoute::Zero(_) => (0., 0.),
+        StationRoute::Full(grid) => wave1_flux_closure(grid, drivers.theta),
+    };
     validate_finite("erosion.wave1.flux_closure", flux_residual)?;
     let flux_gate_scale = flux_scale.max(WAVE1_CLOSURE_ABS_FLOOR);
     if flux_residual > WAVE1_FLUX_CLOSURE_REL_TOL * flux_gate_scale {
@@ -2410,6 +2476,14 @@ fn wave1_totals(
                 (shear, transport)
             });
 
+    let (load, tcap, detach) = match route {
+        StationRoute::Zero(capacity) => (
+            vec![0.; capacity.len()],
+            capacity,
+            vec![0.; DIRECT_WAVE1_GRID_POINTS],
+        ),
+        StationRoute::Full(grid) => (grid.load, grid.tcap, grid.detach),
+    };
     Ok(DirectWave1ContinuityState {
         regions: Vec::new(),
         active: true,
@@ -2424,9 +2498,9 @@ fn wave1_totals(
         phi: drivers.phi,
         qostar: drivers.qostar,
         qout_m2_s: drivers.qout_m2_s,
-        load: grid.load.clone(),
-        tcap: grid.tcap.clone(),
-        detach: grid.detach.clone(),
+        load,
+        tcap,
+        detach,
         exported_sediment_kg_m: exported_kg_m,
         inflow_sediment_kg_m: inflow_kg_m,
         total_detachment_kg: total_detach_kg_m * inputs.field_width_m,
@@ -2612,21 +2686,31 @@ fn station_trial(
     if distributed && let Some(state) = &mut enrichment_state {
         state.regions = Some(Vec::new());
     }
-    let grid = wave1_route(
-        subdivision,
-        distributed,
-        &coefficients,
-        &drivers,
-        inputs.strldn,
-        inputs.enrichment.as_deref().zip(enrichment_state.as_mut()),
-    )?;
+    let route = if distributed
+        && subdivision == 1
+        && let Some(capacity) = zero_load_capacities(&coefficients, &drivers, inputs.strldn)
+    {
+        if let Some((args, state)) = inputs.enrichment.as_deref().zip(enrichment_state.as_mut()) {
+            state.terminal(args, drivers.theta, inputs.strldn, true)?;
+        }
+        StationRoute::Zero(capacity)
+    } else {
+        StationRoute::Full(wave1_route(
+            subdivision,
+            distributed,
+            &coefficients,
+            &drivers,
+            inputs.strldn,
+            inputs.enrichment.as_deref().zip(enrichment_state.as_mut()),
+        )?)
+    };
     if let Some(state) = &enrichment_state {
         state.validate_unit_sum(qout > 0.0)?;
     }
     let mut result = wave1_totals(
         inputs,
         &drivers,
-        &grid,
+        route,
         &coefficients,
         enrichment_state.as_ref(),
     )?;

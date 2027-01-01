@@ -84,6 +84,14 @@ routing the watershed. Pass formats stay the same.
 Connected distributed OFEs share six ten-minute hydraulic steps per
 hour. The implicit kinematic wave uses the same volume at both sides
 of each strip boundary within a step. Storage carries the recession.
+Green–Ampt intake uses a relative tolerance of 0.01% on additional
+entry, limited by water supply and soil room. A shared dimensionless
+lookup partitions remaining mobile water into storage and outflow.
+The [interpolation bound](../../work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/discharge.md#how-much-can-interpolation-change-the-split)
+is 0.00385% on either positive depth for a single strip update.
+The original Newton solve covers values above the table. There is no
+low-flow cutoff.
+
 Generated rain after interception and melt enter as hourly rates.
 Supplied rain events and breakpoints retain the water in each ten-minute
 interval. The [Wave-1 solver](../../work-packages/20261222_s7_wave1/package.md)
