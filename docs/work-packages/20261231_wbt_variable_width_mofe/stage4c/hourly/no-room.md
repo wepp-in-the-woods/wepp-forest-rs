@@ -30,7 +30,7 @@ The zero-room change saved 2.63 G2 CPU seconds on 350 and 0.50 on 548. The recta
 
 Skipping empty strips saved another 0.355 s by difference of medians on G2 350. It was faster than the zero-room calculation alone on all six matched cores there and only one of six on G2 548. On rectangular 350 the empty-strip version ranged from 18.46 to 19.50 CPU seconds. The added step reduced the gap to the paired target by less than 0.10 s on either hill.
 
-Measure the zero-room calculation with the [two Wave-1 changes](profile-pair.md#testing-the-earlier-wave-1-changes) on the five hill pairs before deciding on adoption. Their separate savings may overlap. The watershed remains on hold.
+The [combined trial](combined.md) measured the zero-room calculation with the [two Wave-1 changes](profile-pair.md#testing-the-earlier-wave-1-changes) on all five hill pairs. The watershed remains on hold.
 
 The [individual observations](no-room/trials.csv), [ranges](no-room/comparison.csv), [paired budgets](no-room/paired.csv) and [repeat comparisons](no-room/sensitivity.csv) include both pairings by physical core and by simultaneous run on one socket. Meeting the 1.50 ratio requires saving the excess G2 time plus 1.50 times any additional rectangular saving.
 
