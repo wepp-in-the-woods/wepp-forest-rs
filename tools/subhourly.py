@@ -113,7 +113,7 @@ def main():
         description=__doc__,
         epilog=("One rainfed OFE, standard hydrology, hourly balance. Untimed CLIGEN refines runoff generation and erosion. "
                 "Breakpoint CLIGEN observes routed outlet water and sediment. "
-                "Toe return is booked at hour close. "
+                "Toe return is spread uniformly over the hour. "
                 "See docs/subhourly.md for CSV units and replay instructions."),
     )
     parser.add_argument("deck", type=Path, help="hillslope TOML or archived .run, hourly, one OFE")

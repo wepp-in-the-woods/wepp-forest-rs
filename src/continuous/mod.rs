@@ -194,7 +194,7 @@ impl Transfer {
         self.hourly_return_volume = returns.map(|depth| depth as f32 * area);
         if let Some(history) = history {
             history.returns_m3 = returns.map(|v| f64::from(v) * f64::from(area));
-            if self.routed {
+            if self.routed && !history.connected {
                 let direct = self.arrivals.len();
                 for (h, &return_m3) in history.returns_m3.iter().enumerate() {
                     if return_m3 > 0. {

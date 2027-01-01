@@ -70,12 +70,12 @@ from day one. Keep the measured profiles in the file. See
 
 | Pass | Timing available to the reach |
 | --- | --- |
-| Rust 2.2 and 2.3 | Water and five class amounts for each 600 s interval. Timed departures use actual overlap. Timed saturation return enters at hour close. Ordinary CLIGEN uses the reconstructed timing below. |
+| Rust 2.2, 2.3 and recharge 3.0 | Water and five class amounts for each 600 s interval. Terminal soil return is spread over its source hour. Connected D6 uses six hydraulic intervals and hourly sediment. Standard untimed CLIGEN uses the reconstruction below. |
 | Paired 2.1 | Water and total sediment by hour. Each step gets one sixth of that hour and the daily class mixture. This can move a late pulse earlier within its hour. Regenerate from the original forcing for subhourly timing. |
 | Forest SRC3 2.1 | Return water follows the 24 dated weights. Storm water uses its daily duration and peak from day start. Only daily sediment is available. |
 | Daily 2.0 | Storm duration and peak describe a day-start reconstruction. Only daily sediment is available. |
 
-For ordinary hourly CLIGEN, each event starts at midnight. The writer
+For standard untimed hourly CLIGEN, each event starts at midnight. The writer
 places direct runoff within each hour in proportion to modeled excess
 after interception, infiltration and depression storage. It preserves
 the hourly recession adjustment, the timing of surviving direct runon
@@ -86,6 +86,10 @@ remaining supply gets six equal shares, as do untimed soil return and
 melt. These shares can include intervals before the first modeled excess.
 This reconstruction supplies no extra travel time or overnight storage.
 Scheduled and breakpoint rain use the accepted wave, including recession.
+In the channel soil balance, rejected withdrawals stay with the intervals
+that supplied them. Additional soil release is distributed across the hour.
+Regenerate pre-correction hillslope passes from initialization. Older
+passes can place all timed toe return in the last interval of each hour.
 
 Regenerate passes from the start of the simulation to obtain the revised
 timing. Earlier 2.2 files remain readable and retain their original

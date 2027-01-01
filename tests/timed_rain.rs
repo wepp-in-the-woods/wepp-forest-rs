@@ -450,11 +450,15 @@ fn mr08_connected_dry_date() {
         assert_eq!(stocks, [0., 0.]);
         assert!(transit(&wet) > 0.);
         if duration == 3600 {
-            // The whole donor pulse emerges from WATBAL at the hour end.
+            // All donor overflow crosses midnight. The receiver absorbs
+            // the hourly supply through entry and depression storage.
             assert_eq!(value(surface_report(&wet, 2), "transit_direct_m3="), 0.);
             assert_eq!(row(&csv, "2,1,59,")[13], 0.);
             assert_eq!(row(&csv, "1,1,60,")[15], 0.);
-            assert!(row(&csv, "2,1,60,")[15] > 0.);
+            assert_eq!(row(&csv, "2,1,60,")[15], 0.);
+            let down = dry.split_once("ofe=2 accepted_m3=").unwrap().1;
+            let captured = value(down, "capture_m=") + value(down, "reinfiltration_m=");
+            assert!((captured * 100. - transit(&wet)).abs() < 1e-12);
         } else {
             assert_eq!(value(surface_report(&wet, 2), "transit_return_m3="), 0.);
             assert!(value(surface_report(&wet, 1), "mobile_m=") > 0.);
@@ -792,9 +796,16 @@ fn mr09_classes_across_leap_day_and_outputs() {
                 if date == 60 {
                     assert_eq!(inter, [0.; 5]);
                     assert_eq!(closing, [0.; 5]);
-                    assert!(value(line, "max_shear_pa=") > value(line, "critical_pa="));
-                    assert!(rill.iter().sum::<f64>() > 0.);
-                    assert!(deposit.iter().sum::<f64>() > 0.);
+                    if duration == 3600 {
+                        // The clean return arrives over the hour. It cannot
+                        // generate the old instantaneous erosion spike.
+                        assert!(value(line, "max_shear_pa=") < value(line, "critical_pa="));
+                        assert_eq!((rill, deposit, export), ([0.; 5], [0.; 5], [0.; 5]));
+                    } else {
+                        assert!(value(line, "max_shear_pa=") > value(line, "critical_pa="));
+                        assert!(rill.iter().sum::<f64>() > 0.);
+                        assert!(deposit.iter().sum::<f64>() > 0.);
+                    }
                     let previous = sediment_hour(&wet, ofe, 24).unwrap();
                     for key in ["rill_m=", "top_m="] {
                         assert_eq!(
@@ -819,6 +830,10 @@ fn mr09_classes_across_leap_day_and_outputs() {
                 outgoing = export;
                 let m = export.iter().sum::<f64>();
                 close(row(&csv, &format!("{ofe},1,{date},"))[17] * 10., m, m);
+                if duration == 3600 && date == 60 {
+                    assert_eq!(m, 0.);
+                    continue;
+                }
                 let pos = (0..element.num_rows())
                     .find(|&j| {
                         julian(&element, j) == date
@@ -841,6 +856,12 @@ fn mr09_classes_across_leap_day_and_outputs() {
                 assert_eq!(pending, [0.; 5]);
             }
             let m = outgoing.iter().sum::<f64>();
+            if duration == 3600 && date == 60 {
+                assert_eq!((det, dep, m), (0., 0., 0.));
+                assert_eq!(number(&pass, "runvol", date as usize - 1), 0.);
+                assert!(!records.iter().any(|e| e.julian_day == date as u16));
+                continue;
+            }
             let j = (0..ebe.num_rows())
                 .find(|&j| julian(&ebe, j) == date)
                 .unwrap();
@@ -1136,7 +1157,8 @@ fn distributed_cligen_hands_off_actual_arrivals() {
     let donor = row(&csv, "1,1,1,");
     let receiver = row(&csv, "2,1,1,");
     let start = value(&trace, "first_departure=Some(Arrival { at_s: ");
-    assert!(start > 0.);
+    // The first shared hydraulic interval starts at midnight.
+    assert_eq!(start, 0.);
     assert_eq!(start, value(&trace, "first_arrival=Some(Arrival { at_s: "));
     assert!(donor[15] > 0. && receiver[13] > 0.);
     assert!((donor[15] * 2. - receiver[13]).abs() < 8. * f64::from(f32::EPSILON) * receiver[13]);
@@ -1201,7 +1223,13 @@ fn distributed_year_end_and_panel_readback() {
         result
     };
     let run = invoke("run", &events);
-    assert!(transit(&String::from_utf8(run.stderr).unwrap()) > 0.);
+    // Shared direct fluxes have already crossed the boundary. The
+    // recession lives in the strips on both sides of the year end.
+    let report = String::from_utf8(run.stderr).unwrap();
+    assert_eq!(transit(&report), 0.);
+    for ofe in [1, 2] {
+        assert!(value(surface_report(&report, ofe), "mobile_m=") > 0.);
+    }
     let csv = String::from_utf8(run.stdout).unwrap();
     fs::write(
         dir.join("panel.toml"),

@@ -41,6 +41,12 @@ pub(super) struct History {
     pub furrow: Vec<super::furrow::Interval>,
     pub spatial_furrow: bool,
     pub returns_m3: [f64; N],
+    // Post-interception local runoff over the exposed footprint (m).
+    pub rock_m: Bins,
+    // With a supplied rain clock, outcrop runoff follows the actual
+    // receiving intervals. Unclocked return needs only the hourly total.
+    pub rock_intervals: Vec<Arrival>,
+    pub connected: bool,
     pub intake: Vec<Arrival>,
 }
 
@@ -79,6 +85,7 @@ impl History {
 /// The storm uses elapsed seconds. Melt keeps the original hourly gaps.
 pub(super) enum Forcing<'a> {
     Rain(f32, &'a [(f32, f32)]),
+    Generated(&'a [(f32, f32)]),
     MeltRates(&'a [f64; N]),
 }
 
@@ -93,6 +100,7 @@ pub(super) struct Timed {
     pub capture: f64,
 }
 
+mod connected;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::task::{Context, Poll, Waker};
@@ -167,15 +175,13 @@ impl Timed {
             recording,
             None,
             update.is_some(),
-            false,
             1.,
-            async |h, supply, _| update.as_mut().map(|f| f(h, supply)).transpose(),
+            async |h, supply| update.as_mut().map(|f| f(h, supply)).transpose(),
         ))
     }
 
-    // The standard caller consumes a completed upstream history. D6 can
-    // pause at each hour to advance the whole soil line, retaining the
-    // same wave, minute boundaries and midnight transit in both modes.
+    // Connected D6 elements share an interval clock. The standard and
+    // isolated paths retain detailed forcing and the explicit wave.
     #[allow(clippy::too_many_arguments)]
     pub async fn advance(
         mut surface: Wave,
@@ -189,9 +195,8 @@ impl Timed {
         recording: Recording,
         link: Option<SurfaceLink<'_>>,
         hourly_room: bool,
-        outlet_only: bool,
         mineral: f64,
-        mut post: impl AsyncFnMut(usize, f64, f64) -> Result<Option<f64>, String>,
+        mut post: impl AsyncFnMut(usize, f64) -> Result<Option<f64>, String>,
     ) -> Result<(Self, Vec<Row>, f32, f32), String> {
         // Same source grid before and after a report. Face crossings can
         // further subdivide a minute, but never change its IDAT allocation.
@@ -199,14 +204,16 @@ impl Timed {
         const DAY: f64 = HOUR * N as f64;
         let origin = match forcing {
             Forcing::Rain(start, _) => f64::from(start),
-            Forcing::MeltRates(_) => 0.,
+            Forcing::Generated(_) | Forcing::MeltRates(_) => 0.,
         };
         let count = match forcing {
-            Forcing::Rain(_, s) => s.len(),
+            Forcing::Rain(_, s) | Forcing::Generated(s) => s.len(),
             Forcing::MeltRates(_) => N,
         };
         let intervals = (0..count).map(|i| match forcing {
-            Forcing::Rain(_, s) => ((origin + f64::from(s[i].0)).min(DAY), f64::from(s[i].1)),
+            Forcing::Rain(_, s) | Forcing::Generated(s) => {
+                ((origin + f64::from(s[i].0)).min(DAY), f64::from(s[i].1))
+            }
             Forcing::MeltRates(slots) => ((i + 1) as f64 * HOUR, slots[i]),
         });
         let mut last = origin;
@@ -223,6 +230,28 @@ impl Timed {
         let mut loss = (gross - net).max(0.);
         // Unclocked canopy release bypasses the storm, as in the control.
         let bypass = if gross == 0. { net / N as f64 } else { 0. };
+        if let Some(l) = link.as_ref() {
+            return connected::route(
+                surface,
+                plane,
+                storage,
+                connected::supply(
+                    origin,
+                    intervals,
+                    loss,
+                    net,
+                    last_wet,
+                    matches!(forcing, Forcing::Rain(..)),
+                ),
+                bypass,
+                area,
+                opening,
+                l,
+                mineral,
+                post,
+            )
+            .await;
+        }
         let mut work = Workspace::new(vec![f64::from(storage); surface.len()]);
         let mut rows = vec![Row::default()];
         let mut t = 0.;
@@ -231,11 +260,9 @@ impl Timed {
         let (mut rain, mut entry, mut excess, mut runoff) = (0., 0., 0., 0.);
         let mut periods = usize::from(surface.mean().ponded);
         let mut accepted_m3 = opening.volume();
-        surface.accept(accepted_m3, area);
-        let mut incoming = link
-            .as_ref()
-            .map_or_else(|| VecDeque::from(arrivals.to_vec()), |l| l.inbox.take());
-        let mut sent = 0;
+        surface.accept(opening.direct_m3, area);
+        work.set_return(plane, opening.return_m3 / area, HOUR);
+        let mut incoming = VecDeque::from(arrivals.to_vec());
         let mut departures = Vec::new();
         let mut local = 0.;
         let mut history = History {
@@ -261,7 +288,8 @@ impl Timed {
             while t < stop {
                 let h = (t / HOUR) as usize;
                 let boundary = (h + 1) as f64 * HOUR;
-                let end = if hourly_room && rate == 0. && !surface.active() {
+                let end = if hourly_room && rate == 0. && work.clean_rate == 0. && !surface.active()
+                {
                     stop.min(
                         incoming
                             .front()
@@ -288,15 +316,36 @@ impl Timed {
                 // Split only post-interception local supply. Incoming water
                 // already belongs to the routed surface.
                 local += water;
+                if mineral < 1. && water > 0. && matches!(forcing, Forcing::Rain(..)) {
+                    // An isolated outcrop still retains the supplied rain
+                    // clock in the pass. Coalesce within each reporting bin.
+                    let step = crate::pass_day::STEP_SECONDS as f64;
+                    let at_s = (t / step).floor() * step;
+                    let volume = water * (1. - mineral) * area;
+                    if let Some(a) = history.rock_intervals.last_mut().filter(|a| a.at_s == at_s) {
+                        a.direct_m3 += volume;
+                    } else {
+                        history.rock_intervals.push(Arrival {
+                            at_s,
+                            direct_m3: volume,
+                            return_m3: 0.,
+                        });
+                    }
+                }
                 let water = water * mineral;
                 let ponded = surface.mean().ponded;
-                let active =
-                    surface.active() || rate > 0. || incoming.front().is_some_and(|x| x.at_s < end);
+                let active = work.clean_rate > 0.
+                    || surface.active()
+                    || rate > 0.
+                    || incoming.front().is_some_and(|x| x.at_s < end);
                 let mut now = t;
                 while now < end {
                     while incoming.front().is_some_and(|a| a.at_s <= now) {
                         let a = incoming.pop_front().unwrap();
-                        surface.accept(a.volume(), area);
+                        if a.return_m3 > 0. {
+                            work.set_return(plane, a.return_m3 / area, boundary - now);
+                        }
+                        surface.accept(a.direct_m3, area);
                         accepted_m3 += a.volume();
                         history.intake.push(a);
                     }
@@ -312,7 +361,7 @@ impl Timed {
                         && matches!(recording, Recording::Sparse)
                         && !settling
                         && !history.intake.last().is_some_and(|a| a.at_s == now);
-                    if surface.active() || (rate > 0. && !intercepted) {
+                    if work.clean_rate > 0. || surface.active() || (rate > 0. && !intercepted) {
                         let flux = surface.advance_observed(
                             plane,
                             seconds,
@@ -335,15 +384,6 @@ impl Timed {
                                     strips,
                                     mixing,
                                 ) {
-                                    return;
-                                }
-                                if outlet_only {
-                                    history.steps.faces.push(super::wave::Face {
-                                        start: now + offset,
-                                        end: at_s,
-                                        dt: step,
-                                        depth,
-                                    });
                                     return;
                                 }
                                 history.steps.push(Step {
@@ -405,20 +445,11 @@ impl Timed {
                     });
                 }
                 if end == boundary {
-                    if let Some(outlet) = link.as_ref().and_then(|l| l.outlet) {
-                        outlet.borrow_mut().extend(&departures[sent..]);
-                        sent = departures.len();
-                    }
-                    let rock = (local + bypass) * (1. - mineral);
+                    work.set_return(plane, 0., HOUR);
+                    history.rock_m[h] = (local + bypass) * (1. - mineral);
                     local = 0.;
-                    if let Some(room) = post(h, soil[h] + bypass * mineral, rock).await? {
+                    if let Some(room) = post(h, soil[h] + bypass * mineral).await? {
                         work.room.fill(room);
-                    }
-                    if let Some(l) = &link {
-                        // Direct flow at the endpoint precedes return and
-                        // the next hour's arrivals from the upstream OFE.
-                        debug_assert!(incoming.iter().all(|a| a.at_s == boundary));
-                        incoming.append(&mut l.inbox.borrow_mut());
                     }
                 }
                 t = end;
@@ -889,6 +920,13 @@ fn terminal_shares(mut values: Delivery, flow: &Flow, length: f64) -> Delivery {
 }
 
 impl Flow {
+    pub fn interval(&self, h: usize) -> Minute {
+        Minute {
+            direct: self.direct[h],
+            rain: self.rain[h],
+            excess: self.excess[h],
+        }
+    }
     pub fn peak(&self) -> f32 {
         (self.water.iter().copied().fold(0., f64::max) / HOUR) as f32
     }
@@ -1180,7 +1218,9 @@ mod tests {
             assert!(day.history.water_steps > 2);
             assert_eq!(day.history.intake, [incoming]);
             assert!(day.history.steps.iter().any(|s| s.start == incoming.at_s));
-            assert_eq!(day.history.steps.len(), if track { 10 } else { 2 });
+            // The remaining clean supply wets the first strip until the
+            // hour ends. Only the dissolved replay needs every withdrawal.
+            assert_eq!(day.history.steps.len(), if track { 60 } else { 2 });
             assert_eq!(day.partition.direct, [0.; 24]);
             assert!((day.partition.soil[0] - 0.009).abs() <= 0.009 * f32::EPSILON);
         }
@@ -1434,15 +1474,15 @@ mod tests {
             )
             .0
         };
-        let arrivals = [59., 60., 61.].map(|at_s| Arrival {
+        let arrivals = [HOUR - 1., HOUR, HOUR + 1.].map(|at_s| Arrival {
             at_s,
             direct_m3: 0.1,
-            return_m3: if at_s == 60. { 0.1 } else { 0. },
+            return_m3: if at_s == HOUR { 0.1 } else { 0. },
         });
         let whole = solve(EventState::new(2), &arrivals);
         let mut state = EventState::new(2);
         let shifted = arrivals.map(|a| Arrival {
-            at_s: a.at_s + 86340.,
+            at_s: a.at_s + 24. * HOUR - HOUR,
             ..a
         });
         let left = solve(state.clone(), &shifted[..2]);
@@ -1468,10 +1508,9 @@ mod tests {
         assert_eq!(whole.departures.len(), right.departures.len());
         for (a, b) in whole.departures.iter().zip(&right.departures) {
             assert_eq!(a.direct_m3, b.direct_m3);
-            assert!((a.at_s - (60. + b.at_s)).abs() <= 2. * f64::EPSILON * a.at_s);
+            assert!((a.at_s - (HOUR + b.at_s)).abs() <= 2. * f64::EPSILON * a.at_s);
         }
-        // All soil entry and discharge occur in the first hour of this
-        // control. Each daily soil bin is independently rounded to REAL.
+        // Each hourly soil bin is independently rounded to REAL.
         let soil = |day: &Timed| {
             day.partition
                 .soil

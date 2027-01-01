@@ -192,7 +192,7 @@ impl Diagnostic {
         self.bins.flush()?;
         if self.outlet.is_some() {
             eprintln!(
-                "Use direct_peak_mm_h for the routed wave. peak_mm_h includes soil return booked at hour close."
+                "Use direct_peak_mm_h for the routed wave. peak_mm_h includes the mean hourly soil return rate."
             );
         }
         eprintln!(

@@ -134,13 +134,8 @@ impl Outlet {
                 // load when a dry slot has no departures.
                 b.check(opening, self.suspended, CELLS * (1 + bin.steps))?;
                 let direct = bin.water_m3 / area * 1000.;
-                // WATBAL returns at the toe at hour close. Keep this booking
-                // separate from the resolved surface wave and erosion.
-                let toe = if i + 1 == n {
-                    returned / area * 1000.
-                } else {
-                    0.
-                };
+                // The terminal toe supplies a mean hourly rate independently of the wave.
+                let toe = returned / area * 1000. / n as f64;
                 let surface_rate = direct * n as f64;
                 let rate = if n == 1 {
                     flow.water[h] * 1000.

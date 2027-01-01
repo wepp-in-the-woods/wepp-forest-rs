@@ -588,7 +588,7 @@ pub(in crate::continuous) fn simulate(
         // outside the profile by interception and the winter routine.
         let stored_m = mineral * f64::from(column.total()) + f64::from(pack.swe());
         let mut event = precipitation::EventState::with_cells(index + 1, cells);
-        event.surface.track_runon = with_quality && index > 0;
+        event.surface.track_runon = with_quality && (index > 0 || (distributed && multiple_ofes));
         let state = PlaneState {
             mineral,
             event,
@@ -1338,21 +1338,17 @@ pub(in crate::continuous) fn simulate(
             let mut drainage = Drainage::default();
             let mut deep = 0.;
             let mut entered = 0.;
-            let mut rock_total = 0.;
-            let mut final_rock = 0.;
             let (rows, mut storm, mut q) = if let Some(line) = line {
                 *routing_spacing = spacing;
                 let forcing = if melt_event {
                     hourly::Forcing::MeltRates(&melt_rates)
+                } else if let Some(rain) = timed {
+                    hourly::Forcing::Rain(rain.start_s, &shape)
                 } else {
-                    hourly::Forcing::Rain(timed.map_or(0., |rain| rain.start_s), &shape)
+                    hourly::Forcing::Generated(&shape)
                 };
-                let post = async |h: usize,
-                                  supply: f64,
-                                  local: f64|
-                       -> Result<Option<f64>, String> {
+                let post = async |h: usize, supply: f64| -> Result<Option<f64>, String> {
                     entered += supply as Depth;
-                    rock_total += local;
                     let a = f64::from(area);
                     let batch = if mineral == 0. {
                         d6::Batch::default()
@@ -1366,11 +1362,9 @@ pub(in crate::continuous) fn simulate(
                     deep += (b.deep * mineral) as Depth;
                     // The last hour keeps evaporation before redistribution.
                     if h == 23 {
-                        final_rock = local;
                         return Ok(Some(0.));
                     }
-                    let flux =
-                        column.close_footprint(entered, b, phase.pipe.as_ref(), mineral, local, a);
+                    let flux = column.close_footprint(entered, b, phase.pipe.as_ref(), mineral, a);
                     line.send_return(index, h, f64::from(flux.1 * area as Depth));
                     drainage.post(h, flux, area as Depth, true);
                     Ok(Some(
@@ -1402,9 +1396,8 @@ pub(in crate::continuous) fn simulate(
                     state.event.transit,
                     &[],
                     hourly::Recording::Sparse,
-                    Some(line.link(index)),
+                    line.link(index),
                     true,
-                    multiple_ofes && !with_quality,
                     mineral,
                     post,
                 )
@@ -1748,7 +1741,6 @@ pub(in crate::continuous) fn simulate(
                         &line.batches.borrow()[index],
                         phase.pipe.as_ref(),
                         mineral,
-                        final_rock,
                         f64::from(area),
                     );
                     line.send_return(index, hour, f64::from(flux.1 * area as Depth));
@@ -1770,7 +1762,7 @@ pub(in crate::continuous) fn simulate(
                 tile,
                 lateral,
                 returnflow,
-                return_depths,
+                mut return_depths,
                 lateral_out,
             } = drainage;
             if hourly_balance {
@@ -1782,6 +1774,18 @@ pub(in crate::continuous) fn simulate(
                 );
             } else if furrow_day && let Some(hist) = &mut history {
                 hist.returns_m3 = return_depths.map(|v| f64::from(v) * f64::from(area));
+            }
+            // Local outcrop runoff bypasses the soil. It joins discharge
+            // in its forcing hour, independently of delayed soil return.
+            let mut returnflow = returnflow;
+            if distributed {
+                for (depth, &rock) in return_depths
+                    .iter_mut()
+                    .zip(&history.as_ref().unwrap().rock_m)
+                {
+                    *depth += rock as Depth;
+                    returnflow += rock as Depth;
+                }
             }
             let returnflow = returnflow as f32;
             let surface_volume = storm_volume + returnflow * length;
@@ -2095,7 +2099,7 @@ pub(in crate::continuous) fn simulate(
                     (d.year, julian, index + 1),
                     a,
                     f64::from(net),
-                    f64::from(entered) + rock_total,
+                    f64::from(entered),
                     h.intake.iter().map(|x| x.volume()).sum(),
                     opening.mobile_m + opening.retained_m,
                     surface_stock.mobile_m + surface_stock.retained_m,

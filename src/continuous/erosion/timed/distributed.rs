@@ -1,6 +1,6 @@
 //! Wave-1 on accepted distributed water. The whole hill shares one
 //! interval clock. Direct water carries a constant class concentration
-//! until the next solve. Clean toe return joins at the closing endpoint.
+//! until the next solve. Rock supplies the current hour, soil the next.
 use super::*;
 use crate::continuous::hourly::Minute;
 
@@ -21,10 +21,9 @@ pub(super) struct Link {
 }
 
 impl Link {
-    // An end-of-hour direct packet and a clean toe return enter
-    // at the start of the next receiving hour. Earlier packets
-    // can also be followed by new arrivals within that hour.
-    fn append(&mut self, direct: f64, returned: f64, kg: Classes, b: Option<&Boundary>) {
+    // Rock and soil supply clean water. Only a direct packet conveys
+    // the upstream sediment solution to the receiving interval.
+    pub(super) fn append(&mut self, direct: f64, returned: f64, kg: Classes, b: Option<&Boundary>) {
         self.direct += direct;
         self.returned += returned;
         add(&mut self.kg, kg);
@@ -88,6 +87,10 @@ fn schedule(series: &[&Minutes], h: usize) -> usize {
 
 impl Chain {
     pub(crate) fn prepare(&mut self, days: &[Daily]) {
+        if days.len() > 1 {
+            self.durations = [60; 24];
+            return;
+        }
         let series: Vec<&Minutes> = days
             .iter()
             .map(|d| d.history.as_ref().map_or(&[][..], |x| x.minute.as_slice()))
@@ -144,7 +147,7 @@ impl Hour<'_> {
         } = self;
         let seconds = (dt * 60) as f64;
         let (mut left, mut right) = (due, packets);
-        for (idx, chunk) in minute.chunks_exact(dt).enumerate() {
+        for (idx, chunk) in minute.chunks(dt).enumerate() {
             let start = h * 60 + idx * dt;
             let end = (start + dt) as f64 * 60.;
             let (inlet, tail) = left.split_at(left.partition_point(|a| a.at_s < end));
@@ -265,7 +268,21 @@ impl Hour<'_> {
                 station.interrill += splash;
                 add(hour_export, exported);
                 if mass > 0. {
-                    record_classes(arrivals, departure, face, exported);
+                    if day.history.as_ref().is_some_and(|h| h.connected) {
+                        // Each face is one complete reporting interval.
+                        for p in departure {
+                            record_departure(
+                                arrivals,
+                                p.at_s,
+                                p.at_s + p.duration,
+                                p.duration,
+                                0.,
+                                exported.map(|m| m * (p.volume / face)),
+                            );
+                        }
+                    } else {
+                        record_classes(arrivals, departure, face, exported);
+                    }
                 }
 
                 boundary.loads = Vec::new();

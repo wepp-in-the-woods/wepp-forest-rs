@@ -163,8 +163,6 @@ class Subhourly(SubhourlyCase):
                 if step == 60:
                     self.assertEqual(row["peak_mm_h"], row["hourly_peak_mm_h"])
                 for r in bins:
-                    if (int(r["start_min"]) + step) % 60:
-                        self.assertEqual(float(r["return_mm"]), 0)
                     supply = float(r["opening_mobile_kg_m"]) + float(r["detachment_kg_m"])
                     spent = sum(float(r[k]) for k in
                                 ("closing_mobile_kg_m", "deposition_kg_m", "export_kg_m"))
@@ -174,6 +172,7 @@ class Subhourly(SubhourlyCase):
                 for step in (5, 1):
                     n = 60 // step
                     block = reports[step][day][h*n:(h+1)*n]
+                    self.assertEqual(len({r["return_mm"] for r in block}), 1)
                     for field in ("net_rain_mm", "direct_mm", "return_mm", "export_kg_m",
                                   "detachment_kg_m", "deposition_kg_m"):
                         actual = math.fsum(float(b[field]) for b in block)

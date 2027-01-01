@@ -92,7 +92,7 @@ to compute activity and gaps without running the model.
 The production hillslope runner accepts breakpoint CLIGEN files. The
 `bp5` and `bp60` labels specify rain input spacing. Both preserve the historical hourly peak alongside the P6b estimate. Hold a breakpoint input fixed and compare
 `hourly_direct_peak_mm_h` with `direct_peak_mm_h` in the scratch output.
-The combined rate includes the entire soil return at hour close.
+The combined rate includes the mean hourly soil return rate.
 
 For P0–P6 see the [candidate decisions](docs/work-packages/20261217_peakflow_suite/candidates.md)
 and [manual replay instructions](docs/work-packages/20261217_peakflow_suite/methods.md).

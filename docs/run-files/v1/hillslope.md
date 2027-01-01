@@ -67,8 +67,12 @@ minutes. Vertical drainage and downslope flow draw from the same liquid
 above ice-adjusted field capacity. The downslope rate uses the OFE slope
 and the layer's horizontal conductivity. Lateral water enters the next
 OFE by volume at overlapping depths. Water below a shallower receiver
-enters its bottom cell. Excess water can return to the surface at hour
-close. With no soil frost front, heat from above can still thaw surface ice.
+enters its bottom cell. At hour close the column determines how much
+water returned to the surface. The next OFE receives that volume at a
+constant rate over the following hour. A return determined at midnight
+supplies the next date's first hour. Standard timed hourly routing uses
+the same return rule. With no soil frost front, heat from above can
+still thaw surface ice.
 
 D6 uses the [prepared soil depth](soil.md#computational-depth) up to
 1,800 mm. It retains partial bottom cells. Check layer-specific chemistry
@@ -77,18 +81,27 @@ commands. Look for `distributed=upwind` and `drainage=d6` on stderr.
 Regenerate the hillslope passes from the start of the history before
 routing the watershed. Pass formats stay the same.
 
-With distributed hydrology, all OFEs use the same erosion interval
-during each hour. The [Wave-1 solver](../../work-packages/20261222_s7_wave1/package.md)
-uses one minute for short runoff pulses and five minutes for rain,
-local excess, changing flow or direct flow at the hill outlet. Other
-hours use one hour. Water still advances on its own adaptive clock,
-with a maximum step of 60 seconds and hourly soil updates.
+Connected distributed OFEs share six ten-minute hydraulic steps per
+hour. The implicit kinematic wave uses the same volume at both sides
+of each strip boundary within a step. Storage carries the recession.
+Generated rain after interception and melt enter as hourly rates.
+Supplied rain events and breakpoints retain the water in each ten-minute
+interval. The [Wave-1 solver](../../work-packages/20261222_s7_wave1/package.md)
+computes erosion once per active hour. Direct discharge determines
+how each sediment class is divided among that hour’s pass intervals.
+
+A single distributed OFE retains its adaptive surface calculation and
+one-, five- or sixty-minute erosion schedule. Standard timed routing
+retains its explicit wave. All timed passes distribute terminal soil
+return uniformly within the source hour. This convention describes
+the mean rate for that hour at the hillslope outlet.
 
 Interrill erosion uses direct runoff leaving the OFE over the interval.
 Rain intensity contributes only during local excess. Melt supplies
 water without rain impact. Clean saturation return enters at the toe.
-The five sediment classes travel with direct water. Material crossing
-an OFE boundary at midnight enters the next OFE on the following date.
+The five sediment classes travel with direct water. Connected D6
+elements exchange the final direct flow within the day's last step.
+Explicit crossings at midnight enter the next date.
 
 Daily detachment and deposition in `H.pass` sum increases and decreases
 in load between WEPP stations. Opposing changes within a station interval

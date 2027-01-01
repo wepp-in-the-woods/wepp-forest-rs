@@ -76,4 +76,4 @@
 +            clock.hourly_direct_m3[h] = volume;
              let returned = history.returns_m3[h];
              if DISTRIBUTED {
-                 stations.interrill = 0.;
+                 let interval = flow.interval(h);

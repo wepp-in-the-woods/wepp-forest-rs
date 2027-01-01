@@ -878,14 +878,18 @@ impl Water {
             returned += back;
             // Saturation limits the amount the column can accept. Fill
             // it in arrival order. Excess stays in its supplying interval.
-            // Only return from earlier soil stock enters at hour close.
+            // Spread any additional soil release over the source hour.
             let mut rejected = back;
             for i in ((h - 1) * PER_HOUR..h * PER_HOUR).rev() {
                 let bypass = withdrawals[i].min(rejected);
                 exchange_m3[i] += bypass;
                 rejected -= bypass;
             }
-            exchange_m3[h * PER_HOUR - 1] += rejected;
+            if rejected > 0. {
+                for v in &mut exchange_m3[(h - 1) * PER_HOUR..h * PER_HOUR] {
+                    *v += rejected / PER_HOUR as f64;
+                }
+            }
         }
         if trace && let Some(f) = &self.frost {
             let (_, _, ice) = f.observation();
@@ -1175,6 +1179,27 @@ mod tests {
             water.prepare_planned(&d, 1, index == 0, plan).unwrap();
             assert_eq!(water.pack.previous_temp, expected);
         }
+    }
+
+    #[test]
+    fn stored_channel_water_returns_across_the_hour() {
+        let (mut water, ref d) = channel_fixture();
+        let mut weather = WeatherMemory::default();
+        let day = water.prepare(d, 1, true, &mut weather).unwrap();
+        for layer in &mut water.column.layers {
+            layer.st = layer.ul;
+        }
+        water.column.layers[0].st += 0.01;
+        let flux = water
+            .step(d, 1, day, 0., 0., 0., 0., 0., &mut weather)
+            .unwrap();
+        let hour = &flux.exchange_m3[..PER_HOUR];
+        assert!(hour[0] > 0.);
+        assert!(hour.iter().all(|x| *x == hour[0]));
+        assert!(
+            (flux.exchange_m3.iter().sum::<f64>() - water.returned).abs()
+                <= 32. * f64::EPSILON * water.returned
+        );
     }
 
     #[test]

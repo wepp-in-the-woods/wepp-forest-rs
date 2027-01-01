@@ -1009,19 +1009,14 @@ impl Column {
         b: &d6::Batch,
         pipe: Option<&super::tile::Pipe>,
         mineral: f64,
-        local: f64,
         area: f64,
     ) -> (Depth, Depth, Depth) {
         if mineral == 0. {
-            return (0., (local + b.diverted / area) as Depth, 0.);
+            return (0., (b.diverted / area) as Depth, 0.);
         }
         let share = mineral as Depth;
         let (lat, ret, tile) = self.close_distributed(fin / share, b, pipe);
-        (
-            lat * share,
-            (f64::from(ret) * mineral + local) as Depth,
-            tile * share,
-        )
+        (lat * share, ret * share, tile * share)
     }
     pub(super) fn close_distributed(
         &mut self,

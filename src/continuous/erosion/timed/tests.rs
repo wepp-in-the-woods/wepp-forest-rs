@@ -510,12 +510,12 @@ fn overlapping_sources_preserve_order_and_mass_by_class() {
 }
 
 #[test]
-fn return_pulse_erodes_only_after_receiver_contact() {
+fn return_rate_erodes_only_above_critical_shear_on_receiver() {
     let mut p = receiver();
     p.kr = 0.02;
     // Same clear water and dry receiver as MR09. No local rain or
     // direct runoff. The return at hour close carries no sediment.
-    for (ks, volume) in [(0., 0.), (1., 0.4), (0., 0.4)] {
+    for (ks, volume) in [(0., 0.), (1., 0.4), (0., 0.4), (0., 40.)] {
         let packet = Arrival {
             at_s: HOUR,
             direct_m3: 0.,
@@ -573,7 +573,9 @@ fn return_pulse_erodes_only_after_receiver_contact() {
         }
         assert_eq!(budget.interrill, [0.; 5]);
         assert_eq!(budget.accepted, [0.; 5]);
-        let active = volume > 0. && ks == 0.;
+        // The former 0.4 m³ pulse eroded this strip. Spread over
+        // the hour it falls below the critical shear stress.
+        let active = volume == 40. && ks == 0.;
         assert_eq!(budget.shear > p.critical, active);
         assert_eq!(total(budget.rill) > 0., active);
         let (mobile, _, bed) = state.stocks();

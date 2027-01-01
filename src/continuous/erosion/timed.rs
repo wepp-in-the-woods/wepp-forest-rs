@@ -734,7 +734,7 @@ impl Chain {
         // acceptance at its exact endpoint too, before processing any load.
         let mut packets = due.iter().peekable();
         for water in &history.intake {
-            let volume = if water.at_s == 0. {
+            let volume = if !history.connected && water.at_s == 0. {
                 let mut opening = 0.;
                 while let Some(a) = packets.next_if(|a| a.at_s == 0.) {
                     opening += a.volume;
@@ -777,6 +777,7 @@ impl Chain {
         let mut interrill_kg = 0.;
         let mut width = day.surface.rill_width_m;
         let mut next = 0;
+        let mut clocked_rock = history.rock_intervals.iter().peekable();
         let mut steps = history.steps.replay().peekable();
         let mut tails = history.furrow.iter().peekable();
 
@@ -796,6 +797,24 @@ impl Chain {
         };
         for h in 0..24 {
             let end = (h + 1) as f64 * HOUR;
+            let rock = history.rock_m[h] * history.area_m2;
+            if rock > 0. {
+                let start = end - HOUR;
+                if !clocked_rock.peek().is_some_and(|a| a.at_s < end) {
+                    record_departure(arrivals, start, end, HOUR, rock, [0.; 5]);
+                    self.departing.push(Crossing {
+                        at_s: start,
+                        volume: rock,
+                        duration: HOUR,
+                        slope: slopes.slpend,
+                        load: Load::default(),
+                    });
+                }
+                self.bins
+                    .entry(h * 60)
+                    .or_default()
+                    .append(0., rock, [0.; 5], None);
+            }
             let begin_hour = self.departing.len();
             let opening = if trace && !DISTRIBUTED {
                 state.inventory().classes()
@@ -806,7 +825,7 @@ impl Chain {
             let mut hour = Budget::default();
             let mut count = 0;
             let mut accepted = 0.;
-            let mut volume = 0.;
+            let mut volume = rock;
             let prior = (width, *top_width);
             while let Some((step, full)) = steps.next_if(|(s, _)| s.end <= end) {
                 count += 1;
@@ -849,7 +868,11 @@ impl Chain {
                     record_departure(arrivals, step.start, step.end, step.dt, direct, exported);
                     volume += direct;
                     self.departing.push(Crossing {
-                        at_s: step.end,
+                        at_s: if history.connected {
+                            step.start
+                        } else {
+                            step.end
+                        },
                         volume: direct,
                         duration: step.dt,
                         slope: slopes.slpend,
@@ -921,6 +944,7 @@ impl Chain {
             // contact is the next OFE after the hour closes.
             let returned = history.returns_m3[h];
             if DISTRIBUTED {
+                let interval = flow.interval(h);
                 stations.interrill = 0.;
                 distributed::Hour {
                     source,
@@ -940,7 +964,11 @@ impl Chain {
                     &mut stations,
                     arrivals,
                     &mut state.bed,
-                    &history.minute[h * 60..(h + 1) * 60],
+                    if history.connected {
+                        std::slice::from_ref(&interval)
+                    } else {
+                        &history.minute[h * 60..(h + 1) * 60]
+                    },
                     &mut bins,
                     &due[first..next],
                     &self.departing[begin_hour..],
@@ -963,9 +991,27 @@ impl Chain {
                     );
                 }
             }
+            // Dated rock crosses with its supplying interval. Insert it
+            // after the donor erosion solve so it carries no detached load.
+            while let Some(a) = clocked_rock.next_if(|a| a.at_s < end) {
+                let dt = crate::pass_day::STEP_SECONDS as f64;
+                record_departure(arrivals, a.at_s, a.at_s + dt, dt, a.direct_m3, [0.; 5]);
+                let i = self.departing[begin_hour..].partition_point(|p| p.at_s < a.at_s);
+                self.departing.insert(
+                    begin_hour + i,
+                    Crossing {
+                        at_s: a.at_s,
+                        volume: a.direct_m3,
+                        duration: dt,
+                        slope: slopes.slpend,
+                        load: Load::default(),
+                    },
+                );
+            }
             if returned > 0. {
-                // The toe returns at hour close, in the last receiving bin.
-                arrivals[(h + 1) * (arrivals.len() / 24) - 1][0] += returned;
+                // The terminal pass represents the source hour. At internal
+                // boundaries the completed soil volume feeds the next hour.
+                record_departure(arrivals, end - HOUR, end, HOUR, returned, [0.; 5]);
                 volume += returned;
                 self.departing.push(Crossing {
                     at_s: end,

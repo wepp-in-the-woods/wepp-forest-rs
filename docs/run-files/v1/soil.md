@@ -33,9 +33,12 @@ the same frost flag and optional preparation as v1. List OFEs from divide to toe
 
 Rock area measures exposed ground. Coarse fragments in a mineral horizon
 still use `rock_dry_mass_pct`. Canopy and snow span the whole OFE.
-Post-interception water on rock returns at hour close. Incoming lateral
-water enters the remaining mineral area at donor depth or the bottom cell.
-With no soil it returns to the surface once. Downstream soil can absorb it.
+Post-interception water on rock bypasses the mineral column and supplies
+the downstream surface in the same hour. Explicitly timed rain retains
+its ten-minute allocation. Incoming lateral water enters the remaining
+mineral area at donor depth or the bottom cell. Where there is no soil,
+that lateral input joins the completed soil return once. The next OFE
+receives soil return over the following hour and can absorb it.
 Intact rock contributes no fresh sediment. Incoming material can cross or
 deposit. Transport over a soil-free OFE uses the nearest upstream soil
 texture when present. See [R8 verification](../../work-packages/20261229_rock_outcrop/r8/README.md).

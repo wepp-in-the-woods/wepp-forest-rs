@@ -365,12 +365,14 @@ impl Line {
             arrivals: (0..count).map(|_| hourly::Arrivals::default()).collect(),
         }
     }
-    pub fn link(&self, index: usize) -> hourly::SurfaceLink<'_> {
-        hourly::SurfaceLink {
+    pub fn link(&self, index: usize) -> Option<hourly::SurfaceLink<'_>> {
+        (self.arrivals.len() > 1).then(|| hourly::SurfaceLink {
             inbox: &self.arrivals[index],
             outlet: self.arrivals.get(index + 1),
-        }
+        })
     }
+    // Soil overflow becomes available after the synchronized sweep.
+    // Its timestamp opens a full receiving hour, including at midnight.
     pub fn send_return(&self, index: usize, h: usize, return_m3: f64) {
         if return_m3 > 0.
             && let Some(next) = self.arrivals.get(index + 1)

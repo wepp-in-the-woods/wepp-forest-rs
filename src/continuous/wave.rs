@@ -50,8 +50,9 @@ impl Default for Wave {
     }
 }
 
-/// Water crossing a shared face at the end of a calculation step. Volumes
-/// use the producer's area. The receiver accepts them before its next step.
+/// The timestamp starts the receiving interval. For explicit direct
+/// packets it is the upstream step end. Connected implicit steps share a
+/// start. A return volume supplies the entire receiving hour.
 #[derive(Default, Clone, Copy, Debug, PartialEq)]
 pub(super) struct Arrival {
     pub at_s: f64,
@@ -65,8 +66,8 @@ impl Arrival {
     }
 }
 
-/// Strip depths after soil entry, before accepting the neighboring
-/// strip's discharge. Timed erosion consumes this same finite volume step.
+/// Strip depths after soil entry and before discharge. Implicit steps
+/// include incoming water in the same interval. Explicit steps take it next.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Strip {
     pub spill: f64,
@@ -87,15 +88,39 @@ pub(super) struct Mixing {
 /// Scratch for one OFE solve. Every advance overwrites every strip.
 /// An idle day needs soil room, but no hydraulic or mixing records.
 pub(super) struct Workspace {
+    // Explicit wave inlet in m/s over the first strip and its normal depth.
+    pub clean_rate: f64,
+    normal_depth: f64,
     pub room: Vec<f64>,
     strips: Vec<Strip>,
     mixing: Vec<Mixing>,
 }
 
 impl Workspace {
+    pub fn set_return(&mut self, plane: Plane, depth: f64, seconds: f64) {
+        self.clean_rate = depth * self.room.len() as f64 / seconds;
+        let q = depth * f64::from(plane.length) / seconds;
+        self.normal_depth = if q > 0. && plane.alpha > 0. {
+            (q / f64::from(plane.alpha)).powf(2. / 3.)
+        } else {
+            0.
+        };
+    }
+    pub fn step(&self, start: f64, end: f64, rain_rate: f64) -> Step<'_> {
+        Step {
+            start,
+            end,
+            dt: end - start,
+            rain_rate,
+            strips: &self.strips,
+            mixing: Some(&self.mixing),
+        }
+    }
     pub fn new(room: Vec<f64>) -> Self {
         Self {
             room,
+            clean_rate: 0.,
+            normal_depth: 0.,
             strips: Vec::new(),
             mixing: Vec::new(),
         }
@@ -264,6 +289,8 @@ impl Wave {
         state
     }
 
+    // Only direct wave crossings are instantaneous. Clean return uses
+    // the boundary rate even when both arrive at the same endpoint.
     pub fn accept(&mut self, volume_m3: f64, area_m2: f64) {
         let strip = area_m2 / self.cells.len() as f64;
         self.cells[0].mobile_m += volume_m3 / strip;
@@ -304,6 +331,8 @@ impl Wave {
         let n = self.cells.len() as f64;
         let Workspace {
             room,
+            clean_rate,
+            normal_depth,
             strips,
             mixing,
         } = work;
@@ -325,13 +354,16 @@ impl Wave {
                 .map(|c| c.mobile_m + (c.retained_m - plane.depression).max(0.))
                 .fold(0., f64::max);
             let left = dt - elapsed;
-            let speed = 1.5 * alpha * (peak + rain * (left / dt)).sqrt();
+            // Under this CFL bound the inlet adds at most 2/3 of
+            // its normal depth in one step, even on an empty strip.
+            let speed = 1.5 * alpha * (peak + *normal_depth + rain * (left / dt)).sqrt();
             let step = if speed > 0. {
                 left.min(dx / speed)
             } else {
                 left
             };
             assert!(elapsed + step > elapsed, "non-advancing wave step");
+            self.cells[0].mobile_m += *clean_rate * step;
             let mut incoming = 0.;
             let mut solve = reuse_ponded_depth(ponded_depth);
             for (i, ((cell, space), strip)) in self
@@ -377,25 +409,13 @@ impl Wave {
                         plane,
                         step,
                         rain * (step / dt),
-                        dry && incoming == 0.,
+                        dry && incoming == 0. && (i > 0 || *clean_rate == 0.),
                         *space,
                         &mut solve,
                     )
                 };
                 if self.track_runon {
-                    let share = |taken: f64, supply: f64| {
-                        if supply > 0. {
-                            (taken / supply).min(1.)
-                        } else {
-                            0.
-                        }
-                    };
-                    mixing[i] = Mixing {
-                        local_entry: share(f.entry, local),
-                        spill: share(f.excess, local - f.entry),
-                        reinfiltration: share(f.reinfiltration, start),
-                        capture: share(f.capture, start - f.reinfiltration),
-                    };
+                    mixing[i] = Mixing::from_flux(&f, local, start);
                 }
                 *space -= f.entry;
                 sum.entry += f.entry;
@@ -438,9 +458,120 @@ impl Wave {
     }
 }
 
+// Solve h + k h^(3/2) = supply by Newton iteration from the upper
+// bound. The root is unique and the iterates decrease. Compute the
+// smaller of outflow and storage directly and obtain its complement
+// by subtraction, even for very long recessions.
+fn discharge(supply: f64, k: f64) -> (f64, f64) {
+    if supply == 0. {
+        return (0., 0.);
+    }
+    let mut h = supply;
+    loop {
+        let c = k * h.sqrt();
+        let next = (supply + 0.5 * c * h) / (1. + 1.5 * c);
+        // One final Newton update squares a sqrt(epsilon) relative error.
+        if h - next <= f64::EPSILON.sqrt() * h {
+            let u = k * next.sqrt();
+            return if u <= 1. {
+                let out = supply * u / (1. + u);
+                (supply - out, out)
+            } else {
+                let stored = supply / (1. + u);
+                (stored, supply - stored)
+            };
+        }
+        h = next;
+    }
+}
+
+impl Mixing {
+    fn from_flux(f: &Flux, local: f64, start: f64) -> Self {
+        let share = |taken: f64, supply: f64| {
+            if supply > 0. {
+                (taken / supply).min(1.)
+            } else {
+                0.
+            }
+        };
+        Self {
+            local_entry: share(f.entry, local),
+            spill: share(f.excess, local - f.entry),
+            reinfiltration: share(f.reinfiltration, start),
+            capture: share(f.capture, start - f.reinfiltration),
+        }
+    }
+}
+
+impl Wave {
+    // Backward upwind finite volumes. All incoming depths are integrated
+    // over dt. Strip outflow is immediately available on the same interval.
+    pub fn interval(
+        &mut self,
+        p: Plane,
+        dt: f64,
+        rain: f64,
+        dry: bool,
+        inlet: f64,
+        w: &mut Workspace,
+    ) -> Balance {
+        let mut sum = Balance::default();
+        let n = self.len() as f64;
+        let mut incoming = inlet * n;
+        let k = f64::from(p.alpha) * dt * n / f64::from(p.length);
+        let mut solve = reuse_ponded_depth(ponded_depth);
+        if self.track_runon {
+            w.strips.resize(self.len(), Strip::default());
+            w.mixing.resize(self.len(), Mixing::default());
+        }
+        for (i, (cell, room)) in self.cells.iter_mut().zip(&mut w.room).enumerate() {
+            cell.mobile_m += incoming;
+            let start = cell.mobile_m;
+            let local = rain + cell.retained_m;
+            let f = cell.step(p, dt, rain, dry && incoming == 0., *room, &mut solve);
+            *room -= f.entry;
+            sum.entry += f.entry;
+            sum.excess += f.excess;
+            sum.capture += f.capture;
+            sum.reinfiltration += f.reinfiltration;
+            let mobile = cell.mobile_m;
+            (cell.mobile_m, incoming) = discharge(mobile, k);
+            cell.ponded = cell.mobile_m > 0. || cell.retained_m > 0.;
+            if self.track_runon {
+                w.strips[i] = Strip {
+                    spill: f.excess,
+                    mobile,
+                    out: incoming,
+                };
+                w.mixing[i] = Mixing::from_flux(&f, local, start);
+            }
+        }
+        sum.entry /= n;
+        sum.excess /= n;
+        sum.capture /= n;
+        sum.reinfiltration /= n;
+        sum.runoff = incoming / n;
+        sum
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn implicit_discharge_closes_storage_and_the_kinematic_law() {
+        // Include very shallow recession, dry and level strips and fast
+        // drainage. The upper bound on outflow is the actual supply.
+        for s in [0., 1e-24, 1e-12, 0.001, 0.25] {
+            for k in [0., 0.1, 1., 1e3, 1e6] {
+                let (h, out) = discharge(s, k);
+                assert!(h >= 0. && out >= 0. && h <= s && out <= s);
+                assert!((h + out - s).abs() <= f64::EPSILON * s);
+                assert!((k * h.sqrt() * h - out).abs() <= 8. * f64::EPSILON * out);
+            }
+        }
+    }
 
     #[test]
     fn physical_mesh_preserves_short_elements_and_spacing_multiples() {
@@ -775,10 +906,10 @@ mod tests {
         }
     }
 
-    // Isolate the first step after an instantaneous toe return from the
+    // Isolate the first step after an instantaneous direct packet from the
     // donor. At fixed packet volume V, h=V/(W dx) and Q=W alpha h^(3/2).
     #[test]
-    fn first_contact_after_toe_return_scales_with_receiving_strip() {
+    fn first_contact_after_direct_packet_scales_with_receiving_strip() {
         let width = 4.;
         let length = 4.;
         let volume = 0.03125;

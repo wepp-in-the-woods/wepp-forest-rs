@@ -119,12 +119,11 @@ accepted steps before ten-minute pass aggregation. It never reruns erosion
 on a coarser grid. Both daily export columns retain the production value
 after checking interval sums against hourly and daily production totals.
 
-**Soil return is booked at hour close.** The last interval of the hour
-contains the full `return_mm` from the hourly soil balance. The combined
-`rate_mm_h` and `peak_mm_h` include this amount. A return-only hour can
-therefore show a twelvefold increase at five minutes. Use the direct
-columns for physically resolved surface flow. The timing of return within
-the hour remains unknown.
+**Soil return supplies a mean hourly rate.** Each interval receives
+the same share of the hourly toe volume in `return_mm`. The combined
+`rate_mm_h` and `peak_mm_h` include this contribution. A return-only
+hour has the same peak at every reporting resolution. Use the direct
+columns for the resolved surface wave.
 
 Daily `opening_mobile_mm` and `closing_mobile_mm` track water still moving
 on the surface. The corresponding `*_mobile_kg_m` fields on daily and

@@ -978,6 +978,11 @@ fn rock_only_has_water_and_snow_but_no_mineral_source() {
         );
         if let Some(e) = d.event {
             total += e.surface_m3;
+            // A fully exposed OFE has only local bypass. Unclocked
+            // supply occupies its whole hour even in a dry recession.
+            for bins in e.intervals.chunks_exact(6) {
+                assert!(bins.iter().all(|b| b[0] == bins[0][0]));
+            }
             assert_eq!((e.detachment_kg, e.deposition_kg), (0., 0.));
             assert!(e.sediment_kg.iter().all(|&x| x == 0.));
         }

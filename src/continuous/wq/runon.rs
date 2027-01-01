@@ -20,6 +20,7 @@ pub(super) struct Packet {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Runon {
     pending: Vec<Packet>,
+    returning: f64,
     mobile: Vec<f64>,
     retained: Vec<f64>,
 }
@@ -35,6 +36,7 @@ impl Runon {
     pub fn new(cells: usize) -> Self {
         Self {
             pending: Vec::new(),
+            returning: 0.,
             mobile: vec![0.; cells],
             retained: vec![0.; cells],
         }
@@ -45,12 +47,12 @@ impl Runon {
     }
 
     pub fn stock(&self) -> f64 {
-        self.mobile.iter().chain(&self.retained).sum()
+        self.returning + self.mobile.iter().chain(&self.retained).sum::<f64>()
     }
 
     // Follow Ponding::step's local-first intake, then capture, spill
-    // and upwind flux. An internal face enters AFTER its neighbor steps.
-    fn step(&mut self, step: &Step, soil: &mut f64) -> f64 {
+    // and upwind flux. Implicit transfers use a shared interval.
+    fn step(&mut self, step: &Step, soil: &mut f64, connected: bool) -> f64 {
         let Some(mixing) = &step.mixing else {
             debug_assert_eq!(self.stock(), 0.);
             return 0.;
@@ -64,6 +66,9 @@ impl Runon {
         for (i, (m, w)) in mixing.iter().zip(step.strips).enumerate() {
             let local = &mut self.retained[i];
             let moving = &mut self.mobile[i];
+            if connected {
+                *moving += upstream;
+            }
             *soil += withdraw(local, m.local_entry) + withdraw(moving, m.reinfiltration);
             let spill = withdraw(local, m.spill);
             *local += withdraw(moving, m.capture);
@@ -73,7 +78,9 @@ impl Runon {
             } else {
                 0.
             };
-            *moving += upstream;
+            if !connected {
+                *moving += upstream;
+            }
             upstream = out;
         }
         upstream
@@ -92,6 +99,7 @@ impl Runon {
         let mut due = due.into_iter().peekable();
         let mut intake = history.intake.iter().peekable();
         let mut d = Delivery::default();
+        let mut rate = 0.;
         for step in history.steps.iter() {
             while let Some(water) = intake.next_if(|w| w.at_s == step.start) {
                 let mut accepted = Arrival {
@@ -102,9 +110,14 @@ impl Runon {
                     accepted.direct_m3 += p.water.direct_m3;
                     accepted.return_m3 += p.water.return_m3;
                     d.accepted += p.kg;
-                    self.mobile[0] += p.kg;
+                    if p.water.return_m3 > 0. {
+                        self.returning += p.kg;
+                        rate = p.kg / HOUR;
+                    } else {
+                        self.mobile[0] += p.kg;
+                    }
                     // Only opening arrivals are combined in Timed::solve.
-                    if step.start != 0. {
+                    if history.connected || step.start != 0. {
                         break;
                     }
                 }
@@ -115,12 +128,27 @@ impl Runon {
                     .into());
                 }
             }
-            let kg = self.step(&step, &mut d.infiltrated);
+            if self.returning > 0. {
+                // Supply dissolved mass in proportion to the remaining water.
+                let end = ((step.start / HOUR).floor() + 1.) * HOUR;
+                let amount = if step.end == end {
+                    self.returning
+                } else {
+                    (rate * step.dt).min(self.returning)
+                };
+                self.returning -= amount;
+                self.mobile[0] += amount;
+            }
+            let kg = self.step(&step, &mut d.infiltrated, history.connected);
             let direct_m3 = step.outlet_depth() * history.area_m2;
             if direct_m3 > 0. {
                 d.outgoing.push(Packet {
                     water: Arrival {
-                        at_s: step.end,
+                        at_s: if history.connected {
+                            step.start
+                        } else {
+                            step.end
+                        },
                         direct_m3,
                         return_m3: 0.,
                     },
@@ -237,9 +265,9 @@ mod tests {
                 packet(t + 1., 0.1, 0., 0.00004),
             ]
         };
-        let mut whole = solve(Wave::default(), Arrival::default(), &input(60.));
+        let mut whole = solve(Wave::default(), Arrival::default(), &input(HOUR));
         let mut full = Runon::new(CELLS);
-        let reference = full.advance(&whole.history, input(60.)).unwrap();
+        let reference = full.advance(&whole.history, input(HOUR)).unwrap();
         let mut left = input(DAY);
         let mut right = left.split_off(3);
         right[0].water.at_s = 1.;
@@ -275,16 +303,16 @@ mod tests {
             .history
             .steps
             .iter()
-            .position(|s| s.start == 60.)
+            .position(|s| s.start == HOUR)
             .unwrap();
         whole.history.steps = whole.history.steps.prefix(cut + 1);
         whole.history.intake.truncate(3);
         let mut uninterrupted = Runon::new(CELLS);
         let early = uninterrupted
-            .advance(&whole.history, input(60.)[..3].to_vec())
+            .advance(&whole.history, input(HOUR)[..3].to_vec())
             .unwrap();
         assert_eq!(snapshot, uninterrupted);
-        assert_eq!(end(&whole.history), end(&short) + 60.);
+        assert_eq!(end(&whole.history), end(&short) + HOUR);
         assert!((early.infiltrated - first.infiltrated - opening.infiltrated).abs() < f64::EPSILON);
         short.steps = all_steps;
         short.intake.extend(later_water);
@@ -293,13 +321,13 @@ mod tests {
         assert_eq!(split, Runon::new(CELLS));
         assert_eq!(whole.closing, b.closing);
         assert!(!b.closing.active());
-        assert_eq!(completion, end(&short) + 60.);
+        assert_eq!(completion, end(&short) + HOUR);
         assert_eq!(last.outgoing.len(), reference.outgoing.len());
         assert!(!last.outgoing.is_empty());
         for (x, y) in reference.outgoing.iter().zip(&last.outgoing) {
             assert_eq!(x.kg, y.kg);
             assert!(
-                (x.water.at_s - (60. + y.water.at_s)).abs() <= 2. * f64::EPSILON * x.water.at_s
+                (x.water.at_s - (HOUR + y.water.at_s)).abs() <= 2. * f64::EPSILON * x.water.at_s
             );
             assert!(x.kg <= x.water.volume() * 0.001 * (1. + CELLS as f64 * f64::EPSILON));
         }
