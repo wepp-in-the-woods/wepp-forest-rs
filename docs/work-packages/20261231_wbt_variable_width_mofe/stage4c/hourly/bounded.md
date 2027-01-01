@@ -2,7 +2,7 @@
 
 1 January 2027 · Blackwood 1980–2025 · [Work package](../../package.md) · [Five hills](five.md) · [Earlier release profile](profile548.md) · [Tolerance decision](ks.md)
 
-**Test a tighter starting estimate for the discharge solver.** The original [bounded Green–Ampt increment](intake.md) now serves as the scratch baseline. The ten-minute surface calculation and hourly erosion schedule are unchanged. Median CPU was **36.57 s on G2 and 13.52 s on the rectangle**. G2 cost 2.70 times as much. The 1.50 target allows 20.28 s at this rectangular cost. Any shared change needs to save 16.29 G2 seconds plus 1.50 times its rectangular savings to reach the target on this pair.
+**See the [discharge solver comparison](discharge.md) for the follow-up.** The original [bounded Green–Ampt increment](intake.md) now serves as the scratch baseline. The ten-minute surface calculation and hourly erosion schedule are unchanged. Median CPU was **36.57 s on G2 and 13.52 s on the rectangle**. G2 cost 2.70 times as much. The 1.50 target allows 20.28 s at this rectangular cost. Any shared change needs to save 16.29 G2 seconds plus 1.50 times its rectangular savings to reach the target on this pair.
 
 ## Where the time went
 
