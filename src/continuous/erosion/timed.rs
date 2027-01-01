@@ -811,10 +811,7 @@ impl Chain {
                         load: Load::default(),
                     });
                 }
-                self.bins
-                    .entry(h * 60)
-                    .or_default()
-                    .append(0., rock, [0.; 5], None);
+                self.bins.entry(h * 60).or_default().add_clean_return(rock);
             }
             let begin_hour = self.departing.len();
             let opening = if trace && !DISTRIBUTED {

@@ -22,6 +22,7 @@ use openwepp_input_contract::parsers::{
 };
 pub(crate) use operands::ErosionParticleClass;
 use operands::*;
+use std::sync::Arc;
 #[derive(Clone, Debug, PartialEq)]
 struct Composition {
     soil: [f64; 5],
@@ -48,6 +49,27 @@ pub struct Boundary {
     shear: (f64, f64, f64),
     transport: (f64, f64, f64),
 }
+
+// Only these fields cross the interface into another Wave-1 solve.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Inlet {
+    fractions: [f64; 5],
+    slopes: ErosionShearSlopes,
+    shear: Polynomial,
+    transport: Polynomial,
+}
+
+impl Boundary {
+    fn inlet(&self) -> Inlet {
+        Inlet {
+            fractions: self.fractions,
+            slopes: self.slopes,
+            shear: self.shear,
+            transport: self.transport,
+        }
+    }
+}
+
 const WB11_ZERO_THRESHOLD: f64 = 1e-12;
 #[derive(Debug)]
 pub enum DirectRuntimeError {
@@ -179,7 +201,7 @@ pub fn route(
     top_width: &mut f64,
     boundary: &mut Option<Boundary>,
 ) -> Result<(f32, f64), DirectRuntimeError> {
-    solve::<false>(
+    let (width, mass, next) = solve::<false>(
         plane,
         soil,
         ini,
@@ -187,7 +209,7 @@ pub fn route(
         inflow,
         incoming_load,
         top_width,
-        boundary,
+        boundary.as_ref().map(Boundary::inlet),
         Quantum {
             tail: None,
             runoff: day.equivalent_runoff,
@@ -198,7 +220,9 @@ pub fn route(
             length: day.effective,
         },
         &mut None,
-    )
+    )?;
+    *boundary = next;
+    Ok((width, mass))
 }
 
 struct Quantum<'a> {
@@ -223,10 +247,35 @@ fn continuity_length(hydraulic: f32, route: f64, peak: f64, inflow: f64) -> f64 
     }
 }
 
+fn upper_shears(
+    q: f64,
+    slopes: ErosionShearSlopes,
+    cover: &ErosionRillCoverInputs,
+    width: &mut f64,
+    spacing: f64,
+    temporary: bool,
+) -> Result<(f64, f64), DirectRuntimeError> {
+    let mut at = |slope| erosion_sheart(q, slope, cover, width, spacing, temporary);
+    Ok((at(slopes.slpend)?, at(slopes.cnslp)?))
+}
+
+fn upper_transport(
+    end: f64,
+    average: f64,
+    classes: &[ErosionParticleClass; 5],
+    sand: f64,
+) -> Result<(f64, f64), DirectRuntimeError> {
+    let kt = erosion_trcoef(end, classes, sand)?;
+    Ok((
+        kt * average.powf(1.5),
+        erosion_trcoef((end + average) / 2., classes, sand)? / kt,
+    ))
+}
+
 // Owned by one daily call for one OFE. Publish only after the first
 // successful distributed solution so inactive and failed calls retain order.
 struct DailyInputs {
-    classes: [ErosionParticleClass; 5],
+    classes: Arc<[ErosionParticleClass; 5]>,
     adj: ErosionAdjustmentFactors,
     ratio: f64,
     fractions: [f64; 5],
@@ -245,10 +294,10 @@ fn solve<const DISTRIBUTED: bool>(
     inflow: f64,
     incoming_load: f64,
     top_width: &mut f64,
-    boundary: &mut Option<Boundary>,
+    boundary: Option<Inlet>,
     step: Quantum<'_>,
     cache: &mut Option<Box<DailyInputs>>,
-) -> Result<(f32, f64), DirectRuntimeError> {
+) -> Result<(f32, f64, Option<Boundary>), DirectRuntimeError> {
     let surface = &day.surface;
     let top = &day.top;
     let melt = day.melt;
@@ -258,8 +307,7 @@ fn solve<const DISTRIBUTED: bool>(
     };
     let width = f64::from(step.width);
     if runoff <= 0. && inflow <= 0. {
-        *boundary = None;
-        return Ok((width as f32, 0.));
+        return Ok((width as f32, 0., None));
     }
     // XINFLO updates spacing after SOIL and CONRUN. PARAM uses the
     // current row for shear and interrill delivery.
@@ -284,7 +332,7 @@ fn solve<const DISTRIBUTED: bool>(
     let silt = 1. - sand - clay;
     let orgmat = f64::from(top.organic);
     let classes = match cache {
-        Some(c) => c.classes,
+        Some(c) => *c.classes,
         None => particles(top)?,
     };
     let slopes = ErosionShearSlopes {
@@ -378,23 +426,19 @@ fn solve<const DISTRIBUTED: bool>(
         if let Some(previous) = boundary.as_ref().filter(|_| inflow > 0. && discharge > 0.) {
             // PARAM uses the donor's slopes with the receiver's cover and
             // separately evolving upper rill width (SHEART's WDHTOP).
-            let mut upper_shear = |slope| {
-                erosion_sheart(
-                    inflow * spacing,
-                    slope,
-                    &cover,
-                    top_width,
-                    spacing,
-                    ini.rtyp == 1,
-                )
-            };
-            let end = upper_shear(previous.slopes.slpend)?;
-            let average = upper_shear(previous.slopes.cnslp)?;
-            let kt = erosion_trcoef(end, &classes, sand)?;
+            let (end, average) = upper_shears(
+                inflow * spacing,
+                previous.slopes,
+                &cover,
+                top_width,
+                spacing,
+                ini.rtyp == 1,
+            )?;
+            let (tcprev_kg_s_m, ktrprv) = upper_transport(end, average, &classes, sand)?;
             Some(Wave1InterOfeContinuity {
                 shrspv_pa: average,
-                tcprev_kg_s_m: kt * average.powf(1.5),
-                ktrprv: erosion_trcoef((end + average) / 2., &classes, sand)? / kt,
+                tcprev_kg_s_m,
+                ktrprv,
                 prior_shear_last: previous.shear,
                 prior_transport_last: previous.transport,
             })
@@ -470,7 +514,7 @@ fn solve<const DISTRIBUTED: bool>(
             };
         if DISTRIBUTED {
             *cache = Some(Box::new(DailyInputs {
-                classes,
+                classes: Arc::new(classes),
                 adj,
                 ratio: delivery.ratio,
                 fractions: delivery.fractions,
@@ -482,7 +526,7 @@ fn solve<const DISTRIBUTED: bool>(
         }
         friction
     };
-    *boundary = Some(Boundary {
+    let next = Some(Boundary {
         composition: DISTRIBUTED.then(|| Composition {
             soil: classes.map(|p| p.frac),
             interrill: delivery.fractions,
@@ -507,7 +551,11 @@ fn solve<const DISTRIBUTED: bool>(
         shear: result.end_shear_coefficients,
         transport: result.end_transport_coefficients,
     });
-    Ok((width as f32, result.exported_sediment_kg_m * strip_scale))
+    Ok((
+        width as f32,
+        result.exported_sediment_kg_m * strip_scale,
+        next,
+    ))
 }
 
 pub fn particles(
@@ -636,7 +684,7 @@ impl HourlyChain {
                 length: hydraulic_length,
             };
             let incoming = slot.load;
-            let (next, export) = solve::<false>(
+            let (next, export, solved) = solve::<false>(
                 plane,
                 soil,
                 ini,
@@ -644,7 +692,7 @@ impl HourlyChain {
                 entering,
                 incoming,
                 top_width,
-                &mut slot.boundary,
+                slot.boundary.as_ref().map(Boundary::inlet),
                 step,
                 &mut None,
             )
@@ -654,6 +702,7 @@ impl HourlyChain {
                     h + 1
                 )
             })?;
+            slot.boundary = solved;
             let b = slot.boundary.as_mut().ok_or("missing hourly boundary")?;
             if depth == 0. && export != 0. {
                 return Err(format!(

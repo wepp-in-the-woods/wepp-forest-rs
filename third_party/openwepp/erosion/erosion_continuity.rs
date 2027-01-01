@@ -2177,22 +2177,12 @@ fn wave1_validate_min(
     Ok(())
 }
 
-/// `xinflo.for` (no-contours branch): `qostar` and the normalized
-/// per-segment shear/transport coefficients.
-// The exact `qostar == -1.0` displacement is legacy branch semantics
-// (`xinflo.for:175`).
+// The exact qostar == -1 displacement is legacy branch semantics
+// (xinflo.for:175) for positive outlet flow.
 #[allow(clippy::float_cmp)]
-fn wave1_xinflo(
-    segments: &[DirectWave1SlopeSegment],
-    qout: f64,
-    qin: f64,
-    efflen_m: f64,
-    slplen_m: f64,
-) -> (f64, Vec<Wave1SegmentCoefficients>) {
+fn flowing_ratio(qout: f64, qin: f64) -> f64 {
     let del = qout - qin;
-    let mut qostar = if qout <= 0.0 {
-        -efflen_m / slplen_m
-    } else if del.abs() > WAVE1_QOSTAR_DELTA_THRESHOLD {
+    let qostar = if del.abs() > WAVE1_QOSTAR_DELTA_THRESHOLD {
         if qin <= 0.0 { 0.0 } else { qin / del }
     } else if del >= 0.0 {
         qin / WAVE1_QOSTAR_DELTA_THRESHOLD
@@ -2200,10 +2190,28 @@ fn wave1_xinflo(
         -qin / WAVE1_QOSTAR_DELTA_THRESHOLD
     };
 
+    if qostar == -1. {
+        WAVE1_QOSTAR_MINUS_ONE_SHIFT
+    } else {
+        qostar
+    }
+}
+
+/// `xinflo.for` (no-contours branch): `qostar` and the normalized
+/// per-segment shear/transport coefficients.
+fn wave1_xinflo(
+    segments: &[DirectWave1SlopeSegment],
+    qout: f64,
+    qin: f64,
+    efflen_m: f64,
+    slplen_m: f64,
+) -> (f64, Vec<Wave1SegmentCoefficients>) {
+    let mut qostar = if qout <= 0. {
+        -efflen_m / slplen_m
+    } else {
+        flowing_ratio(qout, qin)
+    };
     let coefficients = if qout > 0.0 {
-        if qostar == -1.0 {
-            qostar = WAVE1_QOSTAR_MINUS_ONE_SHIFT;
-        }
         segments
             .iter()
             .map(|segment| {
@@ -2755,62 +2763,110 @@ fn wave1_apply_inter_ofe_continuity(
         .ok_or(DirectRuntimeError::DirectDomainViolation {
             field: "erosion.wave1.inter_ofe.first_segment",
         })?;
-    let tcend = inputs.tcend_kg_s_m.max(WAVE1_TCEND_FLOOR);
-
-    let spart1 = anflst + bnflst + cnflst;
-    let (shrati, tcrati) = if spart1 > 1.0e-5 && inter_ofe.shrspv_pa > 0.0 {
-        // Shear continuity ratio (`param.for:260-282`).
-        let sterm1 = first_segment_b / spart1;
-        let sterm2 = (inter_ofe.shrspv_pa / inputs.shrsol_pa).powf(1.5);
-        let sratio = if sterm2.abs() > 1.0e-10 {
-            (sterm1 / sterm2) - 1.0
-        } else if sterm1 >= 0.0 {
-            1.0e-5
-        } else {
-            -1.0e-5
-        };
-        let shrati = if sratio.abs() > 1.0e-5 {
-            1.0 / sratio
-        } else if sratio >= 0.0 {
-            1.0 / 1.0e-5
-        } else {
-            -1.0 / 1.0e-5
-        };
-
-        // Transport continuity ratio (`param.for:284-303`).
-        let tpart1 = atclst + btclst + ctclst;
-        let tterm1 = if tpart1 > 1.0e-5 {
-            first_segment_b / tpart1
-        } else {
-            first_segment_b / 1.0e-5
-        };
-        let tcprev = if inter_ofe.tcprev_kg_s_m.abs() > 1.0e-10 {
-            inter_ofe.tcprev_kg_s_m
-        } else {
-            1.0e-10
-        };
-        let ktrprv = if inter_ofe.ktrprv.abs() > 1.0e-10 {
-            inter_ofe.ktrprv
-        } else {
-            1.0e-10
-        };
-        let tterm2 = (tcend / tcprev) * (inputs.ktrato / ktrprv);
-        let tprod = (tterm1 * tterm2) - 1.0;
-        let tcrati = if tprod.abs() > 1.0e-5 {
-            1.0 / tprod
-        } else if tprod >= 0.0 {
-            1.0 / 1.0e-5
-        } else {
-            -1.0 / 1.0e-5
-        };
-        (shrati, tcrati)
+    let (shrati, tcrati) = if let Some(ratio) = shear_ratio(
+        first_segment_b,
+        inter_ofe.prior_shear_last,
+        inter_ofe.shrspv_pa,
+        inputs.shrsol_pa,
+    ) {
+        (
+            ratio,
+            transport_ratio(
+                first_segment_b,
+                inter_ofe.prior_transport_last,
+                inter_ofe.tcprev_kg_s_m,
+                inter_ofe.ktrprv,
+                inputs.tcend_kg_s_m,
+                inputs.ktrato,
+            ),
+        )
     } else {
-        // Zero transport capacity at the boundary (zero-slope condition):
-        // `qostar` keeps shear/transport continuous (`param.for:308-318`).
+        // Zero transport capacity at the boundary (param.for:308-318).
         (qostar, qostar)
     };
-
     wave1_rewrite_inter_ofe_coefficients(coefficients, inputs, shrati, tcrati)
+}
+
+pub(super) type Polynomial = (f64, f64, f64);
+
+fn shear_ratio(
+    first_segment_b: f64,
+    (a, b, c): Polynomial,
+    average: f64,
+    shrsol: f64,
+) -> Option<f64> {
+    let spart1 = a + b + c;
+    if !(spart1 > 1.0e-5 && average > 0.) {
+        return None;
+    }
+    // Shear continuity ratio (`param.for:260-282`).
+    let sterm1 = first_segment_b / spart1;
+    let sterm2 = (average / shrsol).powf(1.5);
+    let sratio = if sterm2.abs() > 1.0e-10 {
+        (sterm1 / sterm2) - 1.0
+    } else if sterm1 >= 0.0 {
+        1.0e-5
+    } else {
+        -1.0e-5
+    };
+    let shrati = if sratio.abs() > 1.0e-5 {
+        1.0 / sratio
+    } else if sratio >= 0.0 {
+        1.0 / 1.0e-5
+    } else {
+        -1.0 / 1.0e-5
+    };
+
+    Some(shrati)
+}
+
+fn transport_ratio(
+    first_segment_b: f64,
+    (atclst, btclst, ctclst): Polynomial,
+    tcprev_kg_s_m: f64,
+    ktrprv: f64,
+    tcend: f64,
+    ktrato: f64,
+) -> f64 {
+    let tcend = tcend.max(WAVE1_TCEND_FLOOR);
+    // Transport continuity ratio (`param.for:284-303`).
+    let tpart1 = atclst + btclst + ctclst;
+    let tterm1 = if tpart1 > 1.0e-5 {
+        first_segment_b / tpart1
+    } else {
+        first_segment_b / 1.0e-5
+    };
+    let tcprev = if tcprev_kg_s_m.abs() > 1.0e-10 {
+        tcprev_kg_s_m
+    } else {
+        1.0e-10
+    };
+    let ktrprv = if ktrprv.abs() > 1.0e-10 {
+        ktrprv
+    } else {
+        1.0e-10
+    };
+    let tterm2 = (tcend / tcprev) * (ktrato / ktrprv);
+    let tprod = (tterm1 * tterm2) - 1.0;
+    if tprod.abs() > 1.0e-5 {
+        1.0 / tprod
+    } else if tprod >= 0.0 {
+        1.0 / 1.0e-5
+    } else {
+        -1.0 / 1.0e-5
+    }
+}
+
+// PARAM clamps the shear ratio only. Both rewrites protect the denominator.
+fn shear_limit(ratio: f64) -> f64 {
+    if ratio > 1.0e12 { 1.0e12 } else { ratio }
+}
+fn rewrite(a: f64, b: f64, ratio: f64) -> Polynomial {
+    let mut denom = ratio + 1.;
+    if denom.abs() < 1.0e-3 {
+        denom = if denom >= 0. { 0.001 } else { -0.001 };
+    }
+    (a / denom, (a * ratio + b) / denom, b * ratio / denom)
 }
 
 fn wave1_rewrite_inter_ofe_coefficients(
@@ -2819,31 +2875,90 @@ fn wave1_rewrite_inter_ofe_coefficients(
     shrati: f64,
     tcrati: f64,
 ) -> Result<(), DirectRuntimeError> {
-    let shrati = if shrati > 1.0e12 { 1.0e12 } else { shrati };
+    let shrati = shear_limit(shrati);
     for (segment, coefficient) in inputs.segments.iter().zip(coefficients.iter_mut()) {
-        let raw_a = segment.a;
-        let raw_b = segment.b;
-
-        let mut denom = shrati + 1.0;
-        if denom.abs() < 1.0e-3 {
-            denom = if denom >= 0.0 { 0.001 } else { -0.001 };
-        }
-        coefficient.a = raw_a / denom;
-        coefficient.b = (raw_a * shrati + raw_b) / denom;
-        coefficient.c = raw_b * shrati / denom;
-
-        let mut denom = tcrati + 1.0;
-        if denom.abs() < 1.0e-3 {
-            denom = if denom >= 0.0 { 0.001 } else { -0.001 };
-        }
-        coefficient.atc = raw_a / denom;
-        coefficient.btc = (raw_a * tcrati + raw_b) / denom;
-        coefficient.ctc = raw_b * tcrati / denom;
-
+        (coefficient.a, coefficient.b, coefficient.c) = rewrite(segment.a, segment.b, shrati);
+        (coefficient.atc, coefficient.btc, coefficient.ctc) = rewrite(segment.a, segment.b, tcrati);
         validate_finite("erosion.wave1.inter_ofe.coefficient_a", coefficient.a)?;
         validate_finite("erosion.wave1.inter_ofe.coefficient_atc", coefficient.atc)?;
     }
     Ok(())
+}
+
+// Only the first slope and final segment enter the next transport
+// boundary. Carry these operands until a downstream solve needs capacity.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct TransportProfile {
+    first: f64,
+    last: (f64, f64),
+}
+
+impl TransportProfile {
+    pub(super) fn finish(
+        self,
+        prior: Polynomial,
+        tcprev: f64,
+        ktrprv: f64,
+        tcend: f64,
+        ktrato: f64,
+    ) -> Polynomial {
+        let ratio = transport_ratio(self.first, prior, tcprev, ktrprv, tcend, ktrato);
+        rewrite(self.last.0, self.last.1, ratio)
+    }
+}
+
+pub(super) enum CleanTransport {
+    Ready(Polynomial),
+    Deferred(TransportProfile),
+}
+
+pub(super) struct CleanProfile {
+    pub shear: Polynomial,
+    pub transport: CleanTransport,
+}
+
+// Specialize zero_load_capacities before computing particle transport.
+// With positive inflow the signs of phi and qostar agree. Capacity is
+// nonnegative, hence the inlet rate cannot start deposition. At zero
+// inflow use the sign of the initial capacity gradient instead.
+pub(super) fn clean_profile(
+    segments: &[DirectWave1SlopeSegment],
+    qout: f64,
+    qin: f64,
+    critical: f64,
+    shrsol: f64,
+    donor: Option<(Polynomial, f64)>,
+) -> Option<CleanProfile> {
+    let tau = critical / shrsol;
+    let qostar = flowing_ratio(qout, qin);
+    if !tau.is_finite() || tau < 0. || !qostar.is_finite() || !(qostar >= 0. || qostar <= -1.) {
+        return None;
+    }
+    let first = segments.first()?;
+    let first_b = first.a * first.xu + first.b;
+    let adjusted = donor.and_then(|(prior, average)| shear_ratio(first_b, prior, average, shrsol));
+    if qostar == 0. && (qin > 0. || first.b < 0.) {
+        return None;
+    }
+    let ratio = shear_limit(adjusted.unwrap_or(qostar));
+    let mut shear = (0., 0., 0.);
+    for s in segments {
+        shear = rewrite(s.a, s.b, ratio);
+        let (a, b, c) = shear;
+        if wave1_xcrit(a, b, c, tau, s.xu, s.xl).ok()?.regime != Wave1ShearRegime::BelowCritical {
+            return None;
+        }
+    }
+    let last = segments.last()?;
+    let transport = if adjusted.is_some() {
+        CleanTransport::Deferred(TransportProfile {
+            first: first_b,
+            last: (last.a, last.b),
+        })
+    } else {
+        CleanTransport::Ready(rewrite(last.a, last.b, qostar))
+    };
+    Some(CleanProfile { shear, transport })
 }
 
 /// `profil.for`: derive the normalized slope-segment fit from the slope

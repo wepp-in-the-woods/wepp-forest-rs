@@ -11,24 +11,62 @@ pub(super) struct Stations {
     pub interrill: f64,
 }
 
+// The ledger owns one ordered chain. A direct packet moves it to the
+// next OFE. Only an actual split needs to copy pending work.
+#[derive(Debug, Clone, PartialEq)]
+struct Carry {
+    inlet: Inlet,
+    pending: Vec<Pending>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Pending {
+    profile: TransportProfile,
+    upper: (f64, f64),
+    hydro: ErosionRillHydraulics,
+    classes: Arc<[ErosionParticleClass; 5]>,
+    sand: f64,
+}
+
+impl Carry {
+    fn resolve(&self) -> Result<Inlet, DirectRuntimeError> {
+        // Until the chain is evaluated, inlet.transport is its starting
+        // polynomial. Every other field describes the current outlet.
+        let mut inlet = self.inlet;
+        for p in &self.pending {
+            let h = p.hydro;
+            let t = erosion_transport_coefficients(h.shrsol_pa, h.shrend_pa, &p.classes, p.sand)?;
+            let (tcprev, ktrprv) = upper_transport(p.upper.0, p.upper.1, &p.classes, p.sand)?;
+            inlet.transport =
+                p.profile
+                    .finish(inlet.transport, tcprev, ktrprv, t.tcend_kg_s_m, t.ktrato);
+        }
+        Ok(inlet)
+    }
+}
+
 #[derive(Clone, Default, Debug, PartialEq)]
 pub(super) struct Link {
     pub origins: Load,
     direct: f64,
     returned: f64,
     pub kg: Classes,
-    boundary: Option<Box<Boundary>>,
+    boundary: Option<Box<Carry>>,
 }
 
 impl Link {
+    pub(super) fn add_clean_return(&mut self, water: f64) {
+        self.returned += water;
+    }
+
     // Rock and soil supply clean water. Only a direct packet conveys
     // the upstream sediment solution to the receiving interval.
-    pub(super) fn append(&mut self, direct: f64, returned: f64, kg: Classes, b: Option<&Boundary>) {
+    fn append(&mut self, direct: f64, returned: f64, kg: Classes, b: Option<Box<Carry>>) {
         self.direct += direct;
         self.returned += returned;
         add(&mut self.kg, kg);
         if direct > 0. {
-            self.boundary = b.cloned().map(Box::new);
+            self.boundary = b;
         }
     }
 }
@@ -128,6 +166,94 @@ fn dry_below_critical(segments: &[DirectWave1SlopeSegment], critical: f64) -> bo
 }
 
 impl Hour<'_> {
+    // The connected sweep supplies full-length intervals. With no
+    // incoming load, PARAM can still supply interrill sediment when
+    // discharge increases during rainfall excess.
+    fn wet_zero(
+        &self,
+        step: &Quantum<'_>,
+        qin: f64,
+        previous: &mut Option<Box<Carry>>,
+        c: &DailyInputs,
+    ) -> Result<bool, DirectRuntimeError> {
+        if self.day.contour.is_some()
+            || !step.peak.is_normal()
+            || !self.day.history.as_ref().is_some_and(|h| h.connected)
+        {
+            return Ok(false);
+        }
+        let qout = f64::from(step.peak) * f64::from(step.length);
+        let q = step.peak * step.length;
+        if !q.is_normal()
+            || q <= 0.
+            || (qout > qin && step.rows[0].rainfall_rate > 0. && step.rows[1].excess > 0.)
+        {
+            return Ok(false);
+        }
+        let p = self.physics;
+        let slopes = ErosionShearSlopes {
+            cnslp: self.day.surface.slope.into(),
+            slpend: self.plane.points.last().unwrap().slpinp,
+        };
+        let hydro = erosion_rill_hydraulics(
+            f64::from(q) * p.spacing,
+            &slopes,
+            &p.cover,
+            self.width.into(),
+            p.spacing,
+            p.temporary,
+        )?;
+        let prior = previous.as_ref().filter(|_| qin > 0.);
+        let upper = if let Some(old) = prior {
+            let mut width = self.top;
+            Some(upper_shears(
+                qin * p.spacing,
+                old.inlet.slopes,
+                &p.cover,
+                &mut width,
+                p.spacing,
+                p.temporary,
+            )?)
+        } else {
+            None
+        };
+        let donor = prior.zip(upper).map(|(b, (_, avg))| (b.inlet.shear, avg));
+        let Some(profile) =
+            clean_profile(&c.segments, qout, qin, p.critical, hydro.shrsol_pa, donor)
+        else {
+            return Ok(false);
+        };
+        let fractions = prior.map_or_else(|| c.classes.map(|x| x.frac), |old| old.inlet.fractions);
+        match profile.transport {
+            CleanTransport::Ready(transport) => {
+                *previous = Some(Box::new(Carry {
+                    inlet: Inlet {
+                        slopes,
+                        shear: profile.shear,
+                        transport,
+                        fractions,
+                    },
+                    pending: Vec::new(),
+                }));
+            }
+            CleanTransport::Deferred(profile_data) => {
+                let out = previous
+                    .as_mut()
+                    .expect("continuity requires a direct donor");
+                out.inlet.slopes = slopes;
+                out.inlet.shear = profile.shear;
+                out.pending.push(Pending {
+                    profile: profile_data,
+                    upper: upper.unwrap(),
+                    hydro,
+                    classes: Arc::clone(&c.classes),
+                    sand: p.sand,
+                });
+            }
+        }
+        Ok(true)
+    }
+
     // Only clean, fully absorbed water is eligible. A dry toe suppresses
     // interrill delivery, but rill detachment and redeposition can coexist.
     // Reuse the first successful solution's validated profile for this day.
@@ -227,7 +353,7 @@ impl Hour<'_> {
                 .sum::<f64>();
             let mut origins = Load::default();
             let load = total(link.kg);
-            let mut b = link.boundary.take().map(|x| *x);
+            let mut b = link.boundary.take();
             let mut exported = [0.; 5];
             let (mut det, mut dep) = (0., 0.);
             let qin = accepted / plane.fwidth / seconds;
@@ -252,7 +378,7 @@ impl Hour<'_> {
                 rows[1].time = seconds as f32;
                 rows[1].excess = excess as f32;
                 if load > 0. {
-                    b.as_mut().unwrap().fractions = link.kg.map(|m| m / load);
+                    b.as_mut().unwrap().inlet.fractions = link.kg.map(|m| m / load);
                 }
                 let mut top = top;
                 let quantum = Quantum {
@@ -264,79 +390,112 @@ impl Hour<'_> {
                     width,
                     length: plane.slplen as f32,
                 };
-                let (_, mass) = solve::<true>(
-                    plane, soil, ini, day, qin, load / plane.fwidth, &mut top, &mut b, quantum, daily_inputs,
-                )
-                .map_err(|e| format!("Wave-1 minute {start}, duration {dt} min, inflow {qin} m²/s, runoff {direct} m, load {load} kg. {e}"))?;
-
-                let boundary = b
-                    .as_mut()
-                    .ok_or_else(|| format!("missing active Wave-1 solution at minute {start}"))?;
-                det = boundary.det;
-                dep = boundary.dep;
-                let splash = boundary.interrill_kg_m2 * plane.slplen * plane.fwidth;
-
-                if mass > 0. {
-                    if face <= 0. {
-                        return Err(format!("Wave-1 load without carrier at minute {start}"));
-                    }
-                    let sum = total(boundary.fractions);
-                    exported = boundary.fractions.map(|x| mass * plane.fwidth * (x / sum));
-                    if !exported.iter().all(|&v| v.is_finite() && v >= 0.) {
-                        return Err(format!("invalid Wave-1 class export at minute {start}"));
-                    }
-                }
-                let composition = boundary.composition.take().unwrap();
-                if load + det + dep + splash + mass > 0. {
-                    let scale = boundary.load_scale_kg_m * plane.fwidth;
-                    origins = account(
-                        source,
-                        &link.origins,
-                        scale,
-                        boundary,
-                        direct == 0.,
-                        composition,
-                        bed,
-                        exchange,
-                    );
-                }
-                // Keep WEPP station increases and decreases in the report. Integrate
-                // the two signs separately if spatial retry subdivided a report cell.
-                let cells = DIRECT_WAVE1_GRID_POINTS - 1;
-                let n = boundary.loads.len() - 1;
-                debug_assert_eq!(n % cells, 0);
-                if n == cells {
-                    accumulate_cells(gross, &boundary.loads, boundary.load_scale_kg_m);
+                let context = |e: DirectRuntimeError| {
+                    format!(
+                        "Wave-1 minute {start}, duration {dt} min, inflow {qin} m²/s, runoff {direct} m, load {load} kg. {e}"
+                    )
+                };
+                if load == 0.
+                    && direct > 0.
+                    && let Some(c) = daily_inputs.as_deref()
+                    && self.wet_zero(&quantum, qin, &mut b, c).map_err(context)?
+                {
+                    gross.resize(DIRECT_WAVE1_GRID_POINTS - 1, [0.; 2]);
                 } else {
-                    gross.resize(cells, [0.; 2]);
-                    for (i, pair) in boundary.loads.windows(2).enumerate() {
-                        let change = (pair[1] - pair[0]) * boundary.load_scale_kg_m;
-                        gross[i / (n / cells)][usize::from(change < 0.)] += change;
-                    }
-                }
-                station.det += det;
-                station.dep += dep;
-                station.interrill += splash;
-                add(hour_export, exported);
-                if mass > 0. {
-                    if day.history.as_ref().is_some_and(|h| h.connected) {
-                        // Each face is one complete reporting interval.
-                        for p in departure {
-                            record_departure(
-                                arrivals,
-                                p.at_s,
-                                p.at_s + p.duration,
-                                p.duration,
-                                0.,
-                                exported.map(|m| m * (p.volume / face)),
-                            );
+                    // A dry receiver consumes the mixture but never uses
+                    // the donor's capacity (PARAM requires both flows).
+                    let prior = match b.as_deref() {
+                        Some(previous) if direct > 0. && qin > 0. => {
+                            Some(previous.resolve().map_err(context)?)
                         }
-                    } else {
-                        record_classes(arrivals, departure, face, exported);
-                    }
-                }
+                        _ => b.as_deref().map(|v| v.inlet),
+                    };
+                    let (_, mass, mut solved) = solve::<true>(
+                        plane,
+                        soil,
+                        ini,
+                        day,
+                        qin,
+                        load / plane.fwidth,
+                        &mut top,
+                        prior,
+                        quantum,
+                        daily_inputs,
+                    )
+                    .map_err(context)?;
 
-                boundary.loads = Vec::new();
+                    let boundary = solved.as_mut().ok_or_else(|| {
+                        format!("missing active Wave-1 solution at minute {start}")
+                    })?;
+                    det = boundary.det;
+                    dep = boundary.dep;
+                    let splash = boundary.interrill_kg_m2 * plane.slplen * plane.fwidth;
+
+                    if mass > 0. {
+                        if face <= 0. {
+                            return Err(format!("Wave-1 load without carrier at minute {start}"));
+                        }
+                        let sum = total(boundary.fractions);
+                        exported = boundary.fractions.map(|x| mass * plane.fwidth * (x / sum));
+                        if !exported.iter().all(|&v| v.is_finite() && v >= 0.) {
+                            return Err(format!("invalid Wave-1 class export at minute {start}"));
+                        }
+                    }
+                    let composition = boundary.composition.take().unwrap();
+                    if load + det + dep + splash + mass > 0. {
+                        let scale = boundary.load_scale_kg_m * plane.fwidth;
+                        origins = account(
+                            source,
+                            &link.origins,
+                            scale,
+                            boundary,
+                            direct == 0.,
+                            composition,
+                            bed,
+                            exchange,
+                        );
+                    }
+                    // Keep WEPP station increases and decreases in the report. Integrate
+                    // the two signs separately if spatial retry subdivided a report cell.
+                    let cells = DIRECT_WAVE1_GRID_POINTS - 1;
+                    let n = boundary.loads.len() - 1;
+                    debug_assert_eq!(n % cells, 0);
+                    if n == cells {
+                        accumulate_cells(gross, &boundary.loads, boundary.load_scale_kg_m);
+                    } else {
+                        gross.resize(cells, [0.; 2]);
+                        for (i, pair) in boundary.loads.windows(2).enumerate() {
+                            let change = (pair[1] - pair[0]) * boundary.load_scale_kg_m;
+                            gross[i / (n / cells)][usize::from(change < 0.)] += change;
+                        }
+                    }
+                    station.det += det;
+                    station.dep += dep;
+                    station.interrill += splash;
+                    add(hour_export, exported);
+                    if mass > 0. {
+                        if day.history.as_ref().is_some_and(|h| h.connected) {
+                            // Each face is one complete reporting interval.
+                            for p in departure {
+                                record_departure(
+                                    arrivals,
+                                    p.at_s,
+                                    p.at_s + p.duration,
+                                    p.duration,
+                                    0.,
+                                    exported.map(|m| m * (p.volume / face)),
+                                );
+                            }
+                        } else {
+                            record_classes(arrivals, departure, face, exported);
+                        }
+                    }
+
+                    b = Some(Box::new(Carry {
+                        inlet: boundary.inlet(),
+                        pending: Vec::new(),
+                    }));
+                }
             }
             let part = |v: f64| {
                 if v > 0. {
@@ -350,14 +509,19 @@ impl Hour<'_> {
             if early > 0. {
                 let dst = out.entry(start).or_default();
                 transfer(dst, &origins, early / face);
-                dst.append(early, 0., part(early), b.as_ref());
+                dst.append(
+                    early,
+                    0.,
+                    part(early),
+                    if last > 0. { b.clone() } else { b.take() },
+                );
             }
             if last + ret > 0. {
                 let dst = out.entry(start + dt).or_default();
                 if last > 0. {
                     transfer(dst, &origins, last / face);
                 }
-                dst.append(last, ret, late, b.as_ref());
+                dst.append(last, ret, late, b);
             }
             let supply = load + det;
             let spent = total(exported) + dep;
@@ -417,7 +581,7 @@ pub(super) fn begin_day(bins: &mut Ledger, pending: &mut Option<Link>) {
     if let Some(mut opening) = opening {
         if let Some(now) = bins.remove(&0) {
             opening.origins.mix(&now.origins);
-            opening.append(now.direct, now.returned, now.kg, now.boundary.as_deref());
+            opening.append(now.direct, now.returned, now.kg, now.boundary);
         }
         bins.insert(0, opening);
     }
@@ -505,6 +669,128 @@ fn account(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flowing_screen_uses_rewritten_inlet_shear_and_full_support() {
+        let flat = [DirectWave1SlopeSegment {
+            xu: 0.,
+            xl: 1.,
+            a: 0.,
+            b: 1.,
+        }];
+        for critical in [1_f64.next_down(), 1., 1_f64.next_up()] {
+            let result = clean_profile(&flat, 0.002, 0., critical, 1., None);
+            assert_eq!(result.is_some(), critical >= 1.);
+        }
+        // Donor shear doubles the inlet stress. Raw XINFLO alone
+        // would miss the local detachment on this clean receiver.
+        let donor = Some(((0., 1., 0.), 2.));
+        assert!(clean_profile(&flat, 0.002, 0.001, 1.5, 1., None).is_some());
+        assert!(clean_profile(&flat, 0.002, 0.001, 1.5, 1., donor).is_none());
+        assert!(clean_profile(&flat, 0.002, 0.001, 2.5, 1., donor).is_some());
+        // Near-zero decreasing flow can put the flow end inside the reach.
+        assert!(clean_profile(&flat, 1e-20, 2e-20, 2.5, 1., donor).is_none());
+    }
+
+    #[test]
+    fn deferred_capacity_follows_a_long_chain_in_flow_order() {
+        let sand = 0.4;
+        let classes = Arc::new(
+            erosion_particle_composition(&ErosionTextureInputs {
+                sand,
+                clay: 0.2,
+                silt: 0.4,
+                orgmat: 0.03,
+            })
+            .unwrap(),
+        );
+        let mut carry = Carry {
+            inlet: Inlet {
+                fractions: classes.map(|c| c.frac),
+                slopes: ErosionShearSlopes {
+                    cnslp: 0.1,
+                    slpend: 0.1,
+                },
+                shear: (0., 1., 0.),
+                transport: (0., 0.75, 0.25),
+            },
+            pending: Vec::new(),
+        };
+        let mut expected = carry.inlet;
+        let segments =
+            derive_wave1_slope_segments(&[(0., 0.12), (5., 0.07), (10., 0.14)], 10., 0.1).unwrap();
+        for i in 0..1024 {
+            let hydro = ErosionRillHydraulics {
+                shrsol_pa: 1.,
+                shrend_pa: if i % 2 == 0 { 0.75 } else { 1.5 },
+                width_m: 0.1,
+            };
+            let upper = (hydro.shrend_pa, 0.8);
+            let z = clean_profile(
+                &segments,
+                0.002,
+                0.001,
+                5.,
+                1.,
+                Some((carry.inlet.shear, upper.1)),
+            )
+            .unwrap();
+            let CleanTransport::Deferred(profile) = z.transport else {
+                panic!("expected continuity")
+            };
+            carry.inlet.shear = z.shear;
+            carry.pending.push(Pending {
+                profile,
+                upper,
+                hydro,
+                classes: classes.clone(),
+                sand,
+            });
+
+            let t = erosion_transport_coefficients(1., hydro.shrend_pa, &classes, sand).unwrap();
+            let (tcprev_kg_s_m, ktrprv) =
+                upper_transport(upper.0, upper.1, &classes, sand).unwrap();
+            let r = distributed_quantum(&DirectWave1ContinuityInputs {
+                enabled: true,
+                segments: segments.clone(),
+                inter_ofe: Some(Wave1InterOfeContinuity {
+                    shrspv_pa: upper.1,
+                    tcprev_kg_s_m,
+                    ktrprv,
+                    prior_shear_last: expected.shear,
+                    prior_transport_last: expected.transport,
+                }),
+                peakro_m_s: 0.0002,
+                runoff_depth_m: 0.72,
+                qin_m2_s: 0.001,
+                slplen_m: 10.,
+                efflen_m: 10.,
+                cntlen_m: 10.,
+                field_width_m: 1.,
+                rspace_m: 1.,
+                width_m: 0.1,
+                effdrn_s: 3600.,
+                effdrr_s: 3600.,
+                kr_s_m: 0.0001,
+                kradjf: 1.,
+                shcrit_pa: 5.,
+                tcadjf: 1.,
+                shrsol_pa: 1.,
+                tcend_kg_s_m: t.tcend_kg_s_m,
+                ktrato: t.ktrato,
+                veleff_m_s: 0.001,
+                beta: 1.,
+                ..DirectWave1ContinuityInputs::zero()
+            })
+            .unwrap();
+            assert!(r.load.iter().all(|&v| v == 0.));
+            expected.shear = r.end_shear_coefficients;
+            expected.transport = r.end_transport_coefficients;
+            if i < 3 || i == 1023 {
+                assert_eq!(carry.resolve().unwrap(), expected);
+            }
+        }
+    }
 
     #[test]
     fn dry_screen_follows_critical_shear_across_the_full_reach() {
