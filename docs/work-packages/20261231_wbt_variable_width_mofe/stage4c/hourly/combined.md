@@ -2,6 +2,8 @@
 
 1 January 2027 · Forest-RS · 1980–2025 · [Work package](../../package.md) · [Lookup validation](lookup.md) · [Paired profiles](profile-pair.md) · [Strip test](no-room.md)
 
+**Follow-up.** The operator approved the [production adoption](adoption.md) in `08d80fcc`. The measurements below refer to the preceding scratch build.
+
 **The combined build cut mapped CPU by 62.3% and rectangular CPU by 50.8% against the hourly release.** The last three changes preserved every lookup output on these ten profiles. The mapped histories still cost **1.775 times** the rectangular total against a target of 1.10. Keep the candidate in scratch for operator review and keep the watershed on hold.
 
 ## Measured performance

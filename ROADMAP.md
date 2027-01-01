@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review [hourly routing and refinement](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly.md) on 350 and 581. Trace the 2012 sediment deficit on 549. | Check short storms, erosion and the first failing transfer. The [46-year benchmark](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/five.md) used 2.325 times rectangular CPU. The [five-hill lookup test](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/lookup.md) reduced the ratio to 1.805. Review the [combined cost and accuracy](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/combined.md) before adoption. The paired budget remains unmet. |
+| Now | Review the [early shear test](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/transport.md) and test [pore-space timing](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/sediment.md) on 581. Trace the 2012 class deficit on 549. | Check all five classes, internal redistribution and the 350 and 548 storms against the [adopted solver](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/adoption.md). The paired budget remains unmet. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
 **Stop here** — Keep H2–H6, watershed runs and 4d on hold for operator review. G2 remains experimental.
