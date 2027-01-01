@@ -8,10 +8,10 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [4c computational work](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/speed/README.md) · Trace hill 549 sediment supply and repeated surface work after the bounded infiltration trial. | Check physical balances and practical speed on both geometries. |
+| Now | Review [hourly routing and refinement](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly.md) on 350 and 581. Trace the 2012 sediment deficit on 549. | Check short storms, erosion and the first failing transfer. The four-year mapped CPU ratio of 2.28 exceeds the 1.10 target. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
-**Stop here** — No watershed restart. G2 remains experimental.
+**Stop here** — Keep H2–H6, watershed runs and 4d on hold for operator review. G2 remains experimental.
 
 ## Board rules
 
