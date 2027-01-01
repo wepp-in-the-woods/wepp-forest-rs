@@ -2,7 +2,9 @@
 
 1 January 2027 · Blackwood · Five mapped and five rectangular profiles · 1980–2025 · [Work package](../../package.md) · [Adopted baseline](adoption.md) · [Sediment timing](sediment.md)
 
-**Test for zero sediment production earlier.** Mapped hills spent 83.4% of measured solve and accounting time on intervals with no incoming load, detachment or interrill contribution. Positive amounts up to one gram accounted for just 0.43%. An experimental check for a dry outlet below critical shear cut end-to-end CPU by 5.7% on mapped hills and 6.4% on rectangles. All reported values matched. The check remains in scratch.
+**Follow-up.** The [early-screen study](screen.md) covers dry-outlet adoption and two approaches to clean water at flowing outlets.
+
+**Test for zero sediment production earlier.** Mapped hills spent 83.4% of measured solve and accounting time on intervals with no incoming load, detachment or interrill contribution. Positive amounts up to one gram accounted for just 0.43%. An experimental check for a dry outlet below critical shear cut end-to-end CPU by 5.7% on mapped hills and 6.4% on rectangles. All reported values matched. The check was experimental at the time of this measurement.
 
 ## Delivery is concentrated
 
