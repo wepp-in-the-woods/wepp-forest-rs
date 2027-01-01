@@ -1,0 +1,27 @@
+profile,calculation,part,samples,pct_user,estimate_s,low_s,high_s
+g2,Kinematic routing,Newton loop,9420,17.217115,6.273917,6.186344,6.365449
+g2,Other and unresolved,Other and unresolved,6714,12.271307,4.471664,4.387478,4.554792
+g2,"Weather, snow and frost","Weather, snow and frost",5243,9.582732,3.491947,3.378290,3.631635
+g2,Strip intake and retention,Strip intake and retention,4701,8.592108,3.130964,3.083539,3.206848
+g2,Erosion and sediment,Erosion operands,4662,8.520827,3.104989,3.065252,3.137340
+g2,D6 and soil,Layer losses,4160,7.603312,2.770647,2.720246,2.822393
+g2,Erosion and sediment,Wave-1 continuity,3981,7.276150,2.651429,2.625528,2.684286
+g2,D6 and soil,Other drainage sweep,3956,7.230457,2.634779,2.592601,2.660424
+g2,Output and compression,Output and compression,3674,6.715040,2.446961,2.426121,2.480919
+g2,Erosion and sediment,Other erosion,3137,5.733555,2.089307,2.062203,2.134372
+g2,Kinematic routing,Other wave interval,2607,4.764864,1.736316,1.672343,1.802973
+g2,Kinematic routing,Discharge partition,1249,2.282821,0.831860,0.793484,0.849575
+g2,D6 and soil,Other soil,1209,2.209712,0.805219,0.753308,0.844157
+rect,"Weather, snow and frost","Weather, snow and frost",2539,12.710252,1.705716,1.691426,1.712850
+rect,Output and compression,Output and compression,2325,11.638967,1.561949,1.344532,1.648668
+rect,Other and unresolved,Other and unresolved,2105,10.537645,1.414152,1.197391,1.967423
+rect,D6 and soil,Other drainage sweep,1787,8.945735,1.200518,1.152094,1.235279
+rect,Erosion and sediment,Wave-1 continuity,1596,7.989588,1.072203,1.042004,1.111146
+rect,D6 and soil,Layer losses,1583,7.924509,1.063469,1.018885,1.086260
+rect,Kinematic routing,Newton loop,1564,7.829395,1.050705,1.025491,1.071033
+rect,Erosion and sediment,Erosion operands,1510,7.559071,1.014427,0.954703,1.060491
+rect,Strip intake and retention,Strip intake and retention,1361,6.813176,0.914328,0.893823,0.946681
+rect,Erosion and sediment,Other erosion,1327,6.642972,0.891487,0.810264,0.938658
+rect,Kinematic routing,Other wave interval,1120,5.606728,0.752423,0.729403,0.772283
+rect,D6 and soil,Other soil,909,4.550461,0.610672,0.395004,0.701988
+rect,Kinematic routing,Discharge partition,250,1.251502,0.167952,0.156443,0.192438

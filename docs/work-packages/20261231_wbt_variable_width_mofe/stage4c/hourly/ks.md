@@ -2,7 +2,7 @@
 
 1 January 2027 · Blackwood 548, 1980–2025 · [Ponded infiltration](intake.md) · [CPU profile](profile548.md) · [Work package](../../package.md)
 
-**Keep the original bounded increment for the next four hill pairs.** Scaling tolerance with conductivity cut the number of Newton corrections substantially. The bounded candidate already avoided most corrections, so the reduction had little effect on runtime. Profile the remaining work with the bounded solver in place.
+**Keep the original bounded increment for the next four hill pairs.** Scaling tolerance with conductivity cut the number of Newton corrections substantially. The bounded candidate already avoided most corrections, so the reduction had little effect on runtime. See the [subsequent profile with the bounded solver](bounded.md).
 
 ## Definition
 

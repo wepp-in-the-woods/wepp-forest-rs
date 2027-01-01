@@ -1,0 +1,870 @@
+profile,calculation,part,symbol,samples,pct_user,estimate_s,low_s,high_s
+g2,Kinematic routing,Newton loop,continuous::wave::Wave::interval,9420,17.217115,6.273917,6.186344,6.365449
+g2,Strip intake and retention,Strip intake and retention,event::ponding::Ponding::step,4511,8.244841,3.004420,2.955477,3.079212
+g2,D6 and soil,Other drainage sweep,continuous::d6::sweep,3956,7.230457,2.634779,2.592601,2.660424
+g2,Kinematic routing,Other wave interval,continuous::wave::Wave::interval,2607,4.764864,1.736316,1.672343,1.802973
+g2,D6 and soil,Layer losses,continuous::d6::losses,2474,4.521777,1.647736,1.629655,1.660065
+g2,Other and unresolved,Other and unresolved,__memcpy_sse2_unaligned_erms,2427,4.435874,1.616433,1.516659,1.665247
+g2,Output and compression,Output and compression,continuous::hbp::Writer::append,1849,3.379453,1.231473,1.194781,1.263046
+g2,D6 and soil,Layer losses,__expm1_sse2,1683,3.076051,1.120913,1.056858,1.192737
+g2,Other and unresolved,Other and unresolved,continuous::distributed::driver::simulate::{{closure}}::{{closure}}::h4bc33b1a490f3251,1399,2.556979,0.931763,0.881484,0.971767
+g2,Kinematic routing,Discharge partition,continuous::wave::Wave::interval,1249,2.282821,0.831860,0.793484,0.849575
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_totals,1216,2.222507,0.809881,0.741883,0.857451
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::solar::radcur,820,1.498730,0.546137,0.512249,0.574361
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::Hour::sweep,760,1.389067,0.506176,0.490209,0.519782
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::Chain::route,750,1.370789,0.499516,0.445343,0.547404
+g2,D6 and soil,Other soil,continuous::distributed::soil::Column::drainage_batch,657,1.200812,0.437576,0.401764,0.476916
+g2,Erosion and sediment,Erosion operands,exp_inline,656,1.198984,0.436910,0.404275,0.448719
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::derived_frost_depths_from_fine_state::hf897d64545e7acc4,638,1.166085,0.424921,0.406839,0.441940
+g2,"Weather, snow and frost","Weather, snow and frost",round,597,1.091148,0.397614,0.362256,0.438748
+g2,Erosion and sediment,Erosion operands,log_inline,588,1.074699,0.391620,0.366953,0.411808
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_yalin_with_class_shares,561,1.025350,0.373638,0.366953,0.386698
+g2,Other and unresolved,Other and unresolved,__memset_sse2_unaligned_erms,546,0.997935,0.363647,0.333966,0.376924
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_route,502,0.917515,0.334342,0.323922,0.338992
+g2,Erosion and sediment,Erosion operands,__log1p_sse2,446,0.815163,0.297045,0.253614,0.315728
+g2,Output and compression,Output and compression,miniz_oxide::deflate::core::compress_inner,442,0.807852,0.294381,0.289140,0.299146
+g2,Other and unresolved,Other and unresolved,continuous::distributed::driver::simulate,410,0.749365,0.273069,0.247597,0.301323
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::hour,390,0.712810,0.259748,0.236036,0.297152
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::lower_front_heat_w_m2,390,0.712810,0.259748,0.243306,0.273702
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::phase::snow_fraction,377,0.689050,0.251090,0.247294,0.256125
+g2,"Weather, snow and frost","Weather, snow and frost",__ieee754_exp_avx,370,0.676256,0.246428,0.225992,0.257266
+g2,Erosion and sediment,Erosion operands,__ieee754_exp_avx,345,0.630563,0.229777,0.204392,0.293790
+g2,Other and unresolved,Other and unresolved,_int_malloc,309,0.564765,0.205800,0.183476,0.227657
+g2,Output and compression,Output and compression,continuous::hbp::states,301,0.550143,0.200472,0.188327,0.209402
+g2,Erosion and sediment,Erosion operands,__ieee754_log_avx,301,0.550143,0.200472,0.187465,0.218459
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_shears,298,0.544660,0.198474,0.171511,0.213437
+g2,Erosion and sediment,Erosion operands,__ieee754_pow_sse2,281,0.513589,0.187152,0.178283,0.197745
+g2,Erosion and sediment,Wave-1 continuity,_int_malloc,267,0.488001,0.177828,0.161187,0.189459
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_particle_composition,239,0.436825,0.159179,0.125551,0.179466
+g2,Output and compression,Output and compression,<parquet::encodings::encoding::dict_encoder::DictEncoder<T> as parquet::encodings::encoding::Encoder<T>>::put,222,0.405754,0.147857,0.118018,0.165528
+g2,Erosion and sediment,Wave-1 continuity,__libc_calloc,218,0.398443,0.145193,0.121306,0.168239
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::temperature::resolve,215,0.392960,0.143194,0.141247,0.145585
+g2,Erosion and sediment,Erosion operands,__pow,198,0.361888,0.131872,0.126291,0.138106
+g2,Erosion and sediment,Wave-1 continuity,log_inline,194,0.354578,0.129208,0.119644,0.143128
+g2,Erosion and sediment,Wave-1 continuity,exp_inline,188,0.343611,0.125212,0.097930,0.139602
+g2,Strip intake and retention,Strip intake and retention,__log1p_sse2,181,0.330817,0.120550,0.117983,0.123647
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::station_trial::h6769acab4e2dfda4,179,0.327162,0.119218,0.104689,0.141596
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::winter::Heat::hour,172,0.314368,0.114556,0.091395,0.137607
+g2,Erosion and sediment,Wave-1 continuity,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter",171,0.312540,0.113890,0.101365,0.123040
+g2,D6 and soil,Other soil,__atan_avx,168,0.307057,0.111892,0.108012,0.115670
+g2,Other and unresolved,Other and unresolved,__GI___libc_realloc,141,0.257708,0.093909,0.087886,0.099715
+g2,Erosion and sediment,Wave-1 continuity,_int_free,140,0.255881,0.093243,0.089733,0.102952
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::snowpack::Column::step,139,0.254053,0.092577,0.074778,0.115507
+g2,Other and unresolved,Other and unresolved,__GI___libc_malloc,133,0.243087,0.088581,0.057835,0.104689
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::strip_slope,130,0.237603,0.086583,0.077778,0.095419
+g2,Output and compression,Output and compression,continuous::hbp::Writer::finish,130,0.237603,0.086583,0.081767,0.091395
+g2,Output and compression,Output and compression,miniz_oxide::deflate::core::flush_block,126,0.230293,0.083919,0.079772,0.090397
+g2,"Weather, snow and frost","Weather, snow and frost",log_inline,117,0.213843,0.077924,0.069801,0.086410
+g2,Erosion and sediment,Other erosion,__ieee754_exp_avx,114,0.208360,0.075926,0.072820,0.079772
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::solar::sunmap,105,0.191911,0.069932,0.067806,0.071454
+g2,Output and compression,Output and compression,round,104,0.190083,0.069266,0.055243,0.074778
+g2,Other and unresolved,Other and unresolved,__GI___libc_free,103,0.188255,0.068600,0.055243,0.077778
+g2,Other and unresolved,Other and unresolved,continuous::hourly::connected::supply,98,0.179116,0.065270,0.059829,0.069793
+g2,Erosion and sediment,Other erosion,_int_free,98,0.179116,0.065270,0.059829,0.070309
+g2,Erosion and sediment,Other erosion,continuous::erosion::adjustments::erosion_adjustment_factors,95,0.173633,0.063272,0.051852,0.073116
+g2,D6 and soil,Other soil,continuous::d6::Line::submit,89,0.162667,0.059276,0.051852,0.069793
+g2,Erosion and sediment,Erosion operands,__GI___exp,88,0.160839,0.058610,0.047709,0.075784
+g2,Erosion and sediment,Erosion operands,__atan_avx,88,0.160839,0.058610,0.043875,0.066469
+g2,Other and unresolved,Other and unresolved,malloc_consolidate,87,0.159012,0.057944,0.049858,0.075331
+g2,D6 and soil,Other soil,continuous::distributed::soil::Column::redistribute_excess::h9774de27989c36c5,86,0.157184,0.057278,0.047709,0.075784
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::derive_wave1_slope_segments,86,0.157184,0.057278,0.053175,0.060265
+g2,"Weather, snow and frost","Weather, snow and frost",__GI___exp,85,0.155356,0.056612,0.053846,0.062776
+g2,Other and unresolved,Other and unresolved,_int_free,83,0.151701,0.055280,0.039886,0.068131
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::winter::Snow::step,81,0.148045,0.053948,0.048190,0.065287
+g2,"Weather, snow and frost","Weather, snow and frost",exp_inline,79,0.144390,0.052616,0.043205,0.060265
+g2,Erosion and sediment,Other erosion,log_inline,77,0.140734,0.051284,0.043875,0.055243
+g2,"Weather, snow and frost","Weather, snow and frost",__expm1_sse2,74,0.135251,0.049286,0.040176,0.059822
+g2,"Weather, snow and frost","Weather, snow and frost",__log1p_sse2,73,0.133424,0.048620,0.035154,0.053846
+g2,Erosion and sediment,Wave-1 continuity,__ieee754_pow_sse2,71,0.129768,0.047287,0.037665,0.054837
+g2,Erosion and sediment,Erosion operands,asdouble,70,0.127940,0.046621,0.040176,0.055841
+g2,Erosion and sediment,Erosion operands,do_sin,69,0.126113,0.045955,0.037665,0.051852
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_erod_interval,68,0.124285,0.045289,0.043205,0.047863
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_rill_hydraulics,68,0.124285,0.045289,0.031909,0.061484
+g2,Output and compression,Output and compression,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter::SpecFromIter<T,I>>::from_iter",68,0.124285,0.045289,0.040176,0.049852
+g2,D6 and soil,Other soil,continuous::distributed::soil::Column::settle_batch,66,0.120629,0.043957,0.037892,0.048190
+g2,Other and unresolved,Other and unresolved,tcache_get_n,66,0.120629,0.043957,0.031909,0.050221
+g2,Erosion and sediment,Other erosion,"alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut,K,V,alloc::collections::btree::node::marker::Leaf>,alloc::collections::btree::node::marker::Edge>::insert_recursing",65,0.118802,0.043291,0.038220,0.047709
+g2,Erosion and sediment,Other erosion,exp_inline,63,0.115146,0.041959,0.037665,0.048190
+g2,Output and compression,Output and compression,snap::compress::Encoder::compress,63,0.115146,0.041959,0.037892,0.045198
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_erod,62,0.113319,0.041293,0.029911,0.057835
+g2,Erosion and sediment,Other erosion,continuous::erosion::adjustments::erosion_consolidation_baselines,62,0.113319,0.041293,0.022599,0.057835
+g2,Erosion and sediment,Other erosion,continuous::erosion::factors,61,0.111491,0.040627,0.027920,0.053175
+g2,Erosion and sediment,Other erosion,_int_malloc,61,0.111491,0.040627,0.033903,0.055243
+g2,Other and unresolved,Other and unresolved,"alloc::collections::vec_deque::VecDeque<T,A>::append",60,0.109663,0.039961,0.026588,0.055243
+g2,Erosion and sediment,Wave-1 continuity,__GI___libc_free,59,0.107835,0.039295,0.035154,0.043205
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::enrichment::Wave1EnrichmentState::terminal,57,0.104180,0.037963,0.033903,0.041543
+g2,Other and unresolved,Other and unresolved,_int_realloc,56,0.102352,0.037297,0.033903,0.040176
+g2,Other and unresolved,Other and unresolved,unlink_chunk,55,0.100525,0.036631,0.033235,0.040176
+g2,"Weather, snow and frost","Weather, snow and frost",__ieee754_log_avx,52,0.095041,0.034633,0.023264,0.043875
+g2,Erosion and sediment,Wave-1 continuity,__pow,52,0.095041,0.034633,0.027621,0.037892
+g2,"Weather, snow and frost","Weather, snow and frost",__ieee754_pow_sse2,52,0.095041,0.034633,0.023932,0.041543
+g2,Other and unresolved,Other and unresolved,continuous::distributed::driver::stock,50,0.091386,0.033301,0.025110,0.043205
+g2,Erosion and sediment,Other erosion,continuous::erosion::enrichment::erosion_surface_soil_ssa,48,0.087731,0.031969,0.024926,0.045869
+g2,D6 and soil,Other soil,continuous::distributed::soil::Column::close_footprint,46,0.084075,0.030637,0.023264,0.037665
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::publish_layers,42,0.076764,0.027973,0.020088,0.034896
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::State::inventory,42,0.076764,0.027973,0.017577,0.036558
+g2,Erosion and sediment,Other erosion,__GI___exp,42,0.076764,0.027973,0.022599,0.031909
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_sheart,38,0.069453,0.025309,0.019943,0.028249
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_param_drivers,38,0.069453,0.025309,0.022599,0.028249
+g2,Other and unresolved,Other and unresolved,"<alloc::collections::vec_deque::VecDeque<T,A> as core::iter::traits::collect::Extend<&T>>::extend",37,0.067626,0.024643,0.018279,0.035154
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::State::receive,37,0.067626,0.024643,0.021937,0.030132
+g2,Erosion and sediment,Wave-1 continuity,tcache_get_n,37,0.067626,0.024643,0.019943,0.035154
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_interrill_delivery,37,0.067626,0.024643,0.020088,0.029911
+g2,Erosion and sediment,Wave-1 continuity,unlink_chunk,37,0.067626,0.024643,0.019941,0.031909
+g2,Output and compression,Output and compression,simd_adler32::imp::sse2::imp::update,37,0.067626,0.024643,0.017577,0.027920
+g2,Erosion and sediment,Other erosion,"alloc::collections::btree::map::entry::VacantEntry<K,V,A>::insert_entry",36,0.065798,0.023977,0.017949,0.027621
+g2,Other and unresolved,Other and unresolved,continuous::distributed::uptake::evaporation,36,0.065798,0.023977,0.020088,0.029915
+g2,Erosion and sediment,Other erosion,__GI___libc_free,34,0.062142,0.022645,0.017577,0.025926
+g2,Erosion and sediment,Wave-1 continuity,__GI___libc_malloc,33,0.060315,0.021979,0.019943,0.023264
+g2,Erosion and sediment,Other erosion,"alloc::collections::btree::remove::<impl alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut,K,V,alloc::collections::btree::node::marker::Leaf>,alloc::collections::btree::node::marker::KV>>::remove_leaf_kv",33,0.060315,0.021979,0.013294,0.030132
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_falvel,33,0.060315,0.021979,0.010044,0.026588
+g2,Other and unresolved,Other and unresolved,_int_free_create_chunk,32,0.058487,0.021313,0.013960,0.027621
+g2,D6 and soil,Other soil,round,32,0.058487,0.021313,0.015066,0.023932
+g2,Other and unresolved,Other and unresolved,continuous::hourly::check_total,31,0.056659,0.020647,0.015954,0.027621
+g2,Erosion and sediment,Other erosion,__ieee754_pow_sse2,30,0.054832,0.019981,0.009972,0.025110
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_effective_particle,29,0.053004,0.019315,0.011632,0.027920
+g2,"Weather, snow and frost","Weather, snow and frost",__pow,29,0.053004,0.019315,0.013294,0.025110
+g2,Output and compression,Output and compression,parquet::column::writer::min_max::min_max_f64,29,0.053004,0.019315,0.013960,0.027621
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_rewrite_inter_ofe_coefficients,29,0.053004,0.019315,0.017577,0.021937
+g2,Other and unresolved,Other and unresolved,__libc_calloc,28,0.051176,0.018649,0.013960,0.024926
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::conductivity,28,0.051176,0.018649,0.011632,0.025926
+g2,Erosion and sediment,Other erosion,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter",28,0.051176,0.018649,0.013960,0.023264
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::Physics::new,28,0.051176,0.018649,0.007533,0.024926
+g2,Other and unresolved,Other and unresolved,__expf_sse2,28,0.051176,0.018649,0.011966,0.022599
+g2,Erosion and sediment,Wave-1 continuity,"<alloc::vec::Vec<T,A> as core::clone::Clone>::clone",28,0.051176,0.018649,0.007533,0.026588
+g2,Erosion and sediment,Erosion operands,core::array::drain::drain_array_with,27,0.049348,0.017983,0.016617,0.019943
+g2,Other and unresolved,Other and unresolved,continuous::d6::Line::advance_day,26,0.047521,0.017317,0.015066,0.019941
+g2,Output and compression,Output and compression,alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle,26,0.047521,0.017317,0.009972,0.024926
+g2,Output and compression,Output and compression,parquet::encodings::rle::RleEncoder::put_batch,25,0.045693,0.016651,0.011966,0.023264
+g2,Erosion and sediment,Erosion operands,asuint64,25,0.045693,0.016651,0.011966,0.022599
+g2,Output and compression,Output and compression,continuous::parquet::Hill::plane,25,0.045693,0.016651,0.010044,0.027920
+g2,Erosion and sediment,Other erosion,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter::SpecFromIter<T,I>>::from_iter",24,0.043865,0.015985,0.011966,0.025110
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::distributed_quantum,24,0.043865,0.015985,0.009972,0.025110
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::snow_radiation::Radiation::day,23,0.042038,0.015318,0.009970,0.020088
+g2,Output and compression,Output and compression,"hashbrown::raw::RawTable<T,A>::reserve_rehash",23,0.042038,0.015318,0.011966,0.022599
+g2,Erosion and sediment,Erosion operands,top12,23,0.042038,0.015318,0.011966,0.017577
+g2,Output and compression,Output and compression,_int_free,23,0.042038,0.015318,0.011966,0.022599
+g2,Output and compression,Output and compression,continuous::parquet::EventProfile::add,22,0.040210,0.014652,0.012555,0.016617
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::record_departure,22,0.040210,0.014652,0.011966,0.017577
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_transport_coefficients,22,0.040210,0.014652,0.008309,0.022599
+g2,Output and compression,Output and compression,alloc::raw_vec::RawVecInner<A>::finish_grow::hdf86664af0d0e254,22,0.040210,0.014652,0.010044,0.018279
+g2,"Weather, snow and frost","Weather, snow and frost",__ieee754_acos_sse2,22,0.040210,0.014652,0.011632,0.019943
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_detinr,21,0.038382,0.013986,0.009970,0.017577
+g2,Other and unresolved,Other and unresolved,_int_free_merge_chunk,21,0.038382,0.013986,0.009970,0.017577
+g2,Erosion and sediment,Wave-1 continuity,asdouble,21,0.038382,0.013986,0.010044,0.018279
+g2,Erosion and sediment,Other erosion,__GI___libc_malloc,21,0.038382,0.013986,0.007533,0.021937
+g2,Other and unresolved,Other and unresolved,__ieee754_exp_avx,20,0.036554,0.013320,0.007533,0.015954
+g2,Other and unresolved,Other and unresolved,core::array::drain::drain_array_with,20,0.036554,0.013320,0.007533,0.015954
+g2,"Weather, snow and frost","Weather, snow and frost",asuint64,20,0.036554,0.013320,0.008309,0.019943
+g2,Erosion and sediment,Other erosion,__pow,20,0.036554,0.013320,0.011632,0.015954
+g2,Other and unresolved,Other and unresolved,continuous::audit::Ledger::plane,19,0.034727,0.012654,0.007977,0.017577
+g2,Other and unresolved,Other and unresolved,"<core::iter::adapters::map::Map<I,F> as core::iter::traits::iterator::Iterator>::fold",19,0.034727,0.012654,0.005983,0.022599
+g2,"Weather, snow and frost","Weather, snow and frost",_int_free,19,0.034727,0.012654,0.003323,0.021937
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::pass_state,19,0.034727,0.012654,0.010044,0.015954
+g2,Erosion and sediment,Erosion operands,__log,19,0.034727,0.012654,0.006647,0.020088
+g2,Erosion and sediment,Other erosion,"alloc::collections::btree::remove::<impl alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut,K,V,alloc::collections::btree::node::marker::LeafOrInternal>,alloc::collections::btree::node::marker::KV>>::remove_kv_tracking",18,0.032899,0.011988,0.006647,0.015954
+g2,Erosion and sediment,Erosion operands,__sin_avx,18,0.032899,0.011988,0.007533,0.019943
+g2,Erosion and sediment,Wave-1 continuity,heap_for_ptr,18,0.032899,0.011988,0.007977,0.017577
+g2,Erosion and sediment,Wave-1 continuity,_int_free_create_chunk,18,0.032899,0.011988,0.007977,0.014956
+g2,Erosion and sediment,Other erosion,ceil,18,0.032899,0.011988,0.010044,0.013294
+g2,Erosion and sediment,Erosion operands,__signArctan,18,0.032899,0.011988,0.007533,0.016617
+g2,D6 and soil,Other soil,__signArctan,18,0.032899,0.011988,0.005022,0.016617
+g2,Erosion and sediment,Other erosion,<continuous::erosion::Boundary as core::clone::Clone>::clone,17,0.031071,0.011322,0.007977,0.015066
+g2,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc18___rdl_alloc_zeroed,17,0.031071,0.011322,0.007533,0.015954
+g2,"Weather, snow and frost","Weather, snow and frost",alloc::raw_vec::RawVecInner<A>::finish_grow::hdf86664af0d0e254,17,0.031071,0.011322,0.005022,0.019943
+g2,"Weather, snow and frost","Weather, snow and frost",__GI___libc_malloc,16,0.029244,0.010656,0.005983,0.017577
+g2,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc11___rdl_alloc,16,0.029244,0.010656,0.005983,0.017577
+g2,"Weather, snow and frost","Weather, snow and frost",do_cos,16,0.029244,0.010656,0.006647,0.015954
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_apply_inter_ofe_continuity,16,0.029244,0.010656,0.009970,0.012555
+g2,Other and unresolved,Other and unresolved,continuous::hourly::Flow::peak,16,0.029244,0.010656,0.005983,0.014956
+g2,Erosion and sediment,Wave-1 continuity,tcache_put,15,0.027416,0.009990,0.006647,0.012555
+g2,Erosion and sediment,Wave-1 continuity,_int_free_merge_chunk,15,0.027416,0.009990,0.004985,0.020088
+g2,Other and unresolved,Other and unresolved,log2_inline,15,0.027416,0.009990,0.007533,0.013294
+g2,D6 and soil,Other soil,libc_feholdsetround_sse_ctx,15,0.027416,0.009990,0.005022,0.015954
+g2,Erosion and sediment,Other erosion,_int_free_merge_chunk,15,0.027416,0.009990,0.005022,0.015954
+g2,Erosion and sediment,Erosion operands,libc_feholdsetround_sse_ctx,14,0.025588,0.009324,0.001662,0.017577
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::begin_day,14,0.025588,0.009324,0.005022,0.013960
+g2,Output and compression,Output and compression,continuous::parquet::Profile::new,13,0.023760,0.008658,0.005983,0.012555
+g2,D6 and soil,Other soil,continuous::distributed::soil::Column::withdraw_tile::h46eeda5f2cad85a5,13,0.023760,0.008658,0.007977,0.010044
+g2,D6 and soil,Other soil,continuous::distributed::soil::Column::daily_parameters,13,0.023760,0.008658,0.005983,0.012555
+g2,Other and unresolved,Other and unresolved,__GI___exp,13,0.023760,0.008658,0.006647,0.012555
+g2,Other and unresolved,Other and unresolved,continuous::distributed::tillage::SoilState::advance,13,0.023760,0.008658,0.005022,0.009972
+g2,Other and unresolved,Other and unresolved,continuous::distributed::interception::remaining,13,0.023760,0.008658,0.004985,0.011966
+g2,"Weather, snow and frost","Weather, snow and frost",tcache_get_n,12,0.021933,0.007992,0.005983,0.012555
+g2,Erosion and sediment,Other erosion,do_sin,12,0.021933,0.007992,0.005983,0.009970
+g2,"Weather, snow and frost","Weather, snow and frost",__tan_avx,12,0.021933,0.007992,0.003989,0.010044
+g2,Other and unresolved,Other and unresolved,exp2_inline,12,0.021933,0.007992,0.005983,0.009970
+g2,Other and unresolved,Other and unresolved,continuous::precipitation::EventState::receive,12,0.021933,0.007992,0.005983,0.009970
+g2,Other and unresolved,Other and unresolved,continuous::Transfer::post_hourly,12,0.021933,0.007992,0.005022,0.009972
+g2,Erosion and sediment,Other erosion,"alloc::collections::btree::map::IntoIter<K,V,A>::dying_next::h1a7e2c48425a2628",12,0.021933,0.007992,0.002511,0.014956
+g2,"Weather, snow and frost","Weather, snow and frost",asdouble,11,0.020105,0.007326,0.002511,0.009970
+g2,"Weather, snow and frost","Weather, snow and frost",__GI___libc_free,11,0.020105,0.007326,0.001994,0.017577
+g2,Erosion and sediment,Other erosion,alloc::raw_vec::RawVecInner<A>::finish_grow::hdf86664af0d0e254,11,0.020105,0.007326,0.005983,0.008309
+g2,Erosion and sediment,Other erosion,tcache_get_n,11,0.020105,0.007326,0.006647,0.007977
+g2,Erosion and sediment,Wave-1 continuity,_int_free_maybe_consolidate,11,0.020105,0.007326,0.005022,0.009970
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::State::stocks,11,0.020105,0.007326,0.002511,0.009970
+g2,Other and unresolved,Other and unresolved,continuous::plant::ResidueCover::decay,11,0.020105,0.007326,0.005983,0.010044
+g2,Other and unresolved,Other and unresolved,alloc::raw_vec::RawVecInner<A>::finish_grow::hdf86664af0d0e254,11,0.020105,0.007326,0.002511,0.009972
+g2,Erosion and sediment,Other erosion,__libc_calloc,11,0.020105,0.007326,0.003989,0.012555
+g2,Erosion and sediment,Other erosion,unlink_chunk,11,0.020105,0.007326,0.002511,0.009970
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::ingress,10,0.018277,0.006660,0.002511,0.011966
+g2,Other and unresolved,Other and unresolved,tcache_put,10,0.018277,0.006660,0.003989,0.010044
+g2,Other and unresolved,Other and unresolved,heap_for_ptr,10,0.018277,0.006660,0.000000,0.013960
+g2,Other and unresolved,Other and unresolved,checked_request2size,10,0.018277,0.006660,0.004985,0.010044
+g2,Output and compression,Output and compression,interchange::annual::Balance::observe,10,0.018277,0.006660,0.003989,0.008309
+g2,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc13___rdl_dealloc,10,0.018277,0.006660,0.003323,0.009972
+g2,Other and unresolved,Other and unresolved,"<core::iter::adapters::map::Map<I,F> as core::iter::traits::iterator::Iterator>::try_fold",10,0.018277,0.006660,0.005022,0.008309
+g2,Erosion and sediment,Other erosion,core::array::drain::drain_array_with,9,0.016449,0.005994,0.003989,0.008309
+g2,Erosion and sediment,Erosion operands,__pow_finite@GLIBC_2.15@plt,9,0.016449,0.005994,0.003323,0.007977
+g2,Erosion and sediment,Other erosion,"alloc::collections::btree::node::BalancingContext<K,V>::bulk_steal_right",9,0.016449,0.005994,0.003989,0.007533
+g2,"Weather, snow and frost","Weather, snow and frost","alloc::raw_vec::RawVec<T,A>::grow_one",9,0.016449,0.005994,0.001662,0.011966
+g2,Erosion and sediment,Other erosion,"alloc::collections::btree::map::entry::OccupiedEntry<K,V,A>::remove_kv",9,0.016449,0.005994,0.003989,0.008309
+g2,Other and unresolved,Other and unresolved,_int_free_maybe_consolidate,9,0.016449,0.005994,0.003989,0.010044
+g2,"Weather, snow and frost","Weather, snow and frost",top12,9,0.016449,0.005994,0.003323,0.012555
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::Wave1RouteGrid::erod_step,9,0.016449,0.005994,0.005022,0.006647
+g2,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc11___rdl_alloc,9,0.016449,0.005994,0.003323,0.010044
+g2,Other and unresolved,Other and unresolved,musable,9,0.016449,0.005994,0.002511,0.009972
+g2,Other and unresolved,Other and unresolved,continuous::perennial::Perennial::step,9,0.016449,0.005994,0.001994,0.010044
+g2,Erosion and sediment,Other erosion,tcache_put,9,0.016449,0.005994,0.003989,0.008309
+g2,Strip intake and retention,Strip intake and retention,__w_log1p,9,0.016449,0.005994,0.003989,0.007533
+g2,Output and compression,Output and compression,_int_free_merge_chunk,8,0.014622,0.005328,0.003989,0.006647
+g2,Erosion and sediment,Other erosion,malloc_consolidate,8,0.014622,0.005328,0.003323,0.007533
+g2,Output and compression,Output and compression,_RNvCsiGVaDesi5rv_7___rustc13___rdl_realloc,8,0.014622,0.005328,0.003323,0.007977
+g2,"Weather, snow and frost","Weather, snow and frost",do_sin,8,0.014622,0.005328,0.003989,0.006647
+g2,Output and compression,Output and compression,parquet::column::writer::min_max::min_max_i32,8,0.014622,0.005328,0.001994,0.008309
+g2,Erosion and sediment,Erosion operands,__w_log1p,8,0.014622,0.005328,0.004985,0.005983
+g2,Other and unresolved,Other and unresolved,continuous::plant::ResidueCover::cover,8,0.014622,0.005328,0.003323,0.007533
+g2,Erosion and sediment,Other erosion,_int_free_create_chunk,8,0.014622,0.005328,0.003323,0.007533
+g2,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::timed::Exchange>,7,0.012794,0.004662,0.001994,0.006647
+g2,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::HourlyChain>,7,0.012794,0.004662,0.002511,0.006647
+g2,Erosion and sediment,Wave-1 continuity,get_max_fast,7,0.012794,0.004662,0.002511,0.005983
+g2,Other and unresolved,Other and unresolved,interchange::Date::new,7,0.012794,0.004662,0.002511,0.005983
+g2,Other and unresolved,Other and unresolved,exp_inline,7,0.012794,0.004662,0.001994,0.008309
+g2,Other and unresolved,Other and unresolved,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter::SpecFromIter<T,I>>::from_iter",7,0.012794,0.004662,0.002511,0.005983
+g2,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::timed::distributed::Link>::hd763faf3cd7f056d,7,0.012794,0.004662,0.001994,0.008309
+g2,Other and unresolved,Other and unresolved,log_inline,7,0.012794,0.004662,0.000000,0.006647
+g2,"Weather, snow and frost","Weather, snow and frost",__log,7,0.012794,0.004662,0.000000,0.007977
+g2,Erosion and sediment,Other erosion,_int_free_maybe_consolidate,7,0.012794,0.004662,0.000000,0.006647
+g2,Other and unresolved,Other and unresolved,continuous::hourly::Partition::finish,6,0.010966,0.003996,0.001662,0.010044
+g2,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_trcoef,6,0.010966,0.003996,0.002511,0.005983
+g2,Erosion and sediment,Other erosion,core::ptr::drop_in_place<alloc::vec::Vec<continuous::erosion::timed::Crossing>>,6,0.010966,0.003996,0.000000,0.007533
+g2,Other and unresolved,Other and unresolved,arena_for_chunk,6,0.010966,0.003996,0.002511,0.005983
+g2,Erosion and sediment,Wave-1 continuity,heap_max_size,6,0.010966,0.003996,0.002511,0.005983
+g2,Other and unresolved,Other and unresolved,continuous::perennial::TemperatureHistory::observe,6,0.010966,0.003996,0.002511,0.005983
+g2,Other and unresolved,Other and unresolved,continuous::furrow::Recession::advance,6,0.010966,0.003996,0.003323,0.005022
+g2,Other and unresolved,Other and unresolved,"alloc::raw_vec::RawVec<T,A>::grow_one",6,0.010966,0.003996,0.000000,0.007533
+g2,Other and unresolved,Other and unresolved,__powf_sse2,6,0.010966,0.003996,0.003323,0.005022
+g2,Erosion and sediment,Other erosion,asuint64,6,0.010966,0.003996,0.001662,0.007977
+g2,"Weather, snow and frost","Weather, snow and frost",__exp_finite@GLIBC_2.15@plt,6,0.010966,0.003996,0.001994,0.005022
+g2,Output and compression,Output and compression,_int_malloc,6,0.010966,0.003996,0.001994,0.007533
+g2,Erosion and sediment,Other erosion,asdouble,6,0.010966,0.003996,0.002511,0.005983
+g2,Erosion and sediment,Wave-1 continuity,alloc_perturb,6,0.010966,0.003996,0.000000,0.008309
+g2,Other and unresolved,Other and unresolved,__ieee754_pow_sse2,6,0.010966,0.003996,0.000000,0.007977
+g2,Other and unresolved,Other and unresolved,wepp_forest_climate::build_with_iclig,5,0.009139,0.003330,0.001994,0.004985
+g2,D6 and soil,Other soil,__expf_sse2,5,0.009139,0.003330,0.000000,0.007533
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::enrichment::Wave1EnrichmentState::blend,5,0.009139,0.003330,0.001662,0.005983
+g2,Output and compression,Output and compression,__GI___libc_malloc,5,0.009139,0.003330,0.002511,0.003989
+g2,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc14___rust_dealloc,5,0.009139,0.003330,0.001662,0.005022
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::Link::append,5,0.009139,0.003330,0.000000,0.007977
+g2,Other and unresolved,Other and unresolved,"alloc::vec::Vec<T,A>::retain_mut",5,0.009139,0.003330,0.002511,0.003989
+g2,"Weather, snow and frost","Weather, snow and frost",heap_for_ptr,5,0.009139,0.003330,0.001994,0.004985
+g2,Other and unresolved,Other and unresolved,memset@plt,5,0.009139,0.003330,0.000000,0.007977
+g2,Erosion and sediment,Other erosion,__sin_avx,5,0.009139,0.003330,0.002511,0.003989
+g2,Erosion and sediment,Other erosion,continuous::erosion::adjustments::resolve_erosion_frost_regime,5,0.009139,0.003330,0.001994,0.004985
+g2,Erosion and sediment,Erosion operands,__log1p_ifunc@plt,5,0.009139,0.003330,0.001662,0.005983
+g2,"Weather, snow and frost","Weather, snow and frost",libc_feholdsetround_sse_ctx,5,0.009139,0.003330,0.002511,0.003989
+g2,Erosion and sediment,Other erosion,top12,5,0.009139,0.003330,0.001994,0.004985
+g2,Erosion and sediment,Other erosion,"<alloc::collections::btree::map::BTreeMap<K,V,A> as core::ops::drop::Drop>::drop",5,0.009139,0.003330,0.001994,0.004985
+g2,Erosion and sediment,Wave-1 continuity,core::ptr::drop_in_place<continuous::erosion::erosion_continuity::Wave1RouteGrid>,5,0.009139,0.003330,0.001994,0.004985
+g2,Output and compression,Output and compression,continuous::parquet::batch::simulate_job,5,0.009139,0.003330,0.001662,0.005983
+g2,Other and unresolved,Other and unresolved,continuous::forcing::<impl continuous::Transfer>::disaggregate,5,0.009139,0.003330,0.002511,0.003989
+g2,Erosion and sediment,Erosion operands,top16,5,0.009139,0.003330,0.002511,0.003989
+g2,"Weather, snow and frost","Weather, snow and frost",__sin_avx,5,0.009139,0.003330,0.000000,0.004985
+g2,Output and compression,Output and compression,continuous::parquet::Tables::push,5,0.009139,0.003330,0.000000,0.004985
+g2,Erosion and sediment,Erosion operands,__exp_finite@GLIBC_2.15@plt,5,0.009139,0.003330,0.000000,0.007977
+g2,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc11___rdl_alloc,5,0.009139,0.003330,0.000000,0.006647
+g2,"Weather, snow and frost","Weather, snow and frost","<core::iter::adapters::filter::Filter<I,P> as core::iter::traits::iterator::Iterator>::next::h92c3e5da16c8463c",4,0.007311,0.002664,0.001662,0.003989
+g2,Output and compression,Output and compression,chrono::naive::date::NaiveDate::from_yo_opt,4,0.007311,0.002664,0.001662,0.005022
+g2,Erosion and sediment,Other erosion,"alloc::collections::btree::node::BalancingContext<K,V>::do_merge",4,0.007311,0.002664,0.001662,0.003989
+g2,Output and compression,Output and compression,parquet::arrow::arrow_writer::levels::LevelInfoBuilder::write::h64b06685f2f00ada,4,0.007311,0.002664,0.000000,0.007533
+g2,Erosion and sediment,Wave-1 continuity,top12,4,0.007311,0.002664,0.001662,0.005022
+g2,Output and compression,Output and compression,continuous::parquet::projection::Projection::push,4,0.007311,0.002664,0.001994,0.003323
+g2,Other and unresolved,Other and unresolved,<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any,4,0.007311,0.002664,0.000000,0.005983
+g2,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc11___rdl_alloc,4,0.007311,0.002664,0.001662,0.003989
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::winter::Snow::receive,4,0.007311,0.002664,0.001994,0.003323
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::temperature::profile::{{closure}}::h7aa5938deb082964,4,0.007311,0.002664,0.000000,0.003989
+g2,Erosion and sediment,Other erosion,libc_feholdsetround_sse_ctx,3,0.005483,0.001998,0.000000,0.005022
+g2,Erosion and sediment,Wave-1 continuity,core::ptr::drop_in_place<continuous::erosion::erosion_continuity::DirectWave1ContinuityInputs>,3,0.005483,0.001998,0.000000,0.005022
+g2,Output and compression,Output and compression,__GI___libc_free,3,0.005483,0.001998,0.000000,0.005022
+g2,Output and compression,Output and compression,continuous::parquet::batch::Monitor::check,3,0.005483,0.001998,0.000000,0.003323
+g2,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc35___rust_no_alloc_shim_is_unstable_v2,3,0.005483,0.001998,0.001662,0.002511
+g2,"Weather, snow and frost","Weather, snow and frost",__pow_finite@GLIBC_2.15@plt,3,0.005483,0.001998,0.001662,0.002511
+g2,Erosion and sediment,Erosion operands,do_cos,3,0.005483,0.001998,0.000000,0.005022
+g2,Other and unresolved,Other and unresolved,alloc::vec::from_elem,3,0.005483,0.001998,0.000000,0.005022
+g2,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::Boundary>,3,0.005483,0.001998,0.001662,0.002511
+g2,Erosion and sediment,Other erosion,arena_for_chunk,3,0.005483,0.001998,0.000000,0.005022
+g2,Output and compression,Output and compression,_int_free_create_chunk,3,0.005483,0.001998,0.000000,0.005022
+g2,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc13___rdl_dealloc,3,0.005483,0.001998,0.001662,0.002511
+g2,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc13___rdl_realloc,3,0.005483,0.001998,0.000000,0.005022
+g2,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc35___rust_no_alloc_shim_is_unstable_v2,3,0.005483,0.001998,0.000000,0.003989
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::finish,3,0.005483,0.001998,0.001662,0.002511
+g2,Output and compression,Output and compression,parquet::util::bit_pack::pack64::pack,3,0.005483,0.001998,0.000000,0.005022
+g2,Erosion and sediment,Wave-1 continuity,arena_for_chunk,3,0.005483,0.001998,0.000000,0.005022
+g2,Other and unresolved,Other and unresolved,core::array::_$LT$impl$u20$core..default..Default$u20$for$u20$$u5b$T$u3b$$u20$24$u5d$$GT$::default::ha1ca3b0bbd6dbd1c,3,0.005483,0.001998,0.000000,0.003989
+g2,Erosion and sediment,Other erosion,heap_for_ptr,3,0.005483,0.001998,0.001662,0.002511
+g2,Erosion and sediment,Other erosion,__pow_finite@GLIBC_2.15@plt,3,0.005483,0.001998,0.000000,0.003323
+g2,Erosion and sediment,Other erosion,alloc::alloc::exchange_malloc,3,0.005483,0.001998,0.001662,0.002511
+g2,Erosion and sediment,Wave-1 continuity,__GI_memset,3,0.005483,0.001998,0.000000,0.003989
+g2,Output and compression,Output and compression,core::array::drain::drain_array_with,3,0.005483,0.001998,0.000000,0.003989
+g2,D6 and soil,Layer losses,__log1p_sse2,3,0.005483,0.001998,0.000000,0.003323
+g2,Erosion and sediment,Other erosion,log2_inline,3,0.005483,0.001998,0.000000,0.003323
+g2,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc14___rust_dealloc,3,0.005483,0.001998,0.000000,0.003323
+g2,Other and unresolved,Other and unresolved,"core::result::Result<T,E>::map_err",3,0.005483,0.001998,0.000000,0.003323
+g2,Other and unresolved,Other and unresolved,get_max_fast,3,0.005483,0.001998,0.000000,0.003323
+g2,Output and compression,Output and compression,continuous::parquet::Hill::completed,3,0.005483,0.001998,0.000000,0.003323
+g2,Other and unresolved,Other and unresolved,continuous::plant::Plant::update,3,0.005483,0.001998,0.000000,0.003323
+g2,Other and unresolved,Other and unresolved,sinf_poly,3,0.005483,0.001998,0.000000,0.004985
+g2,Other and unresolved,Other and unresolved,"alloc::vec::Vec<T,A>::push_mut",3,0.005483,0.001998,0.000000,0.004985
+g2,"Weather, snow and frost","Weather, snow and frost","<alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter",2,0.003655,0.001332,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,"<alloc::vec::into_iter::IntoIter<T,A> as core::ops::drop::Drop>::drop",2,0.003655,0.001332,0.000000,0.002511
+g2,"Weather, snow and frost","Weather, snow and frost",checked_request2size,2,0.003655,0.001332,0.000000,0.002511
+g2,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc19___rust_alloc_zeroed,2,0.003655,0.001332,0.000000,0.002511
+g2,Output and compression,Output and compression,miniz_oxide::deflate::core::HuffmanOxide::optimize_table,2,0.003655,0.001332,0.000000,0.002511
+g2,"Weather, snow and frost","Weather, snow and frost",arena_for_chunk,2,0.003655,0.001332,0.000000,0.002511
+g2,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc35___rust_no_alloc_shim_is_unstable_v2,2,0.003655,0.001332,0.000000,0.002511
+g2,"Weather, snow and frost","Weather, snow and frost",_int_malloc,2,0.003655,0.001332,0.000000,0.002511
+g2,Erosion and sediment,Other erosion,get_max_fast,2,0.003655,0.001332,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,cbrtf,2,0.003655,0.001332,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,memcpy@@GLIBC_2.14@plt,2,0.003655,0.001332,0.000000,0.002511
+g2,Erosion and sediment,Wave-1 continuity,__ieee754_log10,2,0.003655,0.001332,0.000000,0.002511
+g2,Erosion and sediment,Other erosion,alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle,2,0.003655,0.001332,0.000000,0.005022
+g2,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<continuous::Daily>::he21c9df9557d1372,2,0.003655,0.001332,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,__ieee754_log_avx,2,0.003655,0.001332,0.000000,0.002511
+g2,Output and compression,Output and compression,__GI___libc_realloc,2,0.003655,0.001332,0.000000,0.002511
+g2,Output and compression,Output and compression,continuous::parquet::Hill::outlet,2,0.003655,0.001332,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,asuint,2,0.003655,0.001332,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,alloc_perturb,2,0.003655,0.001332,0.000000,0.001994
+g2,"Weather, snow and frost","Weather, snow and frost",tcache_put,2,0.003655,0.001332,0.000000,0.003989
+g2,Output and compression,Output and compression,parquet::arrow::arrow_writer::levels::LevelInfoBuilder::try_new,2,0.003655,0.001332,0.000000,0.003989
+g2,Erosion and sediment,Other erosion,__powf_sse2,2,0.003655,0.001332,0.000000,0.001994
+g2,Erosion and sediment,Other erosion,continuous::erosion::particles,2,0.003655,0.001332,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,continuous::hourly::complete,2,0.003655,0.001332,0.000000,0.001994
+g2,Erosion and sediment,Other erosion,__expf_sse2,2,0.003655,0.001332,0.000000,0.001994
+g2,Erosion and sediment,Other erosion,continuous::erosion::enrichment::Wave1EnrichmentState::terminal,2,0.003655,0.001332,0.000000,0.003989
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::winter::Heat::day,2,0.003655,0.001332,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,__pow,2,0.003655,0.001332,0.000000,0.001994
+g2,Erosion and sediment,Other erosion,alloc_perturb,2,0.003655,0.001332,0.000000,0.001994
+g2,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc12___rust_alloc,2,0.003655,0.001332,0.000000,0.001994
+g2,"Weather, snow and frost","Weather, snow and frost",reduce_sincos,2,0.003655,0.001332,0.000000,0.001994
+g2,Output and compression,Output and compression,parquet::encodings::rle::RleEncoder::flush_rle_run,2,0.003655,0.001332,0.000000,0.001994
+g2,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::timed::Chain>,2,0.003655,0.001332,0.000000,0.001994
+g2,Output and compression,Output and compression,interchange::annual::Balance::close,2,0.003655,0.001332,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,asdouble,2,0.003655,0.001332,0.000000,0.003323
+g2,Other and unresolved,Other and unresolved,asuint64,2,0.003655,0.001332,0.000000,0.003323
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_dispatch_detachment,2,0.003655,0.001332,0.000000,0.003323
+g2,Erosion and sediment,Wave-1 continuity,__pow_finite@GLIBC_2.15@plt,2,0.003655,0.001332,0.000000,0.003323
+g2,Other and unresolved,Other and unresolved,continuous::distributed::interception::allocate,2,0.003655,0.001332,0.000000,0.003323
+g2,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<continuous::hourly::History>,2,0.003655,0.001332,0.000000,0.003323
+g2,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc35___rust_no_alloc_shim_is_unstable_v2,2,0.003655,0.001332,0.000000,0.003323
+g2,"Weather, snow and frost","Weather, snow and frost",core::slice::memchr::memchr_aligned,1,0.001828,0.000666,0.000000,0.002511
+g2,"Weather, snow and frost","Weather, snow and frost",alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle,1,0.001828,0.000666,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,unsafe_libyaml::reader::yaml_parser_update_buffer,1,0.001828,0.000666,0.000000,0.002511
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_depos,1,0.001828,0.000666,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,__pow_finite@GLIBC_2.15@plt,1,0.001828,0.000666,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc14___rust_realloc,1,0.001828,0.000666,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,reduce_fast,1,0.001828,0.000666,0.000000,0.002511
+g2,Erosion and sediment,Other erosion,exp2_inline,1,0.001828,0.000666,0.000000,0.002511
+g2,Erosion and sediment,Other erosion,"alloc::vec::Vec<T,A>::push_mut",1,0.001828,0.000666,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<alloc::vec::Vec<continuous::Daily>>,1,0.001828,0.000666,0.000000,0.002511
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::Chain::completed,1,0.001828,0.000666,0.000000,0.002511
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::transfer,1,0.001828,0.000666,0.000000,0.002511
+g2,Output and compression,Output and compression,<parquet::arrow::arrow_writer::ArrowPageWriter as parquet::column::page::PageWriter>::write_page,1,0.001828,0.000666,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc12___rust_alloc,1,0.001828,0.000666,0.000000,0.002511
+g2,Output and compression,Output and compression,"alloc::raw_vec::RawVec<T,A>::grow_one",1,0.001828,0.000666,0.000000,0.002511
+g2,Output and compression,Output and compression,core::ptr::drop_in_place<continuous::hbp::Record>,1,0.001828,0.000666,0.000000,0.002511
+g2,Erosion and sediment,Other erosion,continuous::erosion::enrichment::Wave1EnrichmentState::blend,1,0.001828,0.000666,0.000000,0.002511
+g2,Output and compression,Output and compression,tcache_get_n,1,0.001828,0.000666,0.000000,0.002511
+g2,Output and compression,Output and compression,heap_for_ptr,1,0.001828,0.000666,0.000000,0.002511
+g2,Other and unresolved,Other and unresolved,wepp_forest_climate::relative_shape,1,0.001828,0.000666,0.000000,0.002511
+g2,Output and compression,Output and compression,parquet::file::metadata::thrift::serialize_column_meta_data,1,0.001828,0.000666,0.000000,0.002511
+g2,"Weather, snow and frost","Weather, snow and frost",core::str::<impl str>::trim_matches,1,0.001828,0.000666,0.000000,0.001994
+g2,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc13___rdl_realloc,1,0.001828,0.000666,0.000000,0.001994
+g2,"Weather, snow and frost","Weather, snow and frost",alloc::raw_vec::RawVecInner<A>::finish_grow::h74aa2a459f338cbb,1,0.001828,0.000666,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,unsafe_libyaml::scanner::yaml_parser_fetch_value,1,0.001828,0.000666,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,__GI_mprotect,1,0.001828,0.000666,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,continuous::precipitation::weather,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,parquet::arrow::arrow_writer::ArrowRowGroupWriterFactory::create_column_writers_from_plan,1,0.001828,0.000666,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle,1,0.001828,0.000666,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<continuous::distributed::driver::simulate<&mut dyn std::io::Write>::{{closure}}::{{closure}}<i16>>::h92daed34fe936ed0,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,_RNvCsiGVaDesi5rv_7___rustc12___rust_alloc,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,chrono::naive::date::NaiveDate::signed_duration_since,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,arrow_schema::datatype::DataType::equals_datatype,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,parquet::column::writer::GenericColumnWriter<E>::write_data_page,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,_RNvCsiGVaDesi5rv_7___rustc14___rust_realloc,1,0.001828,0.000666,0.000000,0.001994
+g2,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::deposition_rate_integral::refine,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,interchange::annual::<impl interchange::Date>::physical,1,0.001828,0.000666,0.000000,0.001994
+g2,Erosion and sediment,Erosion operands,__log_finite@GLIBC_2.15@plt,1,0.001828,0.000666,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,continuous::audit::Ledger::finish_day,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,continuous::parquet::Hill::peak,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,_RNvCsiGVaDesi5rv_7___rustc13___rdl_dealloc,1,0.001828,0.000666,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,__sinf_sse2,1,0.001828,0.000666,0.000000,0.001994
+g2,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::<impl continuous::erosion::timed::Chain>::prepare,1,0.001828,0.000666,0.000000,0.001994
+g2,Other and unresolved,Other and unresolved,sysmalloc,1,0.001828,0.000666,0.000000,0.001994
+g2,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc12___rust_alloc,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,<f64 as interchange::Column>::array,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,continuous::parquet::Buffer::push,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,core::ptr::drop_in_place<parquet::arrow::arrow_writer::ArrowPageWriter>,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,parquet::parquet_thrift::ThriftCompactOutputProtocol<W>::write_vlq,1,0.001828,0.000666,0.000000,0.001994
+g2,Output and compression,Output and compression,parquet::parquet_thrift::ThriftCompactOutputProtocol<W>::write_bytes,1,0.001828,0.000666,0.000000,0.001994
+g2,"Weather, snow and frost","Weather, snow and frost",core::num::dec2flt::parse::parse_number,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",core::num::dec2flt::<impl core::str::traits::FromStr for f64>::from_str,1,0.001828,0.000666,0.000000,0.001662
+g2,Other and unresolved,Other and unresolved,unsafe_libyaml::parser::yaml_parser_parse_flow_mapping_value,1,0.001828,0.000666,0.000000,0.001662
+g2,D6 and soil,Other soil,continuous::d6::Line::new,1,0.001828,0.000666,0.000000,0.001662
+g2,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc18___rdl_alloc_zeroed,1,0.001828,0.000666,0.000000,0.001662
+g2,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::Boundary>::h40c4b05f87f65751,1,0.001828,0.000666,0.000000,0.001662
+g2,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<continuous::hourly::History>::h3edec783b69f5725,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",__log_finite@GLIBC_2.15@plt,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::thaw_front,1,0.001828,0.000666,0.000000,0.001662
+g2,Output and compression,Output and compression,parquet::util::bit_util::BitWriter::put_batch,1,0.001828,0.000666,0.000000,0.001662
+g2,Erosion and sediment,Other erosion,__exp_finite@GLIBC_2.15@plt,1,0.001828,0.000666,0.000000,0.001662
+g2,Output and compression,Output and compression,tcache_put,1,0.001828,0.000666,0.000000,0.001662
+g2,Output and compression,Output and compression,bytes::bytes::promotable_even_drop,1,0.001828,0.000666,0.000000,0.001662
+g2,Output and compression,Output and compression,parquet::file::metadata::ColumnIndexBuilder::build,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",roundf,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",__w_log1p,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",libc_feresetround_sse_ctx,1,0.001828,0.000666,0.000000,0.001662
+g2,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc19___rust_alloc_zeroed,1,0.001828,0.000666,0.000000,0.001662
+g2,Other and unresolved,Other and unresolved,tcache_get,1,0.001828,0.000666,0.000000,0.001662
+g2,Output and compression,Output and compression,<parquet::file::statistics::Statistics as core::clone::Clone>::clone,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc14___rust_dealloc,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",do_sincos,1,0.001828,0.000666,0.000000,0.001662
+g2,Output and compression,Output and compression,core::ptr::drop_in_place<parquet::column::page::CompressedPage>,1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc13___rdl_dealloc,1,0.001828,0.000666,0.000000,0.001662
+g2,Other and unresolved,Other and unresolved,continuous::plant::HarvestIndex::advance,1,0.001828,0.000666,0.000000,0.001662
+g2,Other and unresolved,Other and unresolved,abstop12,1,0.001828,0.000666,0.000000,0.001662
+g2,Erosion and sediment,Other erosion,"alloc::raw_vec::RawVec<T,A>::grow_one",1,0.001828,0.000666,0.000000,0.001662
+g2,"Weather, snow and frost","Weather, snow and frost",__acos,1,0.001828,0.000666,0.000000,0.001662
+g2,Output and compression,Output and compression,parquet::column::writer::get_column_writer,1,0.001828,0.000666,0.000000,0.001662
+rect,D6 and soil,Other drainage sweep,continuous::d6::sweep,1736,8.690429,1.166256,1.151260,1.188220
+rect,Kinematic routing,Newton loop,continuous::wave::Wave::interval,1564,7.829395,1.050705,1.025491,1.071033
+rect,Strip intake and retention,Strip intake and retention,event::ponding::Ponding::step,1352,6.768122,0.908282,0.891291,0.936652
+rect,Kinematic routing,Other wave interval,continuous::wave::Wave::interval,1120,5.606728,0.752423,0.729403,0.772283
+rect,Output and compression,Output and compression,continuous::hbp::Writer::append,1054,5.276332,0.708084,0.660872,0.740096
+rect,D6 and soil,Layer losses,continuous::d6::losses,927,4.640569,0.622764,0.587664,0.672260
+rect,D6 and soil,Layer losses,__expm1_sse2,656,3.283941,0.440705,0.413440,0.493755
+rect,Other and unresolved,Other and unresolved,__memcpy_sse2_unaligned_erms,620,3.103724,0.416520,0.304863,0.706449
+rect,Other and unresolved,Other and unresolved,continuous::distributed::driver::simulate::{{closure}}::{{closure}}::h4bc33b1a490f3251,579,2.898478,0.388976,0.357023,0.428566
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_totals,461,2.307769,0.309703,0.282349,0.364619
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::solar::radcur,397,1.987385,0.266707,0.250710,0.284030
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::Chain::route,321,1.606928,0.215650,0.198317,0.236670
+rect,D6 and soil,Other soil,continuous::distributed::soil::Column::drainage_batch,318,1.591910,0.213634,0.205098,0.216804
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::Hour::sweep,284,1.421706,0.190793,0.156443,0.228569
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::derived_frost_depths_from_fine_state::hf897d64545e7acc4,266,1.331598,0.178700,0.172181,0.184522
+rect,D6 and soil,Other soil,__memcpy_sse2_unaligned_erms,263,1.316580,0.176685,0.000000,0.256727
+rect,Output and compression,Output and compression,miniz_oxide::deflate::core::compress_inner,262,1.311574,0.176013,0.173107,0.179777
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_route,256,1.281538,0.171982,0.157981,0.205098
+rect,Kinematic routing,Discharge partition,continuous::wave::Wave::interval,250,1.251502,0.167952,0.156443,0.192438
+rect,"Weather, snow and frost","Weather, snow and frost",round,245,1.226472,0.164593,0.146415,0.189906
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::hour,224,1.121346,0.150485,0.139264,0.163023
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::temperature::resolve,213,1.066280,0.143095,0.141796,0.144536
+rect,Erosion and sediment,Erosion operands,exp_inline,207,1.036243,0.139064,0.136386,0.141796
+rect,Other and unresolved,Other and unresolved,continuous::distributed::driver::simulate,203,1.016219,0.136377,0.121540,0.142855
+rect,Erosion and sediment,Erosion operands,log_inline,195,0.976171,0.131002,0.116475,0.142855
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_yalin_with_class_shares,177,0.886063,0.118910,0.098751,0.131091
+rect,"Weather, snow and frost","Weather, snow and frost",__ieee754_exp_avx,169,0.846015,0.113535,0.093687,0.126049
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::phase::snow_fraction,159,0.795955,0.106817,0.089075,0.126358
+rect,Output and compression,Output and compression,continuous::hbp::states,156,0.780937,0.104802,0.092436,0.116475
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::lower_front_heat_w_m2,145,0.725871,0.097412,0.087394,0.111411
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_shears,131,0.655787,0.088007,0.082233,0.103815
+rect,Erosion and sediment,Erosion operands,__ieee754_exp_avx,119,0.595715,0.079945,0.056159,0.096219
+rect,Erosion and sediment,Wave-1 continuity,_int_malloc,113,0.565679,0.075914,0.063302,0.084239
+rect,Output and compression,Output and compression,<parquet::encodings::encoding::dict_encoder::DictEncoder<T> as parquet::encodings::encoding::Encoder<T>>::put,111,0.555667,0.074570,0.070199,0.078991
+rect,Output and compression,Output and compression,__memcpy_sse2_unaligned_erms,107,0.535643,0.071883,0.000000,0.106301
+rect,Erosion and sediment,Erosion operands,__log1p_sse2,104,0.520625,0.069868,0.062176,0.081026
+rect,Erosion and sediment,Erosion operands,__ieee754_log_avx,91,0.455547,0.061134,0.052148,0.070898
+rect,Erosion and sediment,Erosion operands,__ieee754_pow_sse2,89,0.445535,0.059791,0.048109,0.066187
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::winter::Heat::hour,88,0.440529,0.059119,0.050420,0.068193
+rect,Other and unresolved,Other and unresolved,_int_malloc,81,0.405487,0.054416,0.035294,0.103815
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::station_trial::h6769acab4e2dfda4,79,0.395475,0.053073,0.045378,0.064182
+rect,Output and compression,Output and compression,continuous::hbp::Writer::finish,78,0.390469,0.052401,0.050420,0.054153
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_particle_composition,76,0.380457,0.051057,0.040114,0.060503
+rect,Erosion and sediment,Wave-1 continuity,__libc_calloc,74,0.370445,0.049714,0.040513,0.054153
+rect,D6 and soil,Other soil,__atan_avx,72,0.360433,0.048370,0.046131,0.053174
+rect,Erosion and sediment,Wave-1 continuity,log_inline,70,0.350421,0.047026,0.035449,0.053781
+rect,D6 and soil,Other soil,__memset_sse2_unaligned_erms,70,0.350421,0.047026,0.000000,0.065545
+rect,Output and compression,Output and compression,miniz_oxide::deflate::core::flush_block,68,0.340408,0.045683,0.038108,0.050642
+rect,Erosion and sediment,Erosion operands,__pow,64,0.320384,0.042996,0.030385,0.050420
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::solar::sunmap,64,0.320384,0.042996,0.032917,0.052148
+rect,Other and unresolved,Other and unresolved,__memset_sse2_unaligned_erms,62,0.310372,0.041652,0.012034,0.119008
+rect,Erosion and sediment,Wave-1 continuity,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter",62,0.310372,0.041652,0.038108,0.045577
+rect,Erosion and sediment,Wave-1 continuity,exp_inline,62,0.310372,0.041652,0.030085,0.052100
+rect,Erosion and sediment,Other erosion,__ieee754_exp_avx,59,0.295354,0.039637,0.035294,0.044125
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::snowpack::Column::step,56,0.280336,0.037621,0.030385,0.043697
+rect,Output and compression,Output and compression,_int_malloc,54,0.270324,0.036278,0.000000,0.054153
+rect,"Weather, snow and frost","Weather, snow and frost",exp_inline,51,0.255306,0.034262,0.028080,0.050642
+rect,"Weather, snow and frost","Weather, snow and frost",log_inline,49,0.245294,0.032919,0.022789,0.040336
+rect,D6 and soil,Other soil,continuous::distributed::soil::Column::redistribute_excess::h9774de27989c36c5,49,0.245294,0.032919,0.026890,0.038108
+rect,"Weather, snow and frost","Weather, snow and frost",__GI___exp,49,0.245294,0.032919,0.027853,0.035294
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::strip_slope,47,0.235282,0.031575,0.026890,0.037981
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::derive_wave1_slope_segments,47,0.235282,0.031575,0.027853,0.036974
+rect,Output and compression,Output and compression,__GI___libc_realloc,47,0.235282,0.031575,0.002532,0.047058
+rect,Output and compression,Output and compression,round,42,0.210252,0.028216,0.026074,0.030252
+rect,Other and unresolved,Other and unresolved,continuous::hourly::connected::supply,41,0.205246,0.027544,0.017725,0.036974
+rect,D6 and soil,Other soil,continuous::d6::Line::submit,41,0.205246,0.027544,0.026890,0.028080
+rect,Erosion and sediment,Other erosion,_int_malloc,39,0.195234,0.026200,0.012660,0.040114
+rect,Erosion and sediment,Wave-1 continuity,_int_free,38,0.190228,0.025529,0.020168,0.032917
+rect,Erosion and sediment,Wave-1 continuity,__GI___libc_free,36,0.180216,0.024185,0.021848,0.026074
+rect,Erosion and sediment,Other erosion,continuous::erosion::adjustments::erosion_adjustment_factors,36,0.180216,0.024185,0.016807,0.037981
+rect,"Weather, snow and frost","Weather, snow and frost",__log1p_sse2,36,0.180216,0.024185,0.018051,0.028571
+rect,Erosion and sediment,Wave-1 continuity,__memset_sse2_unaligned_erms,35,0.175210,0.023513,0.000000,0.038108
+rect,Erosion and sediment,Erosion operands,__GI___exp,33,0.165198,0.022170,0.016045,0.030385
+rect,D6 and soil,Other soil,continuous::distributed::soil::Column::close_footprint,33,0.165198,0.022170,0.016045,0.030252
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::winter::Snow::step,32,0.160192,0.021498,0.007596,0.031932
+rect,Output and compression,Output and compression,_int_free,31,0.155186,0.020826,0.010128,0.026890
+rect,Erosion and sediment,Wave-1 continuity,__memcpy_sse2_unaligned_erms,31,0.155186,0.020826,0.000000,0.028571
+rect,"Weather, snow and frost","Weather, snow and frost",__ieee754_log_avx,29,0.145174,0.019482,0.016807,0.025321
+rect,Other and unresolved,Other and unresolved,"alloc::collections::vec_deque::VecDeque<T,A>::append",29,0.145174,0.019482,0.018487,0.020257
+rect,Other and unresolved,Other and unresolved,__GI___libc_realloc,28,0.140168,0.018811,0.002006,0.060770
+rect,Other and unresolved,Other and unresolved,__GI___libc_malloc,28,0.140168,0.018811,0.008403,0.045577
+rect,"Weather, snow and frost","Weather, snow and frost",__ieee754_pow_sse2,28,0.140168,0.018811,0.013445,0.026074
+rect,Other and unresolved,Other and unresolved,_int_free,28,0.140168,0.018811,0.012034,0.035449
+rect,D6 and soil,Other drainage sweep,__memcpy_sse2_unaligned_erms,28,0.140168,0.018811,0.000000,0.031932
+rect,"Weather, snow and frost","Weather, snow and frost",__expm1_sse2,27,0.135162,0.018139,0.013445,0.025321
+rect,Erosion and sediment,Other erosion,continuous::erosion::adjustments::erosion_consolidation_baselines,27,0.135162,0.018139,0.011765,0.026074
+rect,Erosion and sediment,Erosion operands,do_sin,26,0.130156,0.017467,0.007596,0.021848
+rect,Output and compression,Output and compression,alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle,26,0.130156,0.017467,0.012034,0.020257
+rect,Output and compression,Output and compression,snap::compress::Encoder::compress,26,0.130156,0.017467,0.016045,0.020257
+rect,Output and compression,Output and compression,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter::SpecFromIter<T,I>>::from_iter",25,0.125150,0.016795,0.012660,0.018487
+rect,Erosion and sediment,Other erosion,log_inline,24,0.120144,0.016123,0.015126,0.017725
+rect,Erosion and sediment,Other erosion,_int_free,24,0.120144,0.016123,0.015192,0.016807
+rect,Erosion and sediment,Erosion operands,asdouble,24,0.120144,0.016123,0.014040,0.020257
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::State::inventory,23,0.115138,0.015452,0.010028,0.022789
+rect,Erosion and sediment,Erosion operands,__atan_avx,23,0.115138,0.015452,0.010128,0.020168
+rect,D6 and soil,Other drainage sweep,__memset_sse2_unaligned_erms,23,0.115138,0.015452,0.000000,0.028080
+rect,Erosion and sediment,Other erosion,__memset_sse2_unaligned_erms,23,0.115138,0.015452,0.000000,0.022062
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_rill_hydraulics,20,0.100120,0.013436,0.010028,0.020257
+rect,Erosion and sediment,Wave-1 continuity,__ieee754_pow_sse2,20,0.100120,0.013436,0.010028,0.016807
+rect,Other and unresolved,Other and unresolved,continuous::distributed::driver::stock,20,0.100120,0.013436,0.010084,0.018051
+rect,Erosion and sediment,Other erosion,__GI___libc_free,20,0.100120,0.013436,0.005064,0.022062
+rect,Erosion and sediment,Other erosion,__memcpy_sse2_unaligned_erms,20,0.100120,0.013436,0.000000,0.020168
+rect,Erosion and sediment,Other erosion,exp_inline,19,0.095114,0.012764,0.008403,0.016045
+rect,Output and compression,Output and compression,alloc::raw_vec::RawVecInner<A>::finish_grow::hdf86664af0d0e254,19,0.095114,0.012764,0.008023,0.018487
+rect,Other and unresolved,Other and unresolved,tcache_get_n,19,0.095114,0.012764,0.008403,0.016045
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_param_drivers,19,0.095114,0.012764,0.010128,0.016045
+rect,Other and unresolved,Other and unresolved,unlink_chunk,18,0.090108,0.012093,0.010028,0.015192
+rect,Erosion and sediment,Other erosion,__GI___exp,18,0.090108,0.012093,0.010028,0.015192
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut,K,V,alloc::collections::btree::node::marker::Leaf>,alloc::collections::btree::node::marker::Edge>::insert_recursing",18,0.090108,0.012093,0.008403,0.020257
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::conductivity,18,0.090108,0.012093,0.011765,0.012660
+rect,Erosion and sediment,Wave-1 continuity,unlink_chunk,17,0.085102,0.011421,0.010084,0.014040
+rect,Erosion and sediment,Other erosion,__GI___libc_malloc,17,0.085102,0.011421,0.002532,0.016045
+rect,Erosion and sediment,Wave-1 continuity,tcache_get_n,16,0.080096,0.010749,0.006017,0.015126
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::remove::<impl alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut,K,V,alloc::collections::btree::node::marker::Leaf>,alloc::collections::btree::node::marker::KV>>::remove_leaf_kv",16,0.080096,0.010749,0.005042,0.017725
+rect,Erosion and sediment,Other erosion,continuous::erosion::enrichment::erosion_surface_soil_ssa,16,0.080096,0.010749,0.008023,0.012660
+rect,Output and compression,Output and compression,simd_adler32::imp::sse2::imp::update,16,0.080096,0.010749,0.005064,0.013445
+rect,"Weather, snow and frost","Weather, snow and frost",_int_free,16,0.080096,0.010749,0.005064,0.014040
+rect,Erosion and sediment,Wave-1 continuity,__GI___libc_malloc,16,0.080096,0.010749,0.000000,0.018051
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::distributed_quantum,15,0.075090,0.010077,0.006723,0.012660
+rect,Other and unresolved,Other and unresolved,__GI___libc_free,15,0.075090,0.010077,0.008403,0.012034
+rect,Other and unresolved,Other and unresolved,_int_realloc,15,0.075090,0.010077,0.003361,0.027853
+rect,Other and unresolved,Other and unresolved,malloc_consolidate,15,0.075090,0.010077,0.005042,0.022789
+rect,D6 and soil,Other soil,continuous::distributed::soil::Column::settle_batch,15,0.075090,0.010077,0.010028,0.010128
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_effective_particle,15,0.075090,0.010077,0.005064,0.012034
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::enrichment::Wave1EnrichmentState::terminal,14,0.070084,0.009405,0.006723,0.014040
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_falvel,14,0.070084,0.009405,0.006723,0.012660
+rect,D6 and soil,Other soil,continuous::distributed::soil::Column::daily_parameters,14,0.070084,0.009405,0.004011,0.022789
+rect,Output and compression,Output and compression,parquet::column::writer::min_max::min_max_f64,14,0.070084,0.009405,0.007596,0.012034
+rect,Erosion and sediment,Other erosion,continuous::erosion::factors,13,0.065078,0.008733,0.007596,0.010028
+rect,Output and compression,Output and compression,continuous::parquet::Hill::plane,13,0.065078,0.008733,0.007596,0.010028
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_detinr,13,0.065078,0.008733,0.005042,0.012660
+rect,Other and unresolved,Other and unresolved,continuous::hourly::check_total,13,0.065078,0.008733,0.004011,0.012660
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_interrill_delivery,13,0.065078,0.008733,0.006017,0.012660
+rect,Erosion and sediment,Wave-1 continuity,__pow,13,0.065078,0.008733,0.007596,0.010084
+rect,Output and compression,Output and compression,unlink_chunk,13,0.065078,0.008733,0.000000,0.013445
+rect,Other and unresolved,Other and unresolved,__ieee754_exp_avx,12,0.060072,0.008062,0.006017,0.012660
+rect,"Weather, snow and frost","Weather, snow and frost",__ieee754_acos_sse2,12,0.060072,0.008062,0.006723,0.010028
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::publish_layers,12,0.060072,0.008062,0.002006,0.011765
+rect,"Weather, snow and frost","Weather, snow and frost",__GI___libc_malloc,12,0.060072,0.008062,0.006723,0.010028
+rect,Other and unresolved,Other and unresolved,"<alloc::collections::vec_deque::VecDeque<T,A> as core::iter::traits::collect::Extend<&T>>::extend",12,0.060072,0.008062,0.000000,0.014040
+rect,Erosion and sediment,Erosion operands,core::array::drain::drain_array_with,11,0.055066,0.007390,0.006723,0.008023
+rect,"Weather, snow and frost","Weather, snow and frost",__pow,11,0.055066,0.007390,0.003361,0.012660
+rect,Erosion and sediment,Wave-1 continuity,asdouble,11,0.055066,0.007390,0.005042,0.010128
+rect,Other and unresolved,Other and unresolved,continuous::d6::Line::advance_day,11,0.055066,0.007390,0.003361,0.012660
+rect,Other and unresolved,Other and unresolved,continuous::distributed::uptake::evaporation,11,0.055066,0.007390,0.005064,0.010028
+rect,Output and compression,Output and compression,continuous::parquet::EventProfile::add,11,0.055066,0.007390,0.004011,0.011765
+rect,Other and unresolved,Other and unresolved,__expf_sse2,11,0.055066,0.007390,0.006017,0.008403
+rect,Output and compression,Output and compression,"hashbrown::raw::RawTable<T,A>::reserve_rehash",11,0.055066,0.007390,0.005064,0.010028
+rect,D6 and soil,Other soil,round,11,0.055066,0.007390,0.005042,0.010028
+rect,Other and unresolved,Other and unresolved,continuous::audit::Ledger::plane,11,0.055066,0.007390,0.002532,0.010028
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::map::entry::VacantEntry<K,V,A>::insert_entry",11,0.055066,0.007390,0.000000,0.012034
+rect,D6 and soil,Other soil,__signArctan,10,0.050060,0.006718,0.002006,0.011765
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::remove::<impl alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut,K,V,alloc::collections::btree::node::marker::LeafOrInternal>,alloc::collections::btree::node::marker::KV>>::remove_kv_tracking",10,0.050060,0.006718,0.000000,0.012660
+rect,Output and compression,Output and compression,_RNvCsiGVaDesi5rv_7___rustc13___rdl_realloc,10,0.050060,0.006718,0.005042,0.008023
+rect,Other and unresolved,Other and unresolved,"<core::iter::adapters::map::Map<I,F> as core::iter::traits::iterator::Iterator>::fold",10,0.050060,0.006718,0.003361,0.010028
+rect,Erosion and sediment,Erosion operands,asuint64,10,0.050060,0.006718,0.002532,0.011765
+rect,Erosion and sediment,Other erosion,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter",10,0.050060,0.006718,0.002532,0.011765
+rect,Output and compression,Output and compression,_int_realloc,10,0.050060,0.006718,0.000000,0.010084
+rect,Erosion and sediment,Other erosion,malloc_consolidate,10,0.050060,0.006718,0.000000,0.011765
+rect,Other and unresolved,Other and unresolved,continuous::hourly::Flow::peak,9,0.045054,0.006046,0.002006,0.012660
+rect,Strip intake and retention,Strip intake and retention,__log1p_sse2,9,0.045054,0.006046,0.002532,0.010028
+rect,Erosion and sediment,Other erosion,unlink_chunk,9,0.045054,0.006046,0.005042,0.008023
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::pass_state,9,0.045054,0.006046,0.004011,0.007596
+rect,"Weather, snow and frost","Weather, snow and frost",do_cos,9,0.045054,0.006046,0.001681,0.010128
+rect,"Weather, snow and frost","Weather, snow and frost",asdouble,9,0.045054,0.006046,0.002006,0.010128
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::ingress,9,0.045054,0.006046,0.005042,0.007596
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::record_departure,9,0.045054,0.006046,0.002532,0.008403
+rect,Output and compression,Output and compression,parquet::encodings::rle::RleEncoder::put_batch,9,0.045054,0.006046,0.001681,0.012660
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_erod_interval,9,0.045054,0.006046,0.003361,0.010128
+rect,Erosion and sediment,Other erosion,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter::SpecFromIter<T,I>>::from_iter",9,0.045054,0.006046,0.005042,0.008023
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::begin_day,9,0.045054,0.006046,0.002532,0.010084
+rect,Other and unresolved,Other and unresolved,_int_free_maybe_consolidate,8,0.040048,0.005374,0.000000,0.010028
+rect,"Weather, snow and frost","Weather, snow and frost",asuint64,8,0.040048,0.005374,0.001681,0.008023
+rect,D6 and soil,Other soil,libc_feholdsetround_sse_ctx,8,0.040048,0.005374,0.003361,0.008023
+rect,Erosion and sediment,Wave-1 continuity,tcache_put,8,0.040048,0.005374,0.003361,0.008023
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::State::stocks,8,0.040048,0.005374,0.002532,0.006723
+rect,Erosion and sediment,Other erosion,do_sin,8,0.040048,0.005374,0.002532,0.008403
+rect,Erosion and sediment,Other erosion,__libc_calloc,8,0.040048,0.005374,0.002532,0.008403
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::map::entry::OccupiedEntry<K,V,A>::remove_kv",8,0.040048,0.005374,0.000000,0.010084
+rect,Output and compression,Output and compression,malloc_consolidate,8,0.040048,0.005374,0.000000,0.013445
+rect,Other and unresolved,Other and unresolved,continuous::precipitation::EventState::receive,7,0.035042,0.004703,0.003361,0.007596
+rect,Other and unresolved,Other and unresolved,exp2_inline,7,0.035042,0.004703,0.002006,0.010128
+rect,Other and unresolved,Other and unresolved,continuous::distributed::tillage::SoilState::advance,7,0.035042,0.004703,0.001681,0.010128
+rect,Other and unresolved,Other and unresolved,log2_inline,7,0.035042,0.004703,0.001681,0.010128
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_transport_coefficients,7,0.035042,0.004703,0.001681,0.010128
+rect,Other and unresolved,Other and unresolved,_int_free_create_chunk,7,0.035042,0.004703,0.000000,0.015192
+rect,"Weather, snow and frost","Weather, snow and frost","alloc::raw_vec::RawVec<T,A>::grow_one",7,0.035042,0.004703,0.002006,0.008403
+rect,Erosion and sediment,Erosion operands,__log,7,0.035042,0.004703,0.001681,0.010028
+rect,"Weather, snow and frost","Weather, snow and frost",tcache_get_n,7,0.035042,0.004703,0.002532,0.008023
+rect,Erosion and sediment,Other erosion,__pow,7,0.035042,0.004703,0.002532,0.008023
+rect,Erosion and sediment,Wave-1 continuity,"<alloc::vec::Vec<T,A> as core::clone::Clone>::clone",7,0.035042,0.004703,0.002532,0.006017
+rect,Erosion and sediment,Erosion operands,__signArctan,7,0.035042,0.004703,0.004011,0.005064
+rect,Erosion and sediment,Other erosion,__ieee754_pow_sse2,7,0.035042,0.004703,0.002532,0.006017
+rect,Erosion and sediment,Wave-1 continuity,heap_for_ptr,7,0.035042,0.004703,0.002532,0.008023
+rect,Other and unresolved,Other and unresolved,continuous::perennial::Perennial::step,7,0.035042,0.004703,0.002532,0.006017
+rect,Other and unresolved,Other and unresolved,continuous::distributed::interception::remaining,7,0.035042,0.004703,0.000000,0.006723
+rect,Erosion and sediment,Other erosion,tcache_get_n,7,0.035042,0.004703,0.000000,0.008023
+rect,"Weather, snow and frost","Weather, snow and frost","<core::iter::adapters::filter::Filter<I,P> as core::iter::traits::iterator::Iterator>::next::h92c3e5da16c8463c",6,0.030036,0.004031,0.000000,0.006723
+rect,Other and unresolved,Other and unresolved,checked_request2size,6,0.030036,0.004031,0.000000,0.008023
+rect,Erosion and sediment,Other erosion,<continuous::erosion::Boundary as core::clone::Clone>::clone,6,0.030036,0.004031,0.002006,0.007596
+rect,Other and unresolved,Other and unresolved,core::array::drain::drain_array_with,6,0.030036,0.004031,0.001681,0.006017
+rect,Other and unresolved,Other and unresolved,continuous::plant::ResidueCover::cover,6,0.030036,0.004031,0.002006,0.006723
+rect,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc18___rdl_alloc_zeroed,6,0.030036,0.004031,0.003361,0.005064
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::map::IntoIter<K,V,A>::dying_next::h1a7e2c48425a2628",6,0.030036,0.004031,0.003361,0.005064
+rect,Other and unresolved,Other and unresolved,"<core::iter::adapters::map::Map<I,F> as core::iter::traits::iterator::Iterator>::try_fold",6,0.030036,0.004031,0.001681,0.006017
+rect,Other and unresolved,Other and unresolved,_int_free_merge_chunk,6,0.030036,0.004031,0.001681,0.007596
+rect,Other and unresolved,Other and unresolved,__libc_calloc,6,0.030036,0.004031,0.001681,0.010128
+rect,Erosion and sediment,Other erosion,_int_free_maybe_consolidate,6,0.030036,0.004031,0.000000,0.008403
+rect,Output and compression,Output and compression,_int_free_merge_chunk,6,0.030036,0.004031,0.000000,0.010028
+rect,Output and compression,Output and compression,__GI___libc_free,6,0.030036,0.004031,0.000000,0.006017
+rect,"Weather, snow and frost","Weather, snow and frost",__GI___libc_free,6,0.030036,0.004031,0.000000,0.008023
+rect,Output and compression,Output and compression,continuous::parquet::Profile::new,6,0.030036,0.004031,0.000000,0.008403
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::Chain::completed,5,0.025030,0.003359,0.001681,0.007596
+rect,Output and compression,Output and compression,__GI___libc_malloc,5,0.025030,0.003359,0.001681,0.006017
+rect,Erosion and sediment,Wave-1 continuity,_int_free_create_chunk,5,0.025030,0.003359,0.002006,0.005042
+rect,Erosion and sediment,Erosion operands,libc_feholdsetround_sse_ctx,5,0.025030,0.003359,0.002006,0.005064
+rect,Other and unresolved,Other and unresolved,__powf_sse2,5,0.025030,0.003359,0.001681,0.005064
+rect,Output and compression,Output and compression,parquet::arrow::arrow_writer::levels::LevelInfoBuilder::write::h64b06685f2f00ada,5,0.025030,0.003359,0.000000,0.010128
+rect,Output and compression,Output and compression,parquet::column::writer::min_max::min_max_i32,5,0.025030,0.003359,0.001681,0.005064
+rect,Output and compression,Output and compression,continuous::parquet::projection::Projection::push,5,0.025030,0.003359,0.002532,0.004011
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::Physics::new,5,0.025030,0.003359,0.002006,0.005042
+rect,Erosion and sediment,Other erosion,__GI___libc_realloc,5,0.025030,0.003359,0.000000,0.006017
+rect,Erosion and sediment,Other erosion,"<alloc::collections::btree::map::BTreeMap<K,V,A> as core::ops::drop::Drop>::drop",5,0.025030,0.003359,0.000000,0.006017
+rect,Erosion and sediment,Other erosion,core::array::drain::drain_array_with,5,0.025030,0.003359,0.000000,0.005042
+rect,Erosion and sediment,Wave-1 continuity,get_max_fast,5,0.025030,0.003359,0.000000,0.005042
+rect,Erosion and sediment,Erosion operands,top12,5,0.025030,0.003359,0.000000,0.005042
+rect,Output and compression,Output and compression,miniz_oxide::deflate::core::HuffmanOxide::optimize_table,4,0.020024,0.002687,0.000000,0.005064
+rect,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::timed::distributed::Link>::hd763faf3cd7f056d,4,0.020024,0.002687,0.000000,0.006017
+rect,Erosion and sediment,Erosion operands,__pow_finite@GLIBC_2.15@plt,4,0.020024,0.002687,0.000000,0.005064
+rect,Other and unresolved,Other and unresolved,heap_for_ptr,4,0.020024,0.002687,0.001681,0.005064
+rect,D6 and soil,Other soil,continuous::distributed::soil::Column::withdraw_tile::h46eeda5f2cad85a5,4,0.020024,0.002687,0.000000,0.005064
+rect,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::HourlyChain>,4,0.020024,0.002687,0.001681,0.005064
+rect,Other and unresolved,Other and unresolved,continuous::furrow::Recession::advance,4,0.020024,0.002687,0.000000,0.007596
+rect,Erosion and sediment,Erosion operands,__sin_avx,4,0.020024,0.002687,0.002006,0.003361
+rect,Other and unresolved,Other and unresolved,tcache_put,4,0.020024,0.002687,0.000000,0.007596
+rect,Other and unresolved,Other and unresolved,musable,4,0.020024,0.002687,0.000000,0.010128
+rect,Output and compression,Output and compression,continuous::hbp::Record::duration,4,0.020024,0.002687,0.000000,0.007596
+rect,"Weather, snow and frost","Weather, snow and frost",top12,4,0.020024,0.002687,0.002006,0.003361
+rect,Erosion and sediment,Other erosion,_int_free_merge_chunk,4,0.020024,0.002687,0.001681,0.005064
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_erod,4,0.020024,0.002687,0.000000,0.006017
+rect,Erosion and sediment,Erosion operands,__log1p_ifunc@plt,4,0.020024,0.002687,0.000000,0.005042
+rect,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<continuous::hourly::History>::h3edec783b69f5725,4,0.020024,0.002687,0.000000,0.006017
+rect,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc11___rdl_alloc,4,0.020024,0.002687,0.000000,0.008023
+rect,Output and compression,Output and compression,__memset_sse2_unaligned_erms,4,0.020024,0.002687,0.000000,0.004011
+rect,Other and unresolved,Other and unresolved,__GI___exp,4,0.020024,0.002687,0.000000,0.005042
+rect,Other and unresolved,Other and unresolved,exp_inline,4,0.020024,0.002687,0.000000,0.008023
+rect,Output and compression,Output and compression,parquet::util::bit_pack::pack64::pack,4,0.020024,0.002687,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,_int_free_create_chunk,4,0.020024,0.002687,0.000000,0.004011
+rect,Erosion and sediment,Erosion operands,__exp_finite@GLIBC_2.15@plt,4,0.020024,0.002687,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,asdouble,4,0.020024,0.002687,0.000000,0.005042
+rect,Other and unresolved,Other and unresolved,continuous::forcing::<impl continuous::Transfer>::disaggregate,4,0.020024,0.002687,0.000000,0.005042
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::snow_radiation::Radiation::day,4,0.020024,0.002687,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,asuint64,3,0.015018,0.002015,0.001681,0.002532
+rect,Erosion and sediment,Erosion operands,__w_log1p,3,0.015018,0.002015,0.000000,0.005064
+rect,Erosion and sediment,Wave-1 continuity,_int_free_maybe_consolidate,3,0.015018,0.002015,0.001681,0.002532
+rect,Erosion and sediment,Wave-1 continuity,_int_free_merge_chunk,3,0.015018,0.002015,0.000000,0.004011
+rect,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc13___rdl_dealloc,3,0.015018,0.002015,0.000000,0.005064
+rect,Other and unresolved,Other and unresolved,log_inline,3,0.015018,0.002015,0.001681,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",__w_log1p,3,0.015018,0.002015,0.000000,0.003361
+rect,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc12___rust_alloc,3,0.015018,0.002015,0.000000,0.003361
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::Link::append,3,0.015018,0.002015,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,continuous::erosion::adjustments::resolve_erosion_frost_regime,3,0.015018,0.002015,0.000000,0.003361
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut,K,V,alloc::collections::btree::node::marker::Leaf>,alloc::collections::btree::node::marker::KV>::split",3,0.015018,0.002015,0.001681,0.002532
+rect,Other and unresolved,Other and unresolved,"core::result::Result<T,E>::map_err",3,0.015018,0.002015,0.001681,0.002532
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::State::receive,3,0.015018,0.002015,0.000000,0.003361
+rect,"Weather, snow and frost","Weather, snow and frost",__sin_avx,3,0.015018,0.002015,0.001681,0.002532
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::enrichment::Wave1EnrichmentState::blend,3,0.015018,0.002015,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,log2_inline,3,0.015018,0.002015,0.000000,0.004011
+rect,Erosion and sediment,Erosion operands,top16,3,0.015018,0.002015,0.001681,0.002532
+rect,Other and unresolved,Other and unresolved,continuous::Transfer::post_hourly,3,0.015018,0.002015,0.000000,0.005064
+rect,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc14___rust_dealloc,3,0.015018,0.002015,0.000000,0.003361
+rect,"Weather, snow and frost","Weather, snow and frost",alloc::raw_vec::RawVecInner<A>::finish_grow::hdf86664af0d0e254,3,0.015018,0.002015,0.001681,0.002532
+rect,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::timed::Chain>,3,0.015018,0.002015,0.001681,0.002532
+rect,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc35___rust_no_alloc_shim_is_unstable_v2,3,0.015018,0.002015,0.000000,0.004011
+rect,Other and unresolved,Other and unresolved,interchange::Date::new,3,0.015018,0.002015,0.000000,0.005064
+rect,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc13___rdl_dealloc,3,0.015018,0.002015,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,heap_for_ptr,3,0.015018,0.002015,0.000000,0.003361
+rect,"Weather, snow and frost","Weather, snow and frost",__memcpy_sse2_unaligned_erms,3,0.015018,0.002015,0.000000,0.003361
+rect,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc12___rust_alloc,3,0.015018,0.002015,0.000000,0.004011
+rect,Other and unresolved,Other and unresolved,core::array::_$LT$impl$u20$core..default..Default$u20$for$u20$$u5b$T$u3b$$u20$24$u5d$$GT$::default::ha1ca3b0bbd6dbd1c,3,0.015018,0.002015,0.000000,0.003361
+rect,Other and unresolved,Other and unresolved,continuous::perennial::TemperatureHistory::observe,3,0.015018,0.002015,0.000000,0.006017
+rect,Erosion and sediment,Other erosion,_int_realloc,3,0.015018,0.002015,0.000000,0.004011
+rect,Output and compression,Output and compression,musable,3,0.015018,0.002015,0.000000,0.006017
+rect,Erosion and sediment,Wave-1 continuity,continuous::erosion::erosion_continuity::wave1_rewrite_inter_ofe_coefficients,3,0.015018,0.002015,0.000000,0.003361
+rect,Other and unresolved,Other and unresolved,continuous::plant::ResidueCover::decay,3,0.015018,0.002015,0.000000,0.005042
+rect,Erosion and sediment,Other erosion,alloc::raw_vec::RawVecInner<A>::finish_grow::hdf86664af0d0e254,3,0.015018,0.002015,0.000000,0.005042
+rect,Other and unresolved,Other and unresolved,"alloc::vec::Vec<T,A>::retain_mut",3,0.015018,0.002015,0.000000,0.005042
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::node::BalancingContext<K,V>::bulk_steal_right",3,0.015018,0.002015,0.000000,0.005042
+rect,"Weather, snow and frost","Weather, snow and frost",core::num::dec2flt::<impl core::str::traits::FromStr for f64>::from_str,2,0.010012,0.001344,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle,2,0.010012,0.001344,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,wepp_forest_climate::build_with_iclig,2,0.010012,0.001344,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::temperature::profile::{{closure}}::h7aa5938deb082964,2,0.010012,0.001344,0.000000,0.002532
+rect,Erosion and sediment,Wave-1 continuity,checked_request2size,2,0.010012,0.001344,0.000000,0.002532
+rect,Erosion and sediment,Wave-1 continuity,__pow_finite@GLIBC_2.15@plt,2,0.010012,0.001344,0.000000,0.005064
+rect,Other and unresolved,Other and unresolved,continuous::precipitation::weather,2,0.010012,0.001344,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::winter::Heat::day,2,0.010012,0.001344,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::winter::Snow::receive,2,0.010012,0.001344,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<continuous::Daily>::he21c9df9557d1372,2,0.010012,0.001344,0.000000,0.005064
+rect,Other and unresolved,Other and unresolved,asuint64,2,0.010012,0.001344,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<continuous::distributed::driver::simulate<&mut dyn std::io::Write>::{{closure}}::{{closure}}<i16>>::h92daed34fe936ed0,2,0.010012,0.001344,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,<core::slice::iter::Iter<T> as core::iter::traits::iterator::Iterator>::any,2,0.010012,0.001344,0.000000,0.002532
+rect,Erosion and sediment,Other erosion,core::ptr::drop_in_place<continuous::erosion::timed::Exchange>,2,0.010012,0.001344,0.000000,0.002532
+rect,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc35___rust_no_alloc_shim_is_unstable_v2,2,0.010012,0.001344,0.000000,0.005064
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::<impl continuous::erosion::timed::Chain>::prepare,2,0.010012,0.001344,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,"<alloc::vec::Vec<T> as alloc::vec::spec_from_iter::SpecFromIter<T,I>>::from_iter",2,0.010012,0.001344,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,wepp_forest_climate::relative_shape,2,0.010012,0.001344,0.000000,0.005064
+rect,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc11___rdl_alloc,2,0.010012,0.001344,0.000000,0.002532
+rect,Output and compression,Output and compression,tcache_get_n,2,0.010012,0.001344,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,"<alloc::vec::into_iter::IntoIter<T,A> as core::ops::drop::Drop>::drop",2,0.010012,0.001344,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,"alloc::vec::Vec<T,A>::push_mut",2,0.010012,0.001344,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",top16,2,0.010012,0.001344,0.000000,0.002532
+rect,Output and compression,Output and compression,parquet::arrow::arrow_writer::levels::LevelInfoBuilder::visit_leaves,2,0.010012,0.001344,0.000000,0.002532
+rect,Output and compression,Output and compression,chrono::naive::date::NaiveDate::from_ymd_opt,2,0.010012,0.001344,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",__GI___libc_realloc,2,0.010012,0.001344,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",heap_for_ptr,2,0.010012,0.001344,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",__log1p_ifunc@plt,2,0.010012,0.001344,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",__exp_finite@GLIBC_2.15@plt,2,0.010012,0.001344,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",__tan_avx,2,0.010012,0.001344,0.000000,0.002006
+rect,Output and compression,Output and compression,continuous::parquet::Hill::completed,2,0.010012,0.001344,0.000000,0.004011
+rect,Output and compression,Output and compression,continuous::parquet::batch::simulate_job,2,0.010012,0.001344,0.000000,0.004011
+rect,Output and compression,Output and compression,continuous::parquet::Hill::pass,2,0.010012,0.001344,0.000000,0.002006
+rect,Erosion and sediment,Wave-1 continuity,arena_for_chunk,2,0.010012,0.001344,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,alloc_perturb,2,0.010012,0.001344,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,tcache_put,2,0.010012,0.001344,0.000000,0.002006
+rect,Output and compression,Output and compression,interchange::annual::Balance::close,2,0.010012,0.001344,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,__powf_sse2,2,0.010012,0.001344,0.000000,0.002006
+rect,Other and unresolved,Other and unresolved,"alloc::raw_vec::RawVec<T,A>::grow_one",2,0.010012,0.001344,0.000000,0.004011
+rect,Erosion and sediment,Other erosion,core::ptr::drop_in_place<alloc::vec::Vec<continuous::erosion::timed::Crossing>>,2,0.010012,0.001344,0.000000,0.002006
+rect,Erosion and sediment,Other erosion,ceil,2,0.010012,0.001344,0.000000,0.002006
+rect,Output and compression,Output and compression,chrono::naive::date::NaiveDate::signed_duration_since,2,0.010012,0.001344,0.000000,0.003361
+rect,Output and compression,Output and compression,arena_for_chunk,2,0.010012,0.001344,0.000000,0.003361
+rect,Output and compression,Output and compression,_int_free_create_chunk,2,0.010012,0.001344,0.000000,0.003361
+rect,Erosion and sediment,Wave-1 continuity,alloc_perturb,2,0.010012,0.001344,0.000000,0.003361
+rect,Output and compression,Output and compression,parquet::column::writer::GenericColumnWriter<E>::write_mini_batch,2,0.010012,0.001344,0.000000,0.003361
+rect,Erosion and sediment,Wave-1 continuity,core::ptr::drop_in_place<continuous::erosion::erosion_continuity::DirectWave1ContinuityInputs>,2,0.010012,0.001344,0.000000,0.003361
+rect,Output and compression,Output and compression,continuous::parquet::batch::Monitor::check,2,0.010012,0.001344,0.000000,0.003361
+rect,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc14___rust_dealloc,2,0.010012,0.001344,0.000000,0.003361
+rect,Other and unresolved,Other and unresolved,elf_machine_rela_relative,1,0.005006,0.000672,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,<core::str::pattern::CharSearcher as core::str::pattern::Searcher>::next_match,1,0.005006,0.000672,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,continuous::hourly::Partition::finish,1,0.005006,0.000672,0.000000,0.002532
+rect,Output and compression,Output and compression,chrono::naive::date::NaiveDate::from_yo_opt,1,0.005006,0.000672,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,alloc_perturb,1,0.005006,0.000672,0.000000,0.002532
+rect,Output and compression,Output and compression,continuous::parquet::Hill::outlet,1,0.005006,0.000672,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",__log,1,0.005006,0.000672,0.000000,0.002532
+rect,Output and compression,Output and compression,<arrow_array::array::primitive_array::PrimitiveArray<T> as arrow_array::array::Array>::len,1,0.005006,0.000672,0.000000,0.002532
+rect,Erosion and sediment,Wave-1 continuity,core::ptr::drop_in_place<continuous::erosion::erosion_continuity::Wave1RouteGrid>,1,0.005006,0.000672,0.000000,0.002532
+rect,Erosion and sediment,Other erosion,libc_feholdsetround_sse_ctx,1,0.005006,0.000672,0.000000,0.002532
+rect,Output and compression,Output and compression,<flate2::mem::Compress as flate2::zio::Ops>::run_vec,1,0.005006,0.000672,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,__exp_finite@GLIBC_2.15@plt,1,0.005006,0.000672,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,core::ptr::drop_in_place$LT$wepp_forest_rs..continuous..hourly..connected..route$LT$wepp_forest_rs..continuous..driver..simulate$LT$$RF$mut$u20$dyn$u20$std..io..Write$GT$..$u7b$$u7b$closure$u7d$$u7d$..$u7b$$u7b$closure$u7d$$u7d$..$u7b$$u7b$closure$u7d$$u7d$$GT$..$u7b$$u7b$closure$u7d$$u7d$$GT$::h7cb132f9dc491976,1,0.005006,0.000672,0.000000,0.002532
+rect,Erosion and sediment,Other erosion,heap_max_size,1,0.005006,0.000672,0.000000,0.002532
+rect,Output and compression,Output and compression,continuous::parquet::Buffer::push,1,0.005006,0.000672,0.000000,0.002532
+rect,Erosion and sediment,Other erosion,top12,1,0.005006,0.000672,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,top12,1,0.005006,0.000672,0.000000,0.002532
+rect,Other and unresolved,Other and unresolved,continuous::plant::Plant::update,1,0.005006,0.000672,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::distributed::frost::Frost::thaw_front,1,0.005006,0.000672,0.000000,0.002532
+rect,Erosion and sediment,Wave-1 continuity,top12,1,0.005006,0.000672,0.000000,0.002532
+rect,Output and compression,Output and compression,parquet::util::bit_pack::pack64::pack_blocks,1,0.005006,0.000672,0.000000,0.002532
+rect,"Weather, snow and frost","Weather, snow and frost",core::slice::memchr::memchr_aligned,1,0.005006,0.000672,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",_RNvCsiGVaDesi5rv_7___rustc35___rust_no_alloc_shim_is_unstable_v2,1,0.005006,0.000672,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",_int_malloc,1,0.005006,0.000672,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",musable,1,0.005006,0.000672,0.000000,0.002006
+rect,Other and unresolved,Other and unresolved,sysmalloc,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Wave-1 continuity,__GI_memset,1,0.005006,0.000672,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",__pow_finite@GLIBC_2.15@plt,1,0.005006,0.000672,0.000000,0.002006
+rect,Other and unresolved,Other and unresolved,get_max_fast,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Other erosion,alloc::raw_vec::RawVecInner<A>::reserve::do_reserve_and_handle,1,0.005006,0.000672,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",roundf,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc13___rdl_dealloc,1,0.005006,0.000672,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",tcache_put,1,0.005006,0.000672,0.000000,0.002006
+rect,Output and compression,Output and compression,core::ptr::drop_in_place<continuous::hbp::Record>,1,0.005006,0.000672,0.000000,0.002006
+rect,Output and compression,Output and compression,core::array::drain::drain_array_with,1,0.005006,0.000672,0.000000,0.002006
+rect,Other and unresolved,Other and unresolved,cbrtf,1,0.005006,0.000672,0.000000,0.002006
+rect,Output and compression,Output and compression,interchange::annual::<impl interchange::Date>::physical,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Other erosion,musable,1,0.005006,0.000672,0.000000,0.002006
+rect,Other and unresolved,Other and unresolved,continuous::distributed::interception::allocate,1,0.005006,0.000672,0.000000,0.002006
+rect,Output and compression,Output and compression,parquet::util::bit_pack::pack16::pack,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Other erosion,alloc::alloc::exchange_malloc,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Wave-1 continuity,heap_max_size,1,0.005006,0.000672,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",do_sin,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Erosion operands,do_cos,1,0.005006,0.000672,0.000000,0.002006
+rect,Other and unresolved,Other and unresolved,alloc::vec::from_elem,1,0.005006,0.000672,0.000000,0.002006
+rect,Other and unresolved,Other and unresolved,asuint,1,0.005006,0.000672,0.000000,0.002006
+rect,"Weather, snow and frost","Weather, snow and frost",arena_for_chunk,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Other erosion,arena_for_chunk,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Other erosion,"alloc::collections::btree::node::BalancingContext<K,V>::do_merge",1,0.005006,0.000672,0.000000,0.002006
+rect,Output and compression,Output and compression,<alloc::sync::Arc<dyn arrow_array::array::Array> as arrow_array::array::Array>::data_type,1,0.005006,0.000672,0.000000,0.002006
+rect,Output and compression,Output and compression,interchange::annual::Balance::observe,1,0.005006,0.000672,0.000000,0.002006
+rect,Erosion and sediment,Erosion operands,continuous::erosion::operands::erosion_sheart,1,0.005006,0.000672,0.000000,0.002006
+rect,Output and compression,Output and compression,parquet::util::bit_util::BitWriter::put_batch,1,0.005006,0.000672,0.000000,0.002006
+rect,Output and compression,Output and compression,<toml::de::deserializer::value::ValueDeserializer as serde_core::de::Deserializer>::deserialize_struct,1,0.005006,0.000672,0.000000,0.001681
+rect,"Weather, snow and frost","Weather, snow and frost",core::num::dec2flt::parse::parse_number,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,std::sys::fs::unix::try_statx,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,wepp_forest_input_contract::parsers::management::parse_management_from_str,1,0.005006,0.000672,0.000000,0.001681
+rect,"Weather, snow and frost","Weather, snow and frost",continuous::temperature::profile,1,0.005006,0.000672,0.000000,0.001681
+rect,Erosion and sediment,Other erosion,continuous::erosion::timed::distributed::transfer,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc35___rust_no_alloc_shim_is_unstable_v2,1,0.005006,0.000672,0.000000,0.001681
+rect,D6 and soil,Other soil,__expf_sse2,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,_int_free_maybe_consolidate,1,0.005006,0.000672,0.000000,0.001681
+rect,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc19___rust_alloc_zeroed,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,continuous::hourly::complete,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,arena_for_chunk,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc11___rdl_alloc,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,parquet::column::writer::encoder::ColumnValueEncoderImpl<T>::write_slice::h669fa1fd96ad5f47,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,_RNvCsiGVaDesi5rv_7___rustc13___rdl_dealloc,1,0.005006,0.000672,0.000000,0.001681
+rect,"Weather, snow and frost","Weather, snow and frost",reduce_sincos,1,0.005006,0.000672,0.000000,0.001681
+rect,Erosion and sediment,Other erosion,__sin_avx,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,core::ptr::drop_in_place<continuous::hourly::History>,1,0.005006,0.000672,0.000000,0.001681
+rect,Erosion and sediment,Wave-1 continuity,_RNvCsiGVaDesi5rv_7___rustc11___rdl_alloc,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,<T as core::any::Any>::type_id,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,_RNvCsiGVaDesi5rv_7___rustc14___rust_realloc,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,_RNvCsiGVaDesi5rv_7___rustc14___rust_dealloc,1,0.005006,0.000672,0.000000,0.001681
+rect,Erosion and sediment,Other erosion,asuint,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,asdouble,1,0.005006,0.000672,0.000000,0.001681
+rect,Erosion and sediment,Other erosion,checked_request2size,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,__pow,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,__GI_memcpy,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,alloc::raw_vec::RawVecInner<A>::finish_grow::hdf86664af0d0e254,1,0.005006,0.000672,0.000000,0.001681
+rect,Other and unresolved,Other and unresolved,sinf_poly,1,0.005006,0.000672,0.000000,0.001681
+rect,Erosion and sediment,Other erosion,_RNvCsiGVaDesi5rv_7___rustc18___rdl_alloc_zeroed,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,core::ptr::drop_in_place<parquet::arrow::arrow_writer::levels::ArrayLevels>,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,parquet::column::writer::GenericColumnWriter<E>::write_batch_internal,1,0.005006,0.000672,0.000000,0.001681
+rect,Output and compression,Output and compression,parquet::arrow::arrow_writer::ArrowColumnWriter::close,1,0.005006,0.000672,0.000000,0.001681
