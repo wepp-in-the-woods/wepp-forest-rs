@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review [adaptive ten-minute exchange](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/flow10.md) against hourly production and adaptive five minutes. Test whether brief five-minute refinement recovers the 350 storms without losing the runtime savings. Keep erosion hourly. | Check all five classes, internal redistribution and the 350 and 548 storms against the [adopted solver](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/adoption.md). The paired budget remains unmet. |
+| Independent | Trace the 2012 sediment class allocation on 549 in the [Blackwood study](docs/work-packages/20261231_wbt_variable_width_mofe/package.md). | Reproduce the failing transfer and check the supplying classes before qualification. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
 **Stop here** — Keep H2–H6, watershed runs and 4d on hold for operator review. G2 remains experimental.

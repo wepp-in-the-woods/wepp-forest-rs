@@ -61,14 +61,25 @@ continue downhill. Erosion and constituent transport follow the same
 water transfers. Untimed rain starts at midnight. The model rejects
 daily balance, irrigation and contour retry with this option.
 
-Each original OFE has one layered soil column. At each hour the columns
-receive actual infiltration and advance together in eight steps of 7.5
-minutes. Vertical drainage and downslope flow draw from the same liquid
+Each original OFE has one layered soil column. Equal-width hillslopes
+exchange infiltration with soil hourly, with eight 7.5-minute D6 steps.
+When OFE widths differ, the model can update available pore space
+every ten minutes across the whole hillslope. A rise in net liquid input
+on any OFE selects this hour and the next. A rise in direct runoff
+during a completed hour selects the next two hours. Both comparisons
+start from zero each day. The schedule resets at midnight.
+
+In those hours, D6 advances twice for five minutes per exchange. Other
+hours retain the hourly exchange. Connected surface routing stays at
+ten minutes throughout. Erosion, tile withdrawal and publication of
+soil return stay hourly. Widths in the slope file determine the schedule.
+
+Vertical drainage and downslope flow draw from the same liquid
 above ice-adjusted field capacity. The downslope rate uses the OFE slope
 and the layer's horizontal conductivity. Lateral water enters the next
 OFE by volume at overlapping depths. Water below a shallower receiver
-enters its bottom cell. At hour close the column determines how much
-water returned to the surface. The next OFE receives that volume at a
+enters its bottom cell. At hour close the column reports the total
+water returned to the surface during that hour. The next OFE receives that volume at a
 constant rate over the following hour. A return determined at midnight
 supplies the next date's first hour. Standard timed hourly routing uses
 the same return rule. With no soil frost front, heat from above can

@@ -2,7 +2,9 @@
 
 1 January 2027 · Blackwood Creek · 1980–2025 · Forest-RS `6c29f5d4` and experimental builds · [Interactive report](flow10.html) · [Work package](../../package.md)
 
-**Use adaptive ten minutes as the starting point for the next mapped trial.** It captured 94.28% of the 30-second reference deposition at about 2% more CPU than mapped production, which captured 77.10%. Adaptive five minutes captured 97.38% and tracked annual peak timing more closely. First test whether short periods at five minutes can recover the large storm differences on 350. Keep production unchanged while the timing and watershed cost remain under review.
+**Decision on 1 January 2027.** The [production closeout](closeout.md) adopts adaptive ten minutes for variable widths and hourly exchange for equal widths. It supersedes the proposed five-minute follow-up below.
+
+**Original trial recommendation.** Use adaptive ten minutes as the starting point for the next mapped trial. It captured 94.28% of the 30-second reference deposition at about 2% more CPU than mapped production, which captured 77.10%. Adaptive five minutes captured 97.38% and tracked annual peak timing more closely. First test whether short periods at five minutes can recover the large storm differences on 350. Keep production unchanged while the timing and watershed cost remain under review.
 
 ## Cost against rectangular hourly production
 

@@ -96,8 +96,11 @@ The positional converter writes standard hydrology and legacy snow explicitly.
 
 In D6, percolation and lateral flow compete for
 water in each soil layer. The next OFE receives lateral water at the
-corresponding depth, down to its own profile bottom. Regenerate older
-distributed passes from the start of the simulation. Changes in storage
+corresponding depth, down to its own profile bottom. Equal-width slopes
+exchange water with the soil hourly. When widths differ, rising net
+liquid input or rising direct runoff triggers ten-minute exchange
+across the slope, including one extra hour. Erosion stays hourly.
+Regenerate older distributed passes from the start of the simulation. Changes in storage
 can affect runoff months later. The [D6 study](work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html)
 shows the changes on individual hillslopes.
 
