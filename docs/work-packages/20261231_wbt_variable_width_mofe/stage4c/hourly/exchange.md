@@ -96,4 +96,6 @@ In the event tables, `water_steps`, `exchanges` and `soil_bins` are counts per h
 
 ## Next experiment
 
+The [D6 reuse study](reuse.md) completed these trials and extended the comparison to all ten 46-year histories.
+
 Keep the coupled runs as a reference. Profile the cost of rebuilding soil batches and synchronizing OFEs, then test reusing layer rates and overlap maps across exchanges and retaining hourly work when no surface water can enter. Check the wetting transition at 01:00 on 548, deposition on rectangular 548, peak hour on rectangular 350 and sustained runon on 581. Compare all six four-year histories before pricing a larger panel. Keep production, the H roadmap and watershed runs unchanged.
