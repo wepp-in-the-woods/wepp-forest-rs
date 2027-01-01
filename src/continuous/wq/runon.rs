@@ -160,7 +160,8 @@ impl Runon {
             return Err("unmatched water or dissolved crossing".into());
         }
         // Furrow tails and saturation return enter at the toe, outside
-        // the direct wave. Direct precedes return at a shared endpoint.
+        // the direct wave. Explicit steps finish before soil closure.
+        // Connected steps start after the previous hour's closure.
         for t in &history.furrow {
             if t.outlet > 0. {
                 d.outgoing.push(Packet {
@@ -185,8 +186,12 @@ impl Runon {
                 });
             }
         }
-        d.outgoing
-            .sort_by(|a, b| a.water.at_s.total_cmp(&b.water.at_s));
+        d.outgoing.sort_by(|a, b| {
+            a.water.at_s.total_cmp(&b.water.at_s).then_with(|| {
+                let later = |p: &Packet| (p.water.direct_m3 > 0.) == history.connected;
+                later(a).cmp(&later(b))
+            })
+        });
         Ok(d)
     }
 }
@@ -238,6 +243,49 @@ mod tests {
             },
             kg,
         }
+    }
+
+    #[test]
+    fn connected_return_precedes_new_direct_water_at_the_same_hour() {
+        use crate::continuous::wave::{Mixing, Strip};
+        let mut history = History {
+            connected: true,
+            area_m2: 1.,
+            ..Default::default()
+        };
+        history.returns_m3[0] = 0.06;
+        let dt = HOUR / crate::pass_day::PER_HOUR as f64;
+        let step = |history: &mut History, depth| {
+            history.steps.push(Step {
+                start: HOUR,
+                end: HOUR + dt,
+                dt,
+                rain_rate: 0.,
+                strips: &[Strip {
+                    spill: 0.,
+                    mobile: depth,
+                    out: depth,
+                }],
+                mixing: Some(&[Mixing::default()]),
+            })
+        };
+        step(&mut history, 0.01);
+        let mut packets = Runon::new(1).advance(&history, vec![]).unwrap().outgoing;
+        // D6 sends completed soil return before it routes the next interval.
+        history.intake = vec![
+            packet(HOUR, 0., 0.06, 0.).water,
+            packet(HOUR, 0.01, 0., 0.).water,
+        ];
+        history.returns_m3[0] = 0.;
+        history.steps = Default::default();
+        step(&mut history, 0.02);
+        for p in &mut packets {
+            p.kg = p.water.volume();
+        }
+        let mut receiver = Runon::new(1);
+        let delivery = receiver.advance(&history, packets).unwrap();
+        assert!((delivery.outgoing[0].kg - 0.02).abs() < f64::EPSILON);
+        assert!((receiver.stock() - 0.05).abs() < f64::EPSILON);
     }
 
     #[test]
