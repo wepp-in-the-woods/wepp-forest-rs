@@ -1,13 +1,16 @@
 # Campaign roadmap
 
-## WBT variable-width hillslopes
+## Synthetic hillslope hydrology and erosion
 
-**Branch** `feature/distributed-hillslope-hydrology` · [Stage reports and dependencies](docs/work-packages/20261231_wbt_variable_width_mofe/package.md)
+**Branch** `feature/distributed-hillslope-hydrology` · [Illustrative study](docs/work-packages/20270101_synthetic_hillslopes/package.md) · [Blackwood dependencies](docs/work-packages/20261231_wbt_variable_width_mofe/package.md)
 
-**Goal** — Determine whether mapped flow width improves flood and sediment response at practical watershed cost. Author one interactive HTML report per stage here in Forest-RS.
+**Goal** — Show how hillslope width, soil storage and land cover change runoff and sediment delivery in four accessible HTML reports.
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
+| Now | [I0 · Prepare the synthetic hillslopes and storms](docs/work-packages/20270101_synthetic_hillslopes/design.md). | Check geometry, rainfall, storage, timing and balances. Freeze the comparison cases. |
+| Parallel | Draft the [first worked example](docs/work-packages/20270101_synthetic_hillslopes/story.md) and its table equivalent. | Fresh readers check the structure, text, terms and accessibility. |
+| After I0 | Build I1 geometry, I2 soil return, I3 rock and forest, then I4 simplification. | Each report passes [independent review](docs/work-packages/20270101_synthetic_hillslopes/review.md) before the next stage. |
 | Independent | Trace the 2012 sediment class allocation on 549 in the [Blackwood study](docs/work-packages/20261231_wbt_variable_width_mofe/package.md). | Reproduce the failing transfer and check the supplying classes before qualification. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
