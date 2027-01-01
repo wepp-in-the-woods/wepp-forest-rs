@@ -16,6 +16,7 @@ Author one standalone interactive HTML report per stage in this Forest-RS packag
 | 4b · [Cedar Creek](stage4b/cedar.html) | Four full WBT histories, six width controls, 100 observed floods and the archived TOPAZ context. | Reviewed. Keep the [sediment and runtime exceptions](stage4b/README.md) visible. |
 | 4c · [Computational work](stage4c/speed/README.md) | The Blackwood histories stopped after 1,224 of 1,803 completed. Resolve the hill 549 sediment deficit and reduce cost on rocky and ordinary hills. | Review speed and conservation before any more watershed runs. |
 | 4c · Blackwood Creek | On hold. Compare paired full histories including January 1997 and performance outside that event. | Separate width, assignment and length effects. Publish the interactive report after qualification. |
+| 4c · [Detachment and deposition by length](stage4c/hourly/length.html) | [Four events and 42 simulations](stage4c/hourly/length.md) · [Daily checks](stage4c/hourly/profiles.csv) | Include rectangular 350 in the onset tests. |
 | 4d · Synthesis | After 4c review, compare both basins, mapped geometry, observed agreement, conservation and throughput. | Decide whether to revise G2, retain the experiment or propose adoption. |
 
 ## Current interpretation

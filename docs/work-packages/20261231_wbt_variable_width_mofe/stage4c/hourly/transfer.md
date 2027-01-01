@@ -8,6 +8,8 @@ Refining surface routing and transfers across the hillslope for that one hour re
 
 ![Ten-minute routing brings more runon to OFE 9 before 04:00. Refining surface flow for that hour moves most deposition from OFE 10 back to OFE 9.](transfer/transfer.png)
 
+Explore [detachment and deposition by distance](length.html) for this storm and three earlier events on both geometries.
+
 ## Water and sediment during the first hour of transfer
 
 Each row starts with zero surface storage on OFE 9 and adds 414.83 m³ of local mineral-surface input. Runon is all direct flow here. Soil entry, closing surface storage and outflow account for the total. The ten-minute case sends all 106.22 m³ across the lower boundary during the last ten minutes of the hour.

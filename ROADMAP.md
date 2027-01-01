@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Test [shorter surface steps during first arrival](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/transfer.md) on 350, 548 and 581 in scratch. Keep erosion hourly and coupling experimental. | Check all five classes, internal redistribution and the 350 and 548 storms against the [adopted solver](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/adoption.md). The paired budget remains unmet. |
+| Now | Test [shorter surface steps during first arrival](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/transfer.md) on 350, 548 and 581 in scratch. Check [both geometries](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/length.html), especially rectangular 350. Keep erosion hourly and coupling experimental. | Check all five classes, internal redistribution and the 350 and 548 storms against the [adopted solver](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/adoption.md). The paired budget remains unmet. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
 **Stop here** — Keep H2–H6, watershed runs and 4d on hold for operator review. G2 remains experimental.
