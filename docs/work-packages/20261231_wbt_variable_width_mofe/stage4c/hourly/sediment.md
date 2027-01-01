@@ -67,6 +67,8 @@ Wave-1 continuity and station totals account for about 12.20 mapped seconds. Tra
 
 ## Next test
 
+The [pore-space study](pore.md) completed the OFE 8 replay and both storm comparisons. The historical 549 allocation remains open.
+
 In scratch, hold the opening water and upstream arrivals fixed on OFE 8. Compare immediate access to renewed pore space with a rate derived from the previous completed drainage budget. Preserve pre-existing pore space, honor actual soil and water limits, and reconcile the hourly stock before propagating a change downstream. Compare the June trace, the 350 and 548 storms, annual runoff, deposition and class export. Keep the production hourly sediment clock during this test. Separately replay the old 549 deposition region and check its entrance mass and interrill supply against the routed terminal load before changing any allocation tolerance.
 
 ## Reproduction
