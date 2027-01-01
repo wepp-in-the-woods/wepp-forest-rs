@@ -8,7 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review [hourly routing and refinement](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly.md) on 350 and 581. Trace the 2012 sediment deficit on 549. | Check short storms, erosion and the first failing transfer. The [46-year benchmark](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/five.md) used 2.325 times rectangular CPU. Prioritize 548. |
+| Now | Review [hourly routing and refinement](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly.md) on 350 and 581. Trace the 2012 sediment deficit on 549. | Check short storms, erosion and the first failing transfer. The [46-year benchmark](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/five.md) used 2.325 times rectangular CPU. Test the bounded Green–Ampt increment on [both 548 profiles](docs/work-packages/20261231_wbt_variable_width_mofe/stage4c/hourly/profile548.md) in scratch. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
 **Stop here** — Keep H2–H6, watershed runs and 4d on hold for operator review. G2 remains experimental.

@@ -4,7 +4,7 @@
 
 Does a narrower receiving area change the onset and persistence of runoff? Does accounting for mapped width improve flood response enough to justify the cost? The first question can be tested on individual hillslopes. The second requires gauge data and complete watershed histories.
 
-**Review the [hourly correction and refinement](stage4c/hourly.md).** Completed soil return now supplies the next receiving hour. Connected D6 advances six times per hour and computes erosion hourly. All eleven short histories finished. The [five full histories](stage4c/hourly/five.md) used 2.325 times rectangular CPU. Profile 548 first. Check the short October storm on 350, the change in sediment on 581 and the unresolved 2012 class allocation on 549 before considering a watershed restart.
+**Review the [hourly correction and refinement](stage4c/hourly.md).** Completed soil return now supplies the next receiving hour. Connected D6 advances six times per hour and computes erosion hourly. All eleven short histories finished. The [five full histories](stage4c/hourly/five.md) used 2.325 times rectangular CPU. The [548 CPU profile](stage4c/hourly/profile548.md) attributes 66% of the excess to Green–Ampt inversion. Test the bounded increment on both profiles in scratch. Check the short October storm on 350, the change in sediment on 581 and the unresolved 2012 class allocation on 549 before considering a watershed restart.
 
 ## Report roadmap
 

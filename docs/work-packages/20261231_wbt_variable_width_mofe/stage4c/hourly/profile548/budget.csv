@@ -1,0 +1,10 @@
+region,g2_samples,rect_samples,g2_pct_user,rect_pct_user,g2_cpu_s,rect_cpu_s,extra_s
+Other and unresolved,1677,785,5.144,10.449,4.579,2.081,2.497
+"Weather, snow and frost",1267,658,3.887,8.758,3.459,1.745,1.715
+D6 and soil,2239,967,6.868,12.871,6.113,2.564,3.549
+Erosion and sediment,2822,1021,8.656,13.590,7.705,2.707,4.998
+Green-Ampt inverse,19193,2515,58.874,33.475,52.404,6.668,45.736
+Strip intake and retention,1353,350,4.150,4.659,3.694,0.928,2.766
+Kinematic routing,3183,711,9.764,9.464,8.691,1.885,6.806
+Output and compression,866,506,2.656,6.735,2.364,1.342,1.023
+System,0,0,0.000,0.000,0.170,0.100,0.070

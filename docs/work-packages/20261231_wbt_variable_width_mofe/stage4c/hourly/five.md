@@ -4,7 +4,7 @@
 
 The corrected release completed all ten histories. Mapped G2 used **2.325 times** the rectangular CPU total. All five pairs exceeded the 1.50 target. Hill 547 was close enough to merit a repeat before drawing a conclusion about that hill alone. Reaching the 1.10 aggregate target at the measured rectangular cost would require cutting G2 from 435.26 to 205.93 CPU seconds.
 
-**Start the next profile on 548.** It had the largest CPU difference and highest ratio. Together 548, 350 and 549 accounted for 184.37 of the 248.05 additional CPU seconds (74%). Hill 549 had the longest elapsed time. It completed 2012 without the earlier class allocation failure. The new hourly sediment schedule changes the load sequence, so this does not settle the original allocation issue.
+**[The subsequent 548 profile](profile548.md) attributes 66% of the CPU difference on that hill to Green–Ampt inversion.** It had the largest CPU difference and highest ratio. Together 548, 350 and 549 accounted for 184.37 of the 248.05 additional CPU seconds (74%). Hill 549 had the longest elapsed time. It completed 2012 without the earlier class allocation failure. The new hourly sediment schedule changes the load sequence, so this does not settle the original allocation issue.
 
 ## Cost
 
