@@ -4,6 +4,8 @@
 
 The [standalone report](length.html) follows detachment and deposition from the divide to the outlet. Select a day and a geometry, then use the period and distance controls to inspect an hour or an overland flow element (OFE). The example button under each daily finding selects the key hour. The CSV export includes the selected bins, their boundaries, width, mass and both normalizations.
 
+The [sediment clock comparison](clocks.html) holds production water fixed on the same four days and varies erosion timing.
+
 ## Where the runs differ
 
 Each geometry uses its own length, widths, number of elements and opening history. These comparisons isolate the numerical schedule within each geometry. A difference between geometries includes all of those input changes.

@@ -6,6 +6,8 @@ The [follow-up on sediment mass and cost](transport.md) tests whether an analyti
 
 **Keep hourly erosion while testing how the soil column makes pore space available.** With identical water, ten-minute erosion increased four-year sediment delivery by 24.4% on mapped 581 and decreased it by 10.0% on mapped 548. It reduced delivery by 15.3% during the short October storm on 350. The shorter interval resolves a strong cycle synchronized to the soil update on 581. We have no independent evidence that this within-hour cycle represents real flow.
 
+The [matched event profiles](clocks.html) compare event, hourly and ten-minute erosion on identical water for four Blackwood days.
+
 ## The 581 summer response
 
 The earlier [hourly correction](../hourly.md) reduced four-year delivery from 20,563.68 to 12,580.25 kg. The [adopted optimizations](adoption.md) changed that result by 0.0032 kg. In May–July alone, delivery fell from 11,884.42 to 3,714.98 kg while surface runoff changed from 1,765.45 to 1,763.24 mm. Gains in other months offset part of this loss. The older comparison changed both water and erosion. To separate them, replay the current water with shorter erosion intervals.
