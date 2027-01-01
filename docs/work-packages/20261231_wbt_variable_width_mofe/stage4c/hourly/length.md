@@ -6,6 +6,8 @@ The [standalone report](length.html) follows detachment and deposition from the 
 
 The [sediment clock comparison](clocks.html) holds production water fixed on the same four days and varies erosion timing.
 
+The [broader study](onset.html) measures whole-hillslope deposition capture on these four days and 691 additional days in both geometries.
+
 ## Where the runs differ
 
 Each geometry uses its own length, widths, number of elements and opening history. These comparisons isolate the numerical schedule within each geometry. A difference between geometries includes all of those input changes.
