@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="wepp-study" content="WEPP Forest-RS 1872d074 · Synthetic forest slopes, six storms and two calculation schedules · 7–13 January 1980">
+<title>How does a narrowing hillside change erosion? | WEPP Forest</title>
+<style>@CSS@</style>
+</head>
+<body>
+<a class="skip" href="#example">Skip to the worked example</a>
+<header class="mast"><div class="wrap">
+<nav aria-label="Report"><a href="package.md">Hillslope study</a><a href="#explore">Compare storms</a><a href="#methods">Methods and data</a></nav>
+<small>Hydrology and erosion · 1 of 4 &nbsp; / &nbsp; Experiment of 1 January 2027</small>
+<h1>How does a narrowing hillside change erosion?</h1>
+<p>One hour of rain sent <strong>971 kg more sediment</strong> off a narrowing hillside than off a rectangle. Surface runoff rose by less than 1%. The narrower outlet carried almost twice as much water per meter during the rain, but most of the extra sediment came from farther uphill.</p>
+<div class="cards"><div><small>Rectangle · 100 m wide</small><strong>6,486 kg of sediment</strong>547.80 m³ of surface runoff.</div> <div><small>Narrowing · 150 to 50 m wide</small><strong>7,457 kg of sediment</strong>551.37 m³ of surface runoff.</div></div>
+<p><small>Simulated outlet totals · 7–13 January 1980 · Burned forest · Water Erosion Prediction Project (WEPP) Forest-RS 1872d074</small></p>
+</div></header>
+<main id="example">
+<article>
+<section>
+<h2><span aria-hidden="true">01 &nbsp; / &nbsp; Rainfall</span> Where does the rain fall?</h2>
+<p>After six dry days, 60 mm of rain fell from 06:00 to 07:00 on 7 January. Both hillsides cover three hectares of forest after a severe fire. Under each lies 600 mm of sandy loam. Each hillside drops 90 m over 300 m, a uniform 30% gradient.</p>
+<p>Follow the six 50 m sections from the divide, the high edge, to the outlet at the foot of the slope. Each section passes water and sediment downhill. Width measures across the slope. Both hillsides received 1,800 m³ of rain, but narrowing shifts more area uphill.</p>
+<p class="answer">The upper 100 m caught 600 m³ on the rectangle and 840 m³ on the narrowing slope. The lower 100 m caught 600 and 360 m³ respectively.</p>
+<p class="note">Read left to right. The side views show elevation above the outlet against distance from the divide in meters. The drawings compress widths to 57% and heights to 38% of the distance scale. Start and end give elevations. Scroll within wide tables to see all columns.</p>
+<div class="pair">@PLAN@</div>
+<p>After interception by the forest cover, 1,793.46 m³ reached the ground on each hillside. The soil absorbed 1,058.45 m³ on each during the rain. Water that did not soak in flowed downhill. Some was still moving when rain stopped at 07:00.</p>
+<p>Over the next hour the rectangle absorbed another 187.21 m³ and the narrowing slope absorbed 183.64 m³. That 3.57 m³ difference accounts for nearly all the extra surface runoff. Neither soil returned water to the surface during the week.</p>
+</section>
+<section>
+<h2><span aria-hidden="true">02 &nbsp; / &nbsp; Surface flow</span> How much water crosses each meter of width?</h2>
+<p>Discharge measures the volume of water that crosses a boundary each second. During the first hour, 110.02 m³ crossed the 50 m boundary on the rectangle and 165.02 m³ crossed it on the narrowing hillside. The latter section has 50% more area. Divide the hourly volume by 3,600 seconds and by each width. Both sections carried 0.306 liters per second per meter.</p>
+<p>The rates per meter first separate at 100 m. The second section of the narrowing slope takes water from a wider strip above it. As the hillside narrows, more water crosses each meter even where the whole section carries less.</p>
+<p class="answer">At the outlet, discharge averaged 138.4 liters per second (L/s) on the rectangle and 133.3 L/s on the narrowing slope. Spread those flows across 100 and 50 m respectively and each meter carried 1.38 and 2.67 L/s.</p>
+<p class="note">7 January, 06:00–07:00 local time. Each point gives the hourly mean at a section’s lower edge. One cubic meter holds 1,000 liters.</p>
+@KEY@<div class="pair">@WATER@</div>
+<p>Both outlets reached their highest hourly mean during the rain. From 07:00 to 08:00, the rectangle drained another 49.57 m³ and the narrowing slope drained 71.40 m³. That second hour reversed the order of the water totals. Neither outlet carried further surface flow through 13 January.</p>
+</section>
+<section>
+<h2><span aria-hidden="true">03 &nbsp; / &nbsp; Force on the soil</span> Where can flowing water loosen soil?</h2>
+<p>Runoff cuts small channels called rills. The model uses the flow per meter to calculate water depth in the rills. Depth, channel shape, gradient and friction determine how hard water pulls along the soil surface. We call this force per unit area <strong>shear stress</strong>. One pascal (Pa) equals one newton per square meter.</p>
+<p>Above a critical shear stress of 4 Pa here, flow can detach soil from rills. Both slopes already exceeded that threshold at 50 m. Rain can also loosen soil between rills.</p>
+<p class="answer">At the outlet, water reached 25.37 mm deep in the rectangle’s rills and 34.75 mm in the narrowing slope’s rills. The narrowing slope had deeper water in wider rills. Shear stress rose from 16.73 to 22.25 Pa.</p>
+<p class="note">7 January, 06:00–07:00. The model calculates depth and stress for each section end from the hour’s flow. These values describe the erosion calculation, which averages over short bursts.</p>
+@KEY@<div class="pair">@STRESS@</div>
+</section>
+<section>
+<h2><span aria-hidden="true">04 &nbsp; / &nbsp; Sediment</span> Where did the extra sediment come from?</h2>
+<p>Flow gains sediment when it loosens and picks up soil (detachment). It loses sediment when particles settle (deposition). The model tracks the mass in motion, or load, every half meter. We sum increases and decreases separately. Pickup and settling can cancel within a half meter or an hour. Neither slope showed a net decrease in any interval this week.</p>
+<p>During the rain, the last 50 m of the narrowing slope added 0.589 kg per square meter, compared with 0.332 on the rectangle. But that narrow strip covers only 2,500 m². The rectangle’s strip covers 5,000 m². The narrower strip added <strong>185 kg less</strong> in that hour despite the greater stress.</p>
+<p class="note">7 January, 06:00–07:00. Each point represents the 50 m section ending at that distance. The second plot divides the gain by that section’s area.</p>
+@KEY@<div class="pair">@LOAD@</div>
+<h3>What changed after the rain stopped?</h3>
+<p>From 07:00 to 08:00 outlet stress fell to 4.16 Pa on the rectangle, just above the threshold. On the narrowing hillside it fell to 7.25 Pa. The narrow strip now added <strong>202 kg more</strong>. The two hours nearly offset each other in that strip.</p>
+<p>Transport capacity estimates how much sediment the flow could carry at the section end over the hour. During rain both outlets carried far less than their capacity. Add the gain to the incoming load and subtract the loss to check delivery. Rounding can shift the last digit.</p>
+@LAST@
+<p class="answer">Across both hours, the narrowing hillside had already sent 953.92 kg more sediment past 250 m. The final 50 m added 17.52 kg to that difference. Together they explain the 971.44 kg gap at the outlet.</p>
+</section>
+<section>
+<h2><span aria-hidden="true">05 &nbsp; / &nbsp; Calculation intervals</span> Could the model’s timing explain the gap?</h2>
+<p>The usual six-section calculation moves surface water every ten minutes and calculates erosion hourly. The rectangle exchanges water with the soil hourly. The narrowing slope switches to ten-minute exchanges around rising flow and for an extra hour.</p>
+<p>We repeated the storm with ten-minute exchanges throughout and the same internal soil steps on both hillsides. The gap stayed at 971 kg. Width explains this contrast under either schedule. The largest change in delivery from matching schedules across all 108 six-section cases reached 8.83 kg.</p>
+@TOTAL@
+<p>The last row replaces the six rectangular sections with one 300 m section. Its usual calculation also changes how often the model routes surface flow and calculates erosion. Matching all three intervals brings its water total close to the six-section rectangle. It still delivers 1,132 kg less sediment. Joining sections changes the length over which the model solves erosion and removes five transfers.</p>
+</section>
+<section>
+<h2><span aria-hidden="true">06 &nbsp; / &nbsp; Gradient</span> What if the hillside steepens near the outlet?</h2>
+<p>Keep the rectangle and the same 90 m drop. A concave hillside flattens from 50% to 10% gradient. It delivered 5,181 kg. A convex hillside steepens from 10% to 50%. It delivered 7,325 kg. The gradient changes steadily with distance in both cases.</p>
+<p>Now change the width. The widening hillside reverses the narrowing sequence, from 50 to 150 m. On the steepening profile, narrowing the rectangle <strong>reduced</strong> runoff by 1.60 m³ and <strong>increased</strong> sediment delivery by 745 kg.</p>
+@GRADES@
+<p class="answer">Using one width hides where flow concentrates and how much soil lies under that flow. A close match in water volume can still miss a large difference in sediment delivery.</p>
+<p>These simulations test the model on synthetic hillsides. Field measurements would tell us how well it predicts a real burn. Here the two burned soils returned no water to the surface. What changes when soil gets shallower downhill and water from upslope fills it?</p>
+<button hidden class="primary" id="worked">Download worked tables (CSV)</button>
+</section>
+</article>
+<section id="explore">
+<h2>Compare storms and hillside shapes</h2>
+<noscript>The worked example above includes every figure and table. Enable JavaScript to change the cases or export tables.</noscript>
+<div hidden id="tool">
+<p>Compare two six-section hillsides. Each has the same soil depth, area and drop as the example. Wet histories add 50 mm over 12 hours each day from 2 through 5 January. The week includes water these earlier rains release, even before the new storm. When the test storm occurs, it starts at 06:00 on 7 January. The six-hour storm supplies 5, 10, 20, 50, 10 and 5 mm in successive hours.</p>
+<form id="inputs">
+<div class="controls">
+<label>First hillside<select id="first"></select></label>
+<label>Second hillside<select id="second"></select></label>
+<label>Gradient<select id="grade"><option value="straight">Uniform · 30%</option><option value="concave">Flattens · 50 to 10%</option><option value="convex">Steepens · 10 to 50%</option></select></label>
+<label>Forest cover<select id="cover"><option value="BBB">Severe burn</option><option value="FFF">Intact forest</option></select></label>
+<label>Weather<select id="storm"><option value="C1">Dry · 60 mm in 12 h</option><option value="C2" selected>Dry · 60 mm in 1 h</option><option value="C3">Wet · 60 mm in 12 h</option><option value="C4">Wet · 60 mm in 1 h</option><option value="C5">Wet · no new rain</option><option value="C6">Wet · 100 mm in 6 h</option></select></label>
+<label>Schedule<select id="mode"><option value="production">Usual intervals</option><option value="common">Matched · ten-minute exchanges</option></select></label>
+<label>Day in January 1980<select id="day"></select></label>
+<label>Local hour<select id="hour"></select></label>
+<label>Section from divide<select id="reach"></select></label>
+<label>Distance into section<select id="station"></select></label>
+</div>
+<div class="buttons"><button id="prev" type="button">Previous hour</button><button id="next" type="button">Next hour</button><button type="reset">Reset example</button><button class="primary" type="button" id="save">Download selection (CSV)</button></div>
+</form>
+<div aria-atomic="true" class="answer" id="answer"></div>
+<a href="#detail">Jump to selected section and distance</a>
+<div id="results"><div id="overview"></div><h3 id="detail" tabindex="-1"></h3><div id="details"></div></div>
+<p class="note">A zero means the calculation gave zero. “Unavailable” means the model did not need that calculation or had no direct flow for it. At the start of a section there is no previous point for calculating a change. Local soil return bypasses the rills here. It joins surface water in the next section over the following hour. Discharge counts water as it reaches that section. At the outlet it includes soil return as soon as water emerges.</p>
+</div>
+</section>
+<section id="methods">
+<h2>Methods and data</h2>
+<p>The Water Erosion Prediction Project (WEPP) Forest model represents each section as an overland flow element with its own soil and surface calculations. We ran 144 one-year cases under each of two schedules. Each run began on 1 January 1980. The schedule experiment uses a separate research build. Outlet discharge includes direct runoff and water that returns from the soil. The totals exclude underground drainage.</p>
+<p>All times use local model time. The charts use hourly or weekly values from 7–13 January. The explorer exports the selected comparisons as comma-separated values (CSV). Use the study files for the full set of runs.</p>
+<p><a href="package.md">Hillslope study and report sequence</a> · <a href="i1/README.md">Methods and reproduction</a> · <a href="i1/totals.csv">All outlet totals (CSV)</a> · <a href="i1/hourly.csv">Active hours (CSV)</a> · <a href="i1/stations.csv">Half-meter values (CSV)</a> · <a href="i1/review.md">Report review</a></p>
+</section>
+</main>
+<script id="records" type="application/json">@DATA@</script>
+<script>@JS@</script>
+</body></html>
