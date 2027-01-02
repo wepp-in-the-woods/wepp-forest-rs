@@ -121,7 +121,8 @@ impl Column {
                 v_contact[i] = last_k;
             } else if last_k > 0.0 && actual_bed_k > 0.0 {
                 let da = layers[i].dz;
-                v_contact[i] = (da + clamped_bed_thick) / (da / last_k + clamped_bed_thick / actual_bed_k);
+                v_contact[i] =
+                    (da + clamped_bed_thick) / (da / last_k + clamped_bed_thick / actual_bed_k);
             } else {
                 v_contact[i] = 0.0;
             }
@@ -726,10 +727,18 @@ fn step_hsb_coupled(line: &mut [Column], dt: f64, cfg: SolverConfig, ws: &mut Wo
         let mut adjusted = false;
         for x in 0..n {
             let avail_m3 = line[x].mobile_depth() * line[x].area;
-            let in_up = if x > 0 { ws.flux_m3[x - 1].max(0.0) } else { 0.0 };
+            let in_up = if x > 0 {
+                ws.flux_m3[x - 1].max(0.0)
+            } else {
+                0.0
+            };
             let in_down = (-ws.flux_m3[x]).max(0.0);
             let out_down = ws.flux_m3[x].max(0.0);
-            let out_up = if x > 0 { (-ws.flux_m3[x - 1]).max(0.0) } else { 0.0 };
+            let out_up = if x > 0 {
+                (-ws.flux_m3[x - 1]).max(0.0)
+            } else {
+                0.0
+            };
             let supply_m3 = avail_m3 + in_up + in_down;
             let demand_m3 = out_down + out_up;
             if demand_m3 > supply_m3 && demand_m3 > 0.0 {

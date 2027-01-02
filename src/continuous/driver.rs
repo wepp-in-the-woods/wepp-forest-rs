@@ -2306,8 +2306,7 @@ pub(in crate::continuous) fn simulate(
             .ofes
             .windows(2)
             .any(|pair| pair[0].fwidth != pair[1].fwidth);
-        let use_hsb =
-            run.subsurface_solver == crate::runfile::SubsurfaceSolver::HsbSemiImplicit;
+        let use_hsb = run.subsurface_solver == crate::runfile::SubsurfaceSolver::HsbSemiImplicit;
         d6::Line::new_with_solver(planes.len(), variable_width, use_hsb)
     });
     let mut inverse_origin = 0.;

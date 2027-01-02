@@ -394,8 +394,14 @@ fn run_vertical_overburden_check(dir: &Path) {
     for &(mode, v_grad) in &[("unit_gradient", false), ("hydrostatic_overburden", true)] {
         let mut cfg = SolverConfig::d6_basal_fix();
         cfg.vertical_pressure_gradient = v_grad;
-        let mut line =
-            build_hillslope(&[50.0], &[100.0, 100.0], &[0.0], &[layers.clone()], None, 10.0);
+        let mut line = build_hillslope(
+            &[50.0],
+            &[100.0, 100.0],
+            &[0.0],
+            &[layers.clone()],
+            None,
+            10.0,
+        );
         for i in 0..4 {
             line[0].state[i] = line[0].layers[i].limit;
         }
@@ -462,8 +468,14 @@ fn run_convergence_suite(dir: &Path) {
         let edge_widths = vec![100.0; n + 1];
         let grades = vec![slope; n];
         let profiles = vec![lp.clone(); n];
-        let mut line =
-            build_hillslope(&lengths, &edge_widths, &grades, &profiles, Some(0.0018e-3), 10.0);
+        let mut line = build_hillslope(
+            &lengths,
+            &edge_widths,
+            &grades,
+            &profiles,
+            Some(0.0018e-3),
+            10.0,
+        );
         for c in &mut line {
             c.set_uniform_mobile_fraction(1.0);
         }
