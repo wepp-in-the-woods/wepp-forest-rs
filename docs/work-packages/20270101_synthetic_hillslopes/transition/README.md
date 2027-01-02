@@ -2,7 +2,7 @@
 
 1 January 2027 · [Storms and decision](../transition.html) · [Hillslope study](../package.md) · [Reader checks](review.md) · [Original exchange study](../exchange/README.md)
 
-**Keep ten-minute exchange while any section with soil still produces direct runoff. Carry pending selections across midnight.** This recommendation replaces the earlier proposal for connected rectangles. It preserves the existing rising-flow trigger and its extra hour. The experiments leave production unchanged.
+**Keep ten-minute exchange while any section with soil still produces direct runoff. Carry pending selections across midnight.** This recommendation replaces the earlier proposal for connected rectangles. It preserves the existing rising-flow trigger and its extra hour. The [subsequent adoption](../adoption/README.md) put this rule into production at `5c75d64c`.
 
 ## Two storms isolate the effect of available space
 
@@ -85,4 +85,4 @@ bash "$study/../exchange/candidate.sh" "$work"
 cmp "$work/transition.html" "$study/../transition.html"
 ```
 
-The report uses the recorded timings. The replay writes fresh timings under the scratch directory. Keep production unchanged pending review. A production change should preserve single-section and mapped behavior, test midnight continuity and dry exits, and repeat these release comparisons with the integrated build.
+The report uses the recorded timings. The replay writes fresh timings under the scratch directory. See the [production replay](../adoption/README.md#production-replay) for the integrated tests of single sections, mapped widths, midnight continuity and dry exits.

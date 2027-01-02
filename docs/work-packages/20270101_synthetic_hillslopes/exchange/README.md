@@ -4,6 +4,8 @@
 
 **1 January 2027. Recommend adaptive ten-minute exchange with one additional hour on connected rectangular profiles.** The five Blackwood rectangles support that choice for daily runoff, peak magnitude, soil deposition and sediment delivery. Hourly water volume moved farther from the reference on two rectangles. The decision concerns connected, distributed hillsides only. This experiment leaves production, single elements and the closed optimization campaign unchanged.
 
+The [switch investigation](../transition/README.md) and [production adoption](../adoption/README.md) supersede this recommendation. The original experiment and its results follow.
+
 ## What changed inside the rectangle
 
 All paired comparisons keep width, grade, weather and cover identical. We excluded variable-width trials from the decision. The model passes direct surface flow between connected sections within each routing interval. It holds soil return for the following hour at internal boundaries and reports it in the hour of formation at the outlet. Tile withdrawal, erosion and reporting stay hourly. An exchange supplies the accumulated infiltration to the soil calculation and returns the space available in the first two layers to the surface calculation. Water can move sideways through the soil or into deeper layers between exchanges.

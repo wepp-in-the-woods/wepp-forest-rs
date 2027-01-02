@@ -8,8 +8,7 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | Review the [extended soil exchange rule](docs/work-packages/20270101_synthetic_hillslopes/transition.html). | Decide whether to adopt it on connected rectangles. Keep single-section and mapped behavior unchanged and test the midnight transition. |
-| Next | [I4 · Simplify a mapped hillslope](docs/work-packages/20270101_synthetic_hillslopes/package.md). | Hold the exchange rule consistent across each paired comparison and retain the original production results. |
+| Now | [I4 · Simplify a mapped hillslope](docs/work-packages/20270101_synthetic_hillslopes/package.md). | Use the [adopted rectangular exchange rule](docs/work-packages/20270101_synthetic_hillslopes/adoption/README.md). Separate timing from geometry when comparing widths and retain the original production results. |
 | After I4 | Close the synthetic study. | Complete [independent review](docs/work-packages/20270101_synthetic_hillslopes/review.md) and decide whether additional storm histories are useful. |
 | Independent | Trace the 2012 sediment class allocation on 549 in the [Blackwood study](docs/work-packages/20261231_wbt_variable_width_mofe/package.md). | Reproduce the failing transfer and check the supplying classes before qualification. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
