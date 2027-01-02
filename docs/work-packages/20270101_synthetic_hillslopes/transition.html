@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="WEPP Forest-RS 1872d074 and 6c29f5d4 experiments · Blackwood · Five connected rectangular hillsides · 1980–2025">
+<title>Why did runoff jump when soil exchange switched back to hourly? | WEPP Forest</title>
+<style>:root {
+  --ink: #172f39;
+  --muted: #49636b;
+  --rule: #d3dfe1;
+  --bg: #f2f5f5;
+  --pine: #006755;
+  --mast: #122f39;
+  --native: #3e54a9;
+  --amber: #ab4606;
+  --rust: #00745d;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font: 14px/1.48 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible { outline: 3px solid #c55a0c; outline-offset: 3px }
+h1 { font: 700 25px/1.23 system-ui, sans-serif; letter-spacing: -.025em }
+h2 { font: 650 17px/1.28 system-ui, sans-serif }
+button, select, input[type=search] {
+  background: white;
+  border: 1px solid #9fb3b7;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+  padding: 6px 10px;
+  max-width: 100%;
+}
+button, select { cursor: pointer }
+button:hover, select:hover { border-color: var(--rust); background: #eff8f6 }
+a { color: var(--pine); text-underline-offset: .18em }
+a:hover { text-decoration-thickness: 2px }
+.mast, .study-trail {
+  background: var(--mast);
+  color: white;
+}
+.mast nav, .study-trail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding-block: 12px;
+}
+.mast a, .study-trail a { color: #d7e8ec; font-weight: 550; text-decoration: none }
+.mast a:hover, .study-trail a:hover { text-decoration: underline }
+.mast .brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: white;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+.mast .current { padding-left: 22px; border-left: 1px solid #6a878e; color: white; margin-right: auto }
+body{font-size:16px;line-height:1.55}
+main,.wrap{width:min(1100px,94%);margin:auto}
+.skip{position:absolute;left:1rem;top:-10em;background:white;padding:12px}
+.skip:focus{top:1rem;z-index:5}
+.mast{padding:12px 0 28px}
+.mast nav{font-size:.92rem}
+.mast a{text-decoration:underline}
+h1{font-size:clamp(1.85rem,4vw,2.6rem);max-width:30ch;margin:.35em 0}
+.mast p{font-size:1.14rem;color:#effafa}
+small{font-size:.9rem}
+p{max-width:79ch;margin:.68em 0}
+section{background:white;border:1px solid var(--rule);border-radius:10px;margin:18px 0;padding:clamp(12px,2.6vw,32px)}
+h2{font-size:1.45rem;margin:0 0 .65em}
+h3{font-size:1.12rem;margin:1.3em 0 .5em}
+h2 span,.note,small{color:var(--muted)}
+.mast small{color:#c3e8df}
+h2 span{font-size:.93rem;letter-spacing:.08em;display:block;margin-bottom:.25rem}
+.pair,.controls,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
+.cards{margin:20px 0 0}
+.cards div{background:#21434c;padding:12px 18px;border-radius:7px}
+.cards strong{display:block;font-size:1.35rem;color:white}
+figure{margin:18px 0 0}
+figcaption,caption{font-weight:650;text-align:left;padding-block:.65em;line-height:1.4}
+caption{position:sticky;left:0;width:fit-content;max-width:76vw}
+svg{width:100%;display:block;background:#f6f9f9;border-radius:6px;font:14px system-ui;fill:var(--ink)}
+.a{color:var(--amber)}.b{color:var(--pine)}
+.scroller{overflow-x:auto;margin:10px 0 18px}
+table{width:100%;font-size:.94rem;border-collapse:collapse;line-height:1.35}
+th,td{border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;padding:8px 10px}
+th:first-child{text-align:left;position:sticky;left:0;background:white;border-right:1px solid var(--rule)}
+thead th,thead th:first-child{background:#e9f1f1}
+tr.pick>*{background:#e0f4ea}
+legend,label{font-weight:600}
+select,button{min-height:44px}
+select{display:block;width:100%;font-weight:400;margin:4px 0}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin:15px 0}
+button.primary{background:var(--pine);color:white}
+button[aria-disabled=true]{color:#516670;background:#edf2f3;cursor:default}
+.answer{padding:12px 15px;background:#eaf7f2;border-left:4px solid var(--pine);margin:15px 0}
+:focus-visible{outline:3px solid #9f3700;outline-offset:2px}
+.mast :focus-visible{outline-color:#eeac55}
+[hidden]{display:none!important}
+select,button{border-color:#637f86}
+.pair{grid-template-columns:minmax(0,40fr) minmax(0,60fr);align-items:center}
+.pair .scroller{min-width:0}
+.pair figure{margin:0}
+@media(max-width:850px){.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.pair{grid-template-columns:1fr}th,td{padding:8px 6px}th:first-child{white-space:normal;min-width:6em;max-width:33vw}h2{font-size:1.25rem}}
+@media print{section{border:none}figure,table{break-inside:avoid}.scroller{overflow:visible}table{font-size:9pt}button{display:none}}
+
+.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+svg{font-size:16px}
+.key{display:flex;gap:6px 18px;flex-wrap:wrap;margin-bottom:.5rem}
+.key span{font-weight:600}
+@media(max-width:970px){.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){th:first-child{overflow-wrap:anywhere;white-space:normal;max-width:34vw}thead th:not(:first-child){white-space:normal;min-width:6em;max-width:36vw;overflow-wrap:anywhere}}
+</style></head>
+<body>
+<a class="skip" href="#storm">Skip to the storm</a>
+<header class="mast"><div class="wrap">
+<nav aria-label="Study"><a href="package.md">Hillslope study</a><a href="exchange.html">First timing study</a><a href="#test">Controlled tests</a><a href="#decision">Decision</a><a href="#data">Data</a></nav>
+<small>Blackwood · Rectangular hillsides · Experiment of 1 January 2027 · WEPP Forest-RS</small>
+<h1>Why did runoff jump when soil exchange switched back to hourly?</h1>
+<p>During one storm, water filled the available space near the soil surface in ten minutes. The surface calculation could use space freed by drainage only after the next soil update. More water flowed downhill instead.</p>
+<p><strong>Keep updating the soil every ten minutes while sections with soil still shed surface runoff. Honor scheduled updates across midnight.</strong> Hourly outlet volumes came closer to the 30-second simulation on all five rectangular representations of Blackwood hillsides. It used frequent updates in about one hour out of five.</p>
+<small>Experimental runs · 1872d074 and 6c29f5d4 · 1980–2025 · Production still uses hourly exchange on rectangles.</small>
+</div></header>
+<main>
+<section id="storm" tabindex="-1">
+<h2>Delaying the switch moved the spike one hour</h2>
+<p>Both the original adaptive rule and the fixed ten-minute rule route surface water every ten minutes. Each <strong>exchange</strong> sends infiltration to the soil calculation and tells the surface how much more water the top two soil layers can hold. The adaptive calculation uses ten-minute exchanges during rising flow and switches back to hourly exchanges as flow subsides.</p>
+<p>On 6 June 1996, the original adaptive calculation sent 44.89 cubic metres (m³) of water out of hillslope 581 between 16:00 and 17:00. Only 2.72 m³ followed in the next hour. With ten-minute updates throughout the simulation, the flow declined steadily.</p>
+<p>We replayed the same history through 16:00, then forced ten-minute exchanges for one more hour. The spike moved to 17:00, when 40.28 m³ left the hillside. Each time below marks the start of an hour.</p>
+<p class="note">On narrow screens, scroll tables sideways or focus a table and use the arrow keys.</p>
+<div class="pair"><figure><figcaption>Hillslope 581 · Outlet volume in m³ · 6 June 1996</figcaption>
+<div class="key" aria-hidden="true"><span style="color:#4b519c">● Original adaptive</span><span style="color:#843b61">■ One hour longer</span><span style="color:#006755">▲ Fixed 10 min</span></div>
+<svg viewBox="0 0 480 264" role="img" aria-label="The original spike at 16:00 moves to 17:00 with one extra hour of frequent updates. Fixed ten-minute exchange gives a steady decline. The table gives all values."><path d="M38 221H458" stroke="#b9cbcc"/><text x="30" y="226" text-anchor="end">0</text><path d="M38 181H458" stroke="#b9cbcc"/><text x="30" y="186" text-anchor="end">10</text><path d="M38 141H458" stroke="#b9cbcc"/><text x="30" y="146" text-anchor="end">20</text><path d="M38 101H458" stroke="#b9cbcc"/><text x="30" y="106" text-anchor="end">30</text><path d="M38 61H458" stroke="#b9cbcc"/><text x="30" y="66" text-anchor="end">40</text><path d="M38 21H458" stroke="#b9cbcc"/><text x="30" y="26" text-anchor="end">50</text><text x="48" y="246" text-anchor="middle">15:00</text><text x="128" y="246" text-anchor="middle">16:00</text><text x="208" y="246" text-anchor="middle">17:00</text><text x="288" y="246" text-anchor="middle">18:00</text><text x="368" y="246" text-anchor="middle">19:00</text><text x="448" y="246" text-anchor="middle">20:00</text><polyline points="48,107.27460843980306 128,41.451320468617666 208,210.12090274905538 288,162.37897958955492 368,174.68076530387876 448,186.06273817149932" fill="none" stroke="#4b519c" stroke-width="3" stroke-dasharray="none"/><g transform="translate(48 107.27460843980306)" fill="#4b519c" stroke="white"><circle r="6"/></g><g transform="translate(128 41.451320468617666)" fill="#4b519c" stroke="white"><circle r="6"/></g><g transform="translate(208 210.12090274905538)" fill="#4b519c" stroke="white"><circle r="6"/></g><g transform="translate(288 162.37897958955492)" fill="#4b519c" stroke="white"><circle r="6"/></g><g transform="translate(368 174.68076530387876)" fill="#4b519c" stroke="white"><circle r="6"/></g><g transform="translate(448 186.06273817149932)" fill="#4b519c" stroke="white"><circle r="6"/></g><polyline points="48,107.27461847990199 128,119.97596027676059 208,59.898303583767046 288,214.20897462261993 368,194.20683283348478 448,186.2072465835192" fill="none" stroke="#843b61" stroke-width="3" stroke-dasharray="8 5"/><g transform="translate(48 107.27461847990199)" fill="#843b61" stroke="white"><rect x="-5" y="-5" width="10" height="10"/></g><g transform="translate(128 119.97596027676059)" fill="#843b61" stroke="white"><rect x="-5" y="-5" width="10" height="10"/></g><g transform="translate(208 59.898303583767046)" fill="#843b61" stroke="white"><rect x="-5" y="-5" width="10" height="10"/></g><g transform="translate(288 214.20897462261993)" fill="#843b61" stroke="white"><rect x="-5" y="-5" width="10" height="10"/></g><g transform="translate(368 194.20683283348478)" fill="#843b61" stroke="white"><rect x="-5" y="-5" width="10" height="10"/></g><g transform="translate(448 186.2072465835192)" fill="#843b61" stroke="white"><rect x="-5" y="-5" width="10" height="10"/></g><polyline points="48,107.27464698292025 128,119.97598786000259 208,137.66027419685233 288,157.83841971969164 368,174.59249187480648 448,186.06210510115534" fill="none" stroke="#006755" stroke-width="3" stroke-dasharray="3 3"/><g transform="translate(48 107.27464698292025)" fill="#006755" stroke="white"><path d="M0 -6L6 5H-6Z"/></g><g transform="translate(128 119.97598786000259)" fill="#006755" stroke="white"><path d="M0 -6L6 5H-6Z"/></g><g transform="translate(208 137.66027419685233)" fill="#006755" stroke="white"><path d="M0 -6L6 5H-6Z"/></g><g transform="translate(288 157.83841971969164)" fill="#006755" stroke="white"><path d="M0 -6L6 5H-6Z"/></g><g transform="translate(368 174.59249187480648)" fill="#006755" stroke="white"><path d="M0 -6L6 5H-6Z"/></g><g transform="translate(448 186.06210510115534)" fill="#006755" stroke="white"><path d="M0 -6L6 5H-6Z"/></g></svg></figure><div tabindex="0" role="region" aria-label="Hillslope 581 · Outlet volume in m³ · 6 June 1996" class="scroller"><table><caption>Hillslope 581 · Outlet volume in m³ · 6 June 1996</caption><thead><tr><th scope="col">Start</th><th scope="col">Original adaptive</th><th scope="col">One hour longer</th><th scope="col">Fixed 10 min</th></tr></thead><tbody><tr><th scope="row">15:00</th><td>28.43</td><td>28.43</td><td>28.43</td></tr><tr><th scope="row">16:00</th><td>44.89</td><td>25.26</td><td>25.26</td></tr><tr><th scope="row">17:00</th><td>2.72</td><td>40.28</td><td>20.83</td></tr><tr><th scope="row">18:00</th><td>14.66</td><td>1.70</td><td>15.79</td></tr><tr><th scope="row">19:00</th><td>11.58</td><td>6.70</td><td>11.60</td></tr><tr><th scope="row">20:00</th><td>8.73</td><td>8.70</td><td>8.73</td></tr></tbody></table></div></div>
+</section>
+<section id="test">
+<h2>Hourly updates delayed infiltration after drainage freed space</h2>
+<p>At 16:00 the last section of 581 had 4.28 m³ of space available for infiltration. Water filled it in ten minutes. The surface calculation allowed no more infiltration there until 17:00. With ten-minute exchanges on all sections, the last section took in 25.70 m³ over the hour. It absorbed 21.42 m³ more, received 1.00 m³ less directly from uphill and ended with 2.79 m³ less on the surface. Together these changes reduced outflow by 19.63 m³.</p>
+<p>On hillslope 350, the last section took in 134.19 m³ during the switch hour. Keeping ten-minute exchanges increased that to 434.06 m³. The section drew on water already on the surface and finished with 125.21 m³ less in surface storage. Direct inflow from uphill also fell by 0.31 m³. Together those changes cut outlet flow by 174.97 m³.</p>
+<p>We changed only the indicated hour on each hillside. First we increased the number of internal soil drainage steps from eight to twelve. Then we ran six exchanges with twelve drainage steps and withheld changes in available space until hour close. Infiltration still used up space. Finally, we let each exchange update the space on all sections.</p>
+<div tabindex="0" role="region" aria-label="Outlet volume in the affected hour · m³" class="scroller"><table><caption>Outlet volume in the affected hour · m³</caption><thead><tr><th scope="col">Soil calculation</th><th scope="col">581 · 6 Jun 1996 at 16:00</th><th scope="col">350 · 24 Oct 2010 at 04:00</th></tr></thead><tbody><tr><th scope="row">Original adaptive</th><td>44.89</td><td>177.04</td></tr><tr><th scope="row">Extra drainage steps</th><td>44.89</td><td>177.04</td></tr><tr><th scope="row">Six exchanges, space updates withheld</th><td>44.89</td><td>177.04</td></tr><tr><th scope="row">Six exchanges with space updates</th><td>25.26</td><td>2.07</td></tr></tbody></table></div>
+<p>Extra drainage steps left both spikes intact. Updating available space within the hour removed them. The values describe the model’s response. We have no field measurements for this comparison.</p>
+</section>
+<section id="decision">
+<h2>Let ongoing runoff determine when to switch back</h2>
+<p>The original rule selects this hour and the next when net rain or melt rises on any section. When direct surface outflow rises during a completed hour, the rule selects the next two hours. Every section exchanges water six times in each selected hour. Other hours get one exchange.</p>
+<p><strong>The extended rule</strong> keeps those triggers. If a section with soil sends direct surface flow downhill during a selected hour, the model selects the next hour too. It repeats this check until the flow stops. Water that returns to the surface from below ground accumulates during exchanges and reaches the next section over the following hour. Its volume can change.</p>
+<p>The original rule discarded any pending selections at midnight. Even after we extended the rule for ongoing runoff, 59% of the remaining hourly volume difference from fixed ten minutes fell between midnight and 02:00. Keeping scheduled exchanges across midnight reduced the full-record difference from 25,893 to 2,319 m³ across the five hillsides.</p>
+<h3>How close does each rule come to a finer calculation?</h3>
+<p>We ran each rectangle with the same weather, slope, soil and cover for 46 years. The reference calculates surface flow and soil exchange every 30 seconds. For each hour, take the absolute difference in outlet water volume. Sum those differences and divide by the reference volume. A smaller gap means closer agreement with the finer calculation.</p>
+<div tabindex="0" role="region" aria-label="Hourly outlet volume gap from 30 seconds · %" class="scroller"><table><caption>Hourly outlet volume gap from 30 seconds · %</caption><thead><tr><th scope="col">Hillslope</th><th scope="col">Hourly</th><th scope="col">Original adaptive</th><th scope="col">Extended</th><th scope="col">Fixed 10 min</th></tr></thead><tbody><tr><th scope="row">350</th><td>5.00</td><td>8.25</td><td>1.32</td><td>1.29</td></tr><tr><th scope="row">547</th><td>4.27</td><td>2.40</td><td>1.40</td><td>1.40</td></tr><tr><th scope="row">548</th><td>3.12</td><td>1.23</td><td>0.95</td><td>0.88</td></tr><tr><th scope="row">549</th><td>3.49</td><td>2.71</td><td>1.30</td><td>1.29</td></tr><tr><th scope="row">581</th><td>4.64</td><td>6.08</td><td>1.19</td><td>1.16</td></tr><tr><th scope="row">All five</th><td>3.90</td><td>2.99</td><td>1.26</td><td>1.23</td></tr></tbody></table></div>
+<p>The extended rule includes the midnight change. On 581 it gave 25.26 and 20.83 m³ in the two problem hours. On 350 it gave 2.07 m³ during the switch hour. Individual errors remain. At 15:00 on 30 December 2022 the extended rule gave 105.91 m³ on 581, versus 85.69 m³ with fixed ten minutes.</p>
+<p>Across 230 hillside-years, the hour of maximum flow differed from the reference in 11 cases with the extended rule, 22 with the original rule and 34 with hourly exchange.</p>
+<h3>How closely does each rule reproduce daily deposition?</h3>
+<p>For each hillside and day, count deposition up to the amount in the 30-second run. <strong>Capture</strong> measures that overlap as a share of all reference deposition. <strong>Excess</strong> counts any additional deposition against the same total. Neither measure tests where sediment settled. The delivery gap sums absolute daily differences in sediment leaving the hillside and divides by total reference delivery.</p>
+<div tabindex="0" role="region" aria-label="Daily sediment comparison with 30 seconds · All five hillsides · %" class="scroller"><table><caption>Daily sediment comparison with 30 seconds · All five hillsides · %</caption><thead><tr><th scope="col">Rule</th><th scope="col">Capture</th><th scope="col">Excess</th><th scope="col">Delivery gap</th></tr></thead><tbody><tr><th scope="row">Hourly</th><td>70.29</td><td>6.83</td><td>10.71</td></tr><tr><th scope="row">Original adaptive</th><td>87.88</td><td>1.93</td><td>3.24</td></tr><tr><th scope="row">Extended</th><td>87.97</td><td>1.89</td><td>3.18</td></tr><tr><th scope="row">Fixed 10 min</th><td>87.98</td><td>1.89</td><td>3.18</td></tr></tbody></table></div>
+<p>Extending the rule changed deposition capture by less than one tenth of a percentage point. Its main benefit was the timing of water moving downhill.</p>
+<h3>What does the extra work cost?</h3>
+<p>We timed each hillside with one worker. Wall and processor (CPU) times sum the five hillside averages. The five jobs ran concurrently, so the sum of their wall times exceeds the elapsed time for the batch. Peak memory gives the largest resident memory for one job in mebibytes (MiB).</p><div tabindex="0" role="region" aria-label="Five complete histories · Four repetitions per rule" class="scroller"><table><caption>Five complete histories · Four repetitions per rule</caption><thead><tr><th scope="col">Rule</th><th scope="col">Wall time (s)</th><th scope="col">CPU time (s)</th><th scope="col">Peak memory (MiB)</th></tr></thead><tbody><tr><th scope="row">Hourly</th><td>74.09</td><td>73.94</td><td>79.65</td></tr><tr><th scope="row">Original adaptive</th><td>78.73</td><td>78.68</td><td>78.66</td></tr><tr><th scope="row">Extended</th><td>80.07</td><td>79.97</td><td>79.56</td></tr><tr><th scope="row">Fixed 10 min</th><td>94.97</td><td>94.92</td><td>78.12</td></tr></tbody></table></div>
+<p>The extended rule used 8.2% more processor time than hourly exchange and 15.8% less than fixed ten minutes on this workload.</p>
+<div class="answer"><strong>Recommendation.</strong> Use the extended rule on connected rectangular hillsides. Keep hourly erosion and reporting. These tests cover five Blackwood rectangles. They leave single sections, mapped widths and the production executable unchanged.</div>
+</section>
+<section id="data">
+<h2>Methods and data</h2>
+<p>WEPP stands for Water Erosion Prediction Project. We used Forest-RS 1872d074 for the experimental changes and timing runs. We reused the 6c29f5d4 Blackwood comparison histories. The original adaptive output files matched across the two builds. The 30-second run measures sensitivity to the calculation interval. It cannot establish field accuracy.</p>
+<p><a download="soil-update-tables.csv" href="data:text/csv;base64,VGFibGUsUm93LFF1YW50aXR5LFZhbHVlDQpIaWxsc2xvcGUgNTgxIMK3IE91dGxldCB2b2x1bWUgaW4gbcKzIMK3IDYgSnVuZSAxOTk2LDE1OjAwLE9yaWdpbmFsIGFkYXB0aXZlLDI4LjQzMTM0Nzg5MDA0OTIzNQ0KSGlsbHNsb3BlIDU4MSDCtyBPdXRsZXQgdm9sdW1lIGluIG3CsyDCtyA2IEp1bmUgMTk5NiwxNTowMCxPbmUgaG91ciBsb25nZXIsMjguNDMxMzQ1MzgwMDI0NTAzDQpIaWxsc2xvcGUgNTgxIMK3IE91dGxldCB2b2x1bWUgaW4gbcKzIMK3IDYgSnVuZSAxOTk2LDE1OjAwLEZpeGVkIDEwIG1pbiwyOC40MzEzMzgyNTQyNjk5NA0KSGlsbHNsb3BlIDU4MSDCtyBPdXRsZXQgdm9sdW1lIGluIG3CsyDCtyA2IEp1bmUgMTk5NiwxNjowMCxPcmlnaW5hbCBhZGFwdGl2ZSw0NC44ODcxNjk4ODI4NDU1OA0KSGlsbHNsb3BlIDU4MSDCtyBPdXRsZXQgdm9sdW1lIGluIG3CsyDCtyA2IEp1bmUgMTk5NiwxNjowMCxPbmUgaG91ciBsb25nZXIsMjUuMjU2MDA5OTMwODA5ODUzDQpIaWxsc2xvcGUgNTgxIMK3IE91dGxldCB2b2x1bWUgaW4gbcKzIMK3IDYgSnVuZSAxOTk2LDE2OjAwLEZpeGVkIDEwIG1pbiwyNS4yNTYwMDMwMzQ5OTkzNTMNCkhpbGxzbG9wZSA1ODEgwrcgT3V0bGV0IHZvbHVtZSBpbiBtwrMgwrcgNiBKdW5lIDE5OTYsMTc6MDAsT3JpZ2luYWwgYWRhcHRpdmUsMi43MTk3NzQzMTI3MzYxNTUNCkhpbGxzbG9wZSA1ODEgwrcgT3V0bGV0IHZvbHVtZSBpbiBtwrMgwrcgNiBKdW5lIDE5OTYsMTc6MDAsT25lIGhvdXIgbG9uZ2VyLDQwLjI3NTQyNDEwNDA1ODI0DQpIaWxsc2xvcGUgNTgxIMK3IE91dGxldCB2b2x1bWUgaW4gbcKzIMK3IDYgSnVuZSAxOTk2LDE3OjAwLEZpeGVkIDEwIG1pbiwyMC44MzQ5MzE0NTA3ODY5MTgNCkhpbGxzbG9wZSA1ODEgwrcgT3V0bGV0IHZvbHVtZSBpbiBtwrMgwrcgNiBKdW5lIDE5OTYsMTg6MDAsT3JpZ2luYWwgYWRhcHRpdmUsMTQuNjU1MjU1MTAyNjExMjcNCkhpbGxzbG9wZSA1ODEgwrcgT3V0bGV0IHZvbHVtZSBpbiBtwrMgwrcgNiBKdW5lIDE5OTYsMTg6MDAsT25lIGhvdXIgbG9uZ2VyLDEuNjk3NzU2MzQ0MzQ1MDE5Nw0KSGlsbHNsb3BlIDU4MSDCtyBPdXRsZXQgdm9sdW1lIGluIG3CsyDCtyA2IEp1bmUgMTk5NiwxODowMCxGaXhlZCAxMCBtaW4sMTUuNzkwMzk1MDcwMDc3MDkxDQpIaWxsc2xvcGUgNTgxIMK3IE91dGxldCB2b2x1bWUgaW4gbcKzIMK3IDYgSnVuZSAxOTk2LDE5OjAwLE9yaWdpbmFsIGFkYXB0aXZlLDExLjU3OTgwODY3NDAzMDMxDQpIaWxsc2xvcGUgNTgxIMK3IE91dGxldCB2b2x1bWUgaW4gbcKzIMK3IDYgSnVuZSAxOTk2LDE5OjAwLE9uZSBob3VyIGxvbmdlciw2LjY5ODI5MTc5MTYyODgwNg0KSGlsbHNsb3BlIDU4MSDCtyBPdXRsZXQgdm9sdW1lIGluIG3CsyDCtyA2IEp1bmUgMTk5NiwxOTowMCxGaXhlZCAxMCBtaW4sMTEuNjAxODc3MDMxMjk4MzgNCkhpbGxzbG9wZSA1ODEgwrcgT3V0bGV0IHZvbHVtZSBpbiBtwrMgwrcgNiBKdW5lIDE5OTYsMjA6MDAsT3JpZ2luYWwgYWRhcHRpdmUsOC43MzQzMTU0NTcxMjUxNw0KSGlsbHNsb3BlIDU4MSDCtyBPdXRsZXQgdm9sdW1lIGluIG3CsyDCtyA2IEp1bmUgMTk5NiwyMDowMCxPbmUgaG91ciBsb25nZXIsOC42OTgxODgzNTQxMjAxOTgNCkhpbGxzbG9wZSA1ODEgwrcgT3V0bGV0IHZvbHVtZSBpbiBtwrMgwrcgNiBKdW5lIDE5OTYsMjA6MDAsRml4ZWQgMTAgbWluLDguNzM0NDczNzI0NzExMTY1DQpPdXRsZXQgdm9sdW1lIGluIHRoZSBhZmZlY3RlZCBob3VyIMK3IG3CsyxPcmlnaW5hbCBhZGFwdGl2ZSw1ODEgwrcgNiBKdW4gMTk5NiBhdCAxNjowMCw0NC44ODcxNjk4ODI4NDU1OA0KT3V0bGV0IHZvbHVtZSBpbiB0aGUgYWZmZWN0ZWQgaG91ciDCtyBtwrMsT3JpZ2luYWwgYWRhcHRpdmUsMzUwIMK3IDI0IE9jdCAyMDEwIGF0IDA0OjAwLDE3Ny4wMzg3NzQyNzI1MDU1DQpPdXRsZXQgdm9sdW1lIGluIHRoZSBhZmZlY3RlZCBob3VyIMK3IG3CsyxFeHRyYSBkcmFpbmFnZSBzdGVwcyw1ODEgwrcgNiBKdW4gMTk5NiBhdCAxNjowMCw0NC44ODcxNjQyNTc1ODg5NQ0KT3V0bGV0IHZvbHVtZSBpbiB0aGUgYWZmZWN0ZWQgaG91ciDCtyBtwrMsRXh0cmEgZHJhaW5hZ2Ugc3RlcHMsMzUwIMK3IDI0IE9jdCAyMDEwIGF0IDA0OjAwLDE3Ny4wMzg3NjQwOTg2OTAzNA0KT3V0bGV0IHZvbHVtZSBpbiB0aGUgYWZmZWN0ZWQgaG91ciDCtyBtwrMsIlNpeCBleGNoYW5nZXMsIHNwYWNlIHVwZGF0ZXMgd2l0aGhlbGQiLDU4MSDCtyA2IEp1biAxOTk2IGF0IDE2OjAwLDQ0Ljg4NzE2OTA4NTUzOTIxDQpPdXRsZXQgdm9sdW1lIGluIHRoZSBhZmZlY3RlZCBob3VyIMK3IG3CsywiU2l4IGV4Y2hhbmdlcywgc3BhY2UgdXBkYXRlcyB3aXRoaGVsZCIsMzUwIMK3IDI0IE9jdCAyMDEwIGF0IDA0OjAwLDE3Ny4wMzg3NzQ3MDYyNTE4NA0KT3V0bGV0IHZvbHVtZSBpbiB0aGUgYWZmZWN0ZWQgaG91ciDCtyBtwrMsU2l4IGV4Y2hhbmdlcyB3aXRoIHNwYWNlIHVwZGF0ZXMsNTgxIMK3IDYgSnVuIDE5OTYgYXQgMTY6MDAsMjUuMjU2MDA5OTMwODA5ODUzDQpPdXRsZXQgdm9sdW1lIGluIHRoZSBhZmZlY3RlZCBob3VyIMK3IG3CsyxTaXggZXhjaGFuZ2VzIHdpdGggc3BhY2UgdXBkYXRlcywzNTAgwrcgMjQgT2N0IDIwMTAgYXQgMDQ6MDAsMi4wNjU0MDkwNzQ1NzgzMDI1DQpIb3VybHkgb3V0bGV0IHZvbHVtZSBnYXAgZnJvbSAzMCBzZWNvbmRzIMK3ICUsMzUwLEhvdXJseSw1LjAwMjQxMTEyNjYxODU1OQ0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLDM1MCxPcmlnaW5hbCBhZGFwdGl2ZSw4LjI1MDE5MTk3NjAyODkwMQ0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLDM1MCxFeHRlbmRlZCwxLjMxODk3Mjg1MjA3NzM5MTENCkhvdXJseSBvdXRsZXQgdm9sdW1lIGdhcCBmcm9tIDMwIHNlY29uZHMgwrcgJSwzNTAsRml4ZWQgMTAgbWluLDEuMjkzMTEzMTU3MjQzOTQ3Mg0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLDU0NyxIb3VybHksNC4yNjYwNzcxNjk1MjY4MjcNCkhvdXJseSBvdXRsZXQgdm9sdW1lIGdhcCBmcm9tIDMwIHNlY29uZHMgwrcgJSw1NDcsT3JpZ2luYWwgYWRhcHRpdmUsMi40MDAxOTk5NzM0OTQ3ODM2DQpIb3VybHkgb3V0bGV0IHZvbHVtZSBnYXAgZnJvbSAzMCBzZWNvbmRzIMK3ICUsNTQ3LEV4dGVuZGVkLDEuMzk3ODAyODkyODgyNDc0DQpIb3VybHkgb3V0bGV0IHZvbHVtZSBnYXAgZnJvbSAzMCBzZWNvbmRzIMK3ICUsNTQ3LEZpeGVkIDEwIG1pbiwxLjM5NjE4OTgxNzkyOTUwNDUNCkhvdXJseSBvdXRsZXQgdm9sdW1lIGdhcCBmcm9tIDMwIHNlY29uZHMgwrcgJSw1NDgsSG91cmx5LDMuMTE2Mjg4NzA3ODM0MTQ2NA0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLDU0OCxPcmlnaW5hbCBhZGFwdGl2ZSwxLjIyNjAwOTg5NDQ2NDA4NzYNCkhvdXJseSBvdXRsZXQgdm9sdW1lIGdhcCBmcm9tIDMwIHNlY29uZHMgwrcgJSw1NDgsRXh0ZW5kZWQsMC45NTM2NDQzNjQyOTYyMjQ1DQpIb3VybHkgb3V0bGV0IHZvbHVtZSBnYXAgZnJvbSAzMCBzZWNvbmRzIMK3ICUsNTQ4LEZpeGVkIDEwIG1pbiwwLjg4MTYzNDUyNDA4NzIzNTENCkhvdXJseSBvdXRsZXQgdm9sdW1lIGdhcCBmcm9tIDMwIHNlY29uZHMgwrcgJSw1NDksSG91cmx5LDMuNDg4MjIxMjkzMzQ2MzINCkhvdXJseSBvdXRsZXQgdm9sdW1lIGdhcCBmcm9tIDMwIHNlY29uZHMgwrcgJSw1NDksT3JpZ2luYWwgYWRhcHRpdmUsMi43MDkzNjgzNDMyMzk0MDY3DQpIb3VybHkgb3V0bGV0IHZvbHVtZSBnYXAgZnJvbSAzMCBzZWNvbmRzIMK3ICUsNTQ5LEV4dGVuZGVkLDEuMzAzNzgxNTQ1OTMyMTk2Mg0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLDU0OSxGaXhlZCAxMCBtaW4sMS4yODUwNjEzNjg2Mzk1MTkxDQpIb3VybHkgb3V0bGV0IHZvbHVtZSBnYXAgZnJvbSAzMCBzZWNvbmRzIMK3ICUsNTgxLEhvdXJseSw0LjY0MDIzMjY5NTYzMzE4Ng0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLDU4MSxPcmlnaW5hbCBhZGFwdGl2ZSw2LjA3Njk3MTIwMTI4ODU3NA0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLDU4MSxFeHRlbmRlZCwxLjE5MjQwMTI5NzE1MzM3Mw0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLDU4MSxGaXhlZCAxMCBtaW4sMS4xNTk1NTE3MTEyOTIxNzg3DQpIb3VybHkgb3V0bGV0IHZvbHVtZSBnYXAgZnJvbSAzMCBzZWNvbmRzIMK3ICUsQWxsIGZpdmUsSG91cmx5LDMuOTA0OTA5MjI2NTg0NDY5DQpIb3VybHkgb3V0bGV0IHZvbHVtZSBnYXAgZnJvbSAzMCBzZWNvbmRzIMK3ICUsQWxsIGZpdmUsT3JpZ2luYWwgYWRhcHRpdmUsMi45OTE2ODE5NjI5NDQ4MjQNCkhvdXJseSBvdXRsZXQgdm9sdW1lIGdhcCBmcm9tIDMwIHNlY29uZHMgwrcgJSxBbGwgZml2ZSxFeHRlbmRlZCwxLjI1NzU4NTg1NjMyOTc1MQ0KSG91cmx5IG91dGxldCB2b2x1bWUgZ2FwIGZyb20gMzAgc2Vjb25kcyDCtyAlLEFsbCBmaXZlLEZpeGVkIDEwIG1pbiwxLjIzMTc3MTg2MTY5MTcwODINCkRhaWx5IHNlZGltZW50IGNvbXBhcmlzb24gd2l0aCAzMCBzZWNvbmRzIMK3IEFsbCBmaXZlIGhpbGxzaWRlcyDCtyAlLEhvdXJseSxDYXB0dXJlLDcwLjI4OTg0ODc1Nzg3MzY3DQpEYWlseSBzZWRpbWVudCBjb21wYXJpc29uIHdpdGggMzAgc2Vjb25kcyDCtyBBbGwgZml2ZSBoaWxsc2lkZXMgwrcgJSxIb3VybHksRXhjZXNzLDYuODI2MDE5MTEyNTYwODQ2NQ0KRGFpbHkgc2VkaW1lbnQgY29tcGFyaXNvbiB3aXRoIDMwIHNlY29uZHMgwrcgQWxsIGZpdmUgaGlsbHNpZGVzIMK3ICUsSG91cmx5LERlbGl2ZXJ5IGdhcCwxMC43MTI3MDMwNjM1NjMxNzUNCkRhaWx5IHNlZGltZW50IGNvbXBhcmlzb24gd2l0aCAzMCBzZWNvbmRzIMK3IEFsbCBmaXZlIGhpbGxzaWRlcyDCtyAlLE9yaWdpbmFsIGFkYXB0aXZlLENhcHR1cmUsODcuODgxMTA3MTY5MjAyODgNCkRhaWx5IHNlZGltZW50IGNvbXBhcmlzb24gd2l0aCAzMCBzZWNvbmRzIMK3IEFsbCBmaXZlIGhpbGxzaWRlcyDCtyAlLE9yaWdpbmFsIGFkYXB0aXZlLEV4Y2VzcywxLjkyNzczNzU1NzM0NzQxOTQNCkRhaWx5IHNlZGltZW50IGNvbXBhcmlzb24gd2l0aCAzMCBzZWNvbmRzIMK3IEFsbCBmaXZlIGhpbGxzaWRlcyDCtyAlLE9yaWdpbmFsIGFkYXB0aXZlLERlbGl2ZXJ5IGdhcCwzLjIzNzQxNjUwOTIwNzc2MjINCkRhaWx5IHNlZGltZW50IGNvbXBhcmlzb24gd2l0aCAzMCBzZWNvbmRzIMK3IEFsbCBmaXZlIGhpbGxzaWRlcyDCtyAlLEV4dGVuZGVkLENhcHR1cmUsODcuOTY4MzQ5MzAzODg1MjgNCkRhaWx5IHNlZGltZW50IGNvbXBhcmlzb24gd2l0aCAzMCBzZWNvbmRzIMK3IEFsbCBmaXZlIGhpbGxzaWRlcyDCtyAlLEV4dGVuZGVkLEV4Y2VzcywxLjg5NDcyNTc4NTY1NDY2NjQNCkRhaWx5IHNlZGltZW50IGNvbXBhcmlzb24gd2l0aCAzMCBzZWNvbmRzIMK3IEFsbCBmaXZlIGhpbGxzaWRlcyDCtyAlLEV4dGVuZGVkLERlbGl2ZXJ5IGdhcCwzLjE3ODQwMzAxNDUzMDQwNA0KRGFpbHkgc2VkaW1lbnQgY29tcGFyaXNvbiB3aXRoIDMwIHNlY29uZHMgwrcgQWxsIGZpdmUgaGlsbHNpZGVzIMK3ICUsRml4ZWQgMTAgbWluLENhcHR1cmUsODcuOTc4MjcxMjkxOTQ4NTcNCkRhaWx5IHNlZGltZW50IGNvbXBhcmlzb24gd2l0aCAzMCBzZWNvbmRzIMK3IEFsbCBmaXZlIGhpbGxzaWRlcyDCtyAlLEZpeGVkIDEwIG1pbixFeGNlc3MsMS44ODUzOTQ1MjA3MDU3MTYzDQpEYWlseSBzZWRpbWVudCBjb21wYXJpc29uIHdpdGggMzAgc2Vjb25kcyDCtyBBbGwgZml2ZSBoaWxsc2lkZXMgwrcgJSxGaXhlZCAxMCBtaW4sRGVsaXZlcnkgZ2FwLDMuMTc1MjIzMjUxODMzNjc4DQpGaXZlIGNvbXBsZXRlIGhpc3RvcmllcyDCtyBGb3VyIHJlcGV0aXRpb25zIHBlciBydWxlLEhvdXJseSxXYWxsIHRpbWUgKHMpLDc0LjA4NzQ5OTk5OTk5OTk5DQpGaXZlIGNvbXBsZXRlIGhpc3RvcmllcyDCtyBGb3VyIHJlcGV0aXRpb25zIHBlciBydWxlLEhvdXJseSxDUFUgdGltZSAocyksNzMuOTQNCkZpdmUgY29tcGxldGUgaGlzdG9yaWVzIMK3IEZvdXIgcmVwZXRpdGlvbnMgcGVyIHJ1bGUsSG91cmx5LFBlYWsgbWVtb3J5IChNaUIpLDc5LjY1MjM0Mzc1DQpGaXZlIGNvbXBsZXRlIGhpc3RvcmllcyDCtyBGb3VyIHJlcGV0aXRpb25zIHBlciBydWxlLE9yaWdpbmFsIGFkYXB0aXZlLFdhbGwgdGltZSAocyksNzguNzI5OTk5OTk5OTk5OTkNCkZpdmUgY29tcGxldGUgaGlzdG9yaWVzIMK3IEZvdXIgcmVwZXRpdGlvbnMgcGVyIHJ1bGUsT3JpZ2luYWwgYWRhcHRpdmUsQ1BVIHRpbWUgKHMpLDc4LjY4DQpGaXZlIGNvbXBsZXRlIGhpc3RvcmllcyDCtyBGb3VyIHJlcGV0aXRpb25zIHBlciBydWxlLE9yaWdpbmFsIGFkYXB0aXZlLFBlYWsgbWVtb3J5IChNaUIpLDc4LjY2NDA2MjUNCkZpdmUgY29tcGxldGUgaGlzdG9yaWVzIMK3IEZvdXIgcmVwZXRpdGlvbnMgcGVyIHJ1bGUsRXh0ZW5kZWQsV2FsbCB0aW1lIChzKSw4MC4wNw0KRml2ZSBjb21wbGV0ZSBoaXN0b3JpZXMgwrcgRm91ciByZXBldGl0aW9ucyBwZXIgcnVsZSxFeHRlbmRlZCxDUFUgdGltZSAocyksNzkuOTcNCkZpdmUgY29tcGxldGUgaGlzdG9yaWVzIMK3IEZvdXIgcmVwZXRpdGlvbnMgcGVyIHJ1bGUsRXh0ZW5kZWQsUGVhayBtZW1vcnkgKE1pQiksNzkuNTU4NTkzNzUNCkZpdmUgY29tcGxldGUgaGlzdG9yaWVzIMK3IEZvdXIgcmVwZXRpdGlvbnMgcGVyIHJ1bGUsRml4ZWQgMTAgbWluLFdhbGwgdGltZSAocyksOTQuOTcNCkZpdmUgY29tcGxldGUgaGlzdG9yaWVzIMK3IEZvdXIgcmVwZXRpdGlvbnMgcGVyIHJ1bGUsRml4ZWQgMTAgbWluLENQVSB0aW1lIChzKSw5NC45MjI1DQpGaXZlIGNvbXBsZXRlIGhpc3RvcmllcyDCtyBGb3VyIHJlcGV0aXRpb25zIHBlciBydWxlLEZpeGVkIDEwIG1pbixQZWFrIG1lbW9yeSAoTWlCKSw3OC4xMjUNCg==">Download the report tables (CSV)</a> · <a href="transition/README.md">Methods and replay</a> · <a href="transition/review.md">Reader checks</a> · <a href="transition/events.csv">Storm hours</a> · <a href="transition/intervals.csv">Ten-minute records</a> · <a href="transition/scores.csv">All comparisons</a> · <a href="transition/benchmark.csv">Run costs</a> · <a href="package.md">Hillslope study</a></p>
+</section>
+</main></body></html>

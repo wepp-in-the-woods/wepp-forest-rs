@@ -1,14 +1,20 @@
 # What does a simpler hillslope leave out?
 
-**I3 verified · Rectangular timing decision ready · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
+**I3 verified · Extended exchange rule ready for review · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
 
 A 60 mm storm drops 1,800 m³ of rain on three hectares. How much water and sediment leave the hillslope when we replace its changing width, soil depth and vegetation with one representative value for each? Where do those assumptions change the answer?
 
 Build four standalone HTML reports for watershed managers. Start with a map and a pair of simulations. Let the reader follow water from the divide to the outlet and check each explanation against the plotted values. Finish with the decision about forest cover below a burn. These synthetic examples test how the model responds to its inputs. They cannot establish accuracy at a field site.
 
+## When can a rectangle return to hourly exchange?
+
+[Follow the two runoff spikes](transition.html). When the model switched back to hourly soil exchange, the surface could no longer use space that drainage freed within the hour. On 581, delaying the switch one hour moved the spike one hour. **Keep ten-minute exchange while any section with soil still sheds direct runoff. Honor pending exchanges across midnight.** This extension reduced the hourly volume gap from the 30-second calculation on all five rectangles. The pooled gap fell from 2.99% to 1.26%. Fixed ten minutes gave 1.23%. Daily deposition capture reached 87.97%.
+
+[Methods and replay](transition/README.md) · [Review](transition/review.md) · [Storm hours](transition/events.csv) · [Infiltration and storage](transition/intervals.csv) · [Pooled results](transition/summary.csv) · [Individual hillsides](transition/scores.csv) · [Synthetic checks](transition/synthetic.csv) · [Timing](transition/benchmark.csv)
+
 ## Should connected rectangles exchange water more often?
 
-[Read the soil exchange study](exchange.html). We recommend adaptive ten-minute exchange with one extra hour on connected rectangles. On five Blackwood rectangles, it reproduced 87.88% of daily deposition in the 30-second comparison, up from 70.29% with hourly exchange. It cost 8.3% more CPU. Daily runoff and sediment delivery moved closer on all five. Hourly runoff moved farther away on 350 and 581. The production rule remains hourly on rectangles pending operator review.
+[Read the soil exchange study](exchange.html). The first study proposed adaptive ten-minute exchange with one extra hour on connected rectangles. The switch tests above refine that recommendation. On five Blackwood rectangles, it reproduced 87.88% of daily deposition in the 30-second comparison, up from 70.29% with hourly exchange. It cost 8.3% more CPU. Daily runoff and sediment delivery moved closer on all five. Hourly runoff moved farther away on 350 and 581. The production rule remains hourly on rectangles pending operator review.
 
 [Methods](exchange/README.md) · [Review](exchange/review.md) · [Synthetic cases](exchange/totals.csv) · [Blackwood scores](exchange/blackwood.csv) · [Switch hours](exchange/transitions.csv) · [Release costs](exchange/benchmark.csv)
 
@@ -44,7 +50,7 @@ The [I0 pilot](i0/README.md) verified 768 one-year histories across 128 profiles
 | I3 · [Rock, fire and forest](cover.html) | [Rock, fire and forest](story.md#3-can-a-forest-strip-retain-water-and-sediment-from-upslope) | Complete. [Pathways and timing](i3/README.md) · [Independent reviews](i3/review.md) |
 | I4 · `simplification.html` | [One hillside, progressively simpler inputs](story.md#4-what-does-a-single-hillslope-average-hide) | Trace what each assumption changes. Explain which comparisons support a decision and where effects remain entangled. |
 
-Review the rectangular timing decision before changing production. Start I4 with the [convex narrowing hillside](design.md#i4-simplify-one-map-in-steps). Compare the two rectangles and keep the soil exchange comparison visible when interpreting changes in deposition. Finish the reports in order so each answers the question the preceding report leaves open. Each report needs [fresh editorial, scientific and accessibility review](review.md#require-independent-review-twice) of its draft and its rendered text. Record the evidence and close findings before advancing. Publish links here and in the index as each report clears review.
+Review the extended rule before changing production. Start I4 with the [convex narrowing hillside](design.md#i4-simplify-one-map-in-steps). Compare the two rectangles and keep the soil exchange comparison visible when interpreting changes in deposition. Finish the reports in order so each answers the question the preceding report leaves open. Each report needs [fresh editorial, scientific and accessibility review](review.md#require-independent-review-twice) of its draft and its rendered text. Record the evidence and close findings before advancing. Publish links here and in the index as each report clears review.
 
 ## Boundaries
 
