@@ -82,11 +82,23 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
     assert!(read(HILL).unwrap().distributed_hydrology);
     let standard = format!("distributed_hydrology = false\n{HILL}");
     assert!(!read(&standard).unwrap().distributed_hydrology);
+    assert!(read(HILL).unwrap().rock_fragment_porosity());
+    assert!(!read(&standard).unwrap().rock_fragment_porosity());
+    for setting in [true, false] {
+        for base in [HILL, &standard] {
+            let text = format!("rock_fragment_porosity = {setting}\n{base}");
+            assert_eq!(read(&text).unwrap().rock_fragment_porosity(), setting);
+        }
+    }
     assert!(read(&standard.replace("hourly", "daily")).is_ok());
     assert!(read(&HILL.replace("hourly", "daily")).is_err());
     let trial = format!("distributed_hydrology = true\n{HILL}");
     assert!(read(&trial).unwrap().distributed_hydrology);
     for invalid in [
+        format!("subsurface_solver='other'\n{HILL}"),
+        format!("subsurface_solver='d6'\nsubsurface_solver='d6'\n{HILL}"),
+        format!("rock_fragment_porosity='true'\n{HILL}"),
+        format!("rock_fragment_porosity=true\nrock_fragment_porosity=true\n{HILL}"),
         format!("drainage = 'd6'\n{HILL}"),
         format!("drainage = 'legacy'\n{trial}"),
         format!("distributed_hydrology = 1\n{HILL}"),
@@ -108,9 +120,18 @@ fn distributed_hydrology_is_an_hourly_rainfed_run_file_choice() {
         .status
         .success()
     );
+    for flag in ["--rock-fragment-porosity", "--subsurface-solver"] {
+        assert!(
+            !invoke(&sample, &["run", "p1.run.toml", flag, "invalid"])
+                .status
+                .success()
+        );
+    }
     let inherited = Command::new(env!("CARGO_BIN_EXE_wepp-forest-rs"))
         .current_dir(&sample)
         .env("WEPP_DISTRIBUTED", "0")
+        .env("WEPP_ROCK_FRAGMENT_POROSITY", "false")
+        .env("WEPP_SUBSURFACE_SOLVER", "hsb_semi_implicit")
         .env("WEPP_SNOWPACK_MODEL", "legacy_forest")
         .env("WEPP_COMPACTION_RATE_MULTIPLIER", "-1")
         .env("WEPP_HOURLY_TEMPERATURE", "legacy_hrtmp")
@@ -149,6 +170,12 @@ fn omitted_hydrology_and_snow_replay_explicit_d6_and_hourly_pack() {
         (r.stdout, r.stderr)
     };
     let omitted = run(&base);
+    assert_eq!(
+        run(&format!(
+            "subsurface_solver='d6'\nrock_fragment_porosity=true\n{base}"
+        )),
+        omitted
+    );
     let trace = String::from_utf8_lossy(&omitted.1);
     assert!(trace.contains("drainage=d6") && trace.contains("single_layer_hour=1 "));
     let hp = format!("{base}[inputs.snow]\nprecipitation_phase='harder_pomeroy_hourly'\n");
@@ -679,6 +706,16 @@ fn batch_flags_are_bounded_and_advertised() {
         serde_json::json!(["legacy_rst", "harder_pomeroy_hourly"])
     );
     assert_eq!(caps["default_distributed_hydrology"], true);
+    assert_eq!(caps["default_subsurface_solver"], "d6");
+    assert_eq!(
+        caps["subsurface_solvers"],
+        serde_json::json!(["d6", "hsb_semi_implicit"])
+    );
+    assert_eq!(caps["rock_fragment_porosity_supported"], true);
+    assert_eq!(
+        caps["rock_fragment_porosity_defaults"],
+        serde_json::json!({"distributed":true,"standard":false})
+    );
     assert_eq!(caps["default_snowpack_model"], "single_layer_hourly");
     assert_eq!(
         caps["default_snow_precipitation_phase"],

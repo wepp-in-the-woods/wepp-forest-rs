@@ -32,7 +32,10 @@ the same frost flag and optional preparation as v1. List OFEs from divide to toe
   Leave the existing vegetation assignment in place.
 
 Rock area measures exposed ground. Coarse fragments in a mineral horizon
-still use `rock_dry_mass_pct`. Canopy and snow span the whole OFE.
+still use `rock_dry_mass_pct`. The distributed default reduces storage
+porosity for that fragment volume. Keep the input as dry mass percent
+and supply fine-earth properties without pre-scaling them. See the
+[storage options](hillslope.md#storage-and-drainage-choices). Canopy and snow span the whole OFE.
 Post-interception water on rock bypasses the mineral column and supplies
 the downstream surface in the same hour. Explicitly timed rain retains
 its ten-minute allocation. Incoming lateral water enters the remaining

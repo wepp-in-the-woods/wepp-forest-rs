@@ -90,6 +90,14 @@ new passes. Readers limited to 2.1 reject them. Daily balance writes HBP
 2.0. See the [format and timing limits](run-files/v1/watershed.md#source-timing).
 
 Hillslopes default to [distributed routing with D6 drainage](run-files/v1/hillslope.md#distributed-hourly-model).
+Rock fragments now reduce the storage capacity of distributed soil layers.
+This can change runoff, water returning to the surface and sediment delivery.
+To replay the former storage rule set `rock_fragment_porosity = false`.
+The experimental Hillslope-Storage Boussinesq pressure-gradient solver
+requires `subsurface_solver = "hsb_semi_implicit"`. See the
+[run-file settings](run-files/v1/hillslope.md#storage-and-drainage-choices)
+and [pass migration](run-files/v1/README.md#distributed-hydrology-migration).
+
 For standard hydrology, set `distributed_hydrology = false` above `[inputs]`.
 Daily balance, irrigation and contour retry require standard hydrology.
 The positional converter writes standard hydrology and legacy snow explicitly.

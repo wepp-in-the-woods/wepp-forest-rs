@@ -362,8 +362,21 @@ This is required for daily water balance, irrigation or contour retry.
 The executable ignores `WEPP_DISTRIBUTED`. The surface target spacing
 is 2 m. Use the pinned build for the historical 32-strip trial.
 
-Every distributed hillslope runs D6 soil drainage
-with distributed water and Wave-1 erosion. There is no drainage selector.
+**Regenerate distributed passes from day one when adopting the new
+rock-fragment default.** Omitted `rock_fragment_porosity` now follows
+`distributed_hydrology`. Distributed hillslopes exclude coarse fragments
+from pore storage. Standard hillslopes keep the prior calculation.
+For a controlled replay of the earlier storage rule, set
+`rock_fragment_porosity = false` above `[inputs]`. An explicit boolean
+works with either hydrology mode. Keep the earlier binary for exact
+historical comparisons that also depend on older calculation intervals.
+
+D6 remains the default. The experimental `subsurface_solver = "hsb_semi_implicit"`
+requires distributed hydrology. Check `subsurface_solvers`,
+`default_subsurface_solver` and `rock_fragment_porosity_defaults` in
+`capabilities --json` before writing these keys for another binary.
+Older readers reject unknown keys. Put the choices in each hillslope
+run file. See [storage and drainage](hillslope.md#storage-and-drainage-choices).
 For pre-D6 distributed results use the earlier executable (branch revision
 `dc39d2d6`). Check the [soil layer count](soil.md#computational-depth)
 and regenerate participating hillslope passes together from the beginning

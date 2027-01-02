@@ -567,8 +567,8 @@ fn batch_step_vertical(b: &mut Batch, dt: f64, include_source: bool, include_bas
         let src = if include_source { b.source[i] } else { 0.0 };
         let w = (opening[i] - b.rates[i].guard).max(0.0);
         caps[i] = v_cap[i].min(allowed);
-        allowed = ((b.rates[i].limit - opening[i]) / dt + (kv_arr[i] * w).min(caps[i]) - src)
-            .max(0.0);
+        allowed =
+            ((b.rates[i].limit - opening[i]) / dt + (kv_arr[i] * w).min(caps[i]) - src).max(0.0);
     }
     let mut down = 0.0;
     for i in 0..b.n {
@@ -640,7 +640,12 @@ fn batch_transmissivity_at_head(b: &Batch, h: f64, total_depth: f64) -> f64 {
     t
 }
 
-fn batch_split_by_transmissivity(b: &Batch, vol_m3: f64, t_lay: &Layers, total_depth: f64) -> Layers {
+fn batch_split_by_transmissivity(
+    b: &Batch,
+    vol_m3: f64,
+    t_lay: &Layers,
+    total_depth: f64,
+) -> Layers {
     let mut out = [0.0; MAX_LAYERS];
     let t_sum: f64 = t_lay[..b.n].iter().sum();
     if t_sum > 0.0 {
@@ -899,10 +904,18 @@ fn integrate_hsb(line: &mut [Batch], steps: usize, dt: f64, ws: &mut HsbScratch)
                         avail_m3 +=
                             (seg[x].state[i] - seg[x].rates[i].guard).max(0.0) * seg[x].area;
                     }
-                    let in_up = if x > 0 { ws.flux_m3[x - 1].max(0.0) } else { 0.0 };
+                    let in_up = if x > 0 {
+                        ws.flux_m3[x - 1].max(0.0)
+                    } else {
+                        0.0
+                    };
                     let in_down = (-ws.flux_m3[x]).max(0.0);
                     let out_down = ws.flux_m3[x].max(0.0);
-                    let out_up = if x > 0 { (-ws.flux_m3[x - 1]).max(0.0) } else { 0.0 };
+                    let out_up = if x > 0 {
+                        (-ws.flux_m3[x - 1]).max(0.0)
+                    } else {
+                        0.0
+                    };
                     let supply_m3 = avail_m3 + in_up + in_down;
                     let demand_m3 = out_down + out_up;
                     if demand_m3 > supply_m3 && demand_m3 > 0.0 {
@@ -1152,34 +1165,36 @@ mod tests {
 
     #[test]
     fn only_connected_rectangles_extend_falling_direct_flow() {
-        assert!(!Line::new(1, false).adaptive());
-        for variable_width in [false, true] {
-            let line = Line::new(2, variable_width);
-            let clock = line.refinement.as_ref().unwrap();
-            clock.trigger(20);
-            // A falling hydrograph on a partly mineral section keeps the
-            // rectangle selected one hour at a time, including midnight.
-            for h in 21..24 {
-                clock.finish_hour(h, 0.002, 0.001, 0.5);
-                assert_eq!(clock.active(h + 1), !variable_width);
-                assert!(!clock.active(h + 2));
-            }
-            clock.begin_day();
-            assert_eq!(clock.active(0), !variable_width);
-            clock.finish_hour(0, 0.001, 0., 1.);
-            assert!(!clock.active(1));
+        for use_hsb in [false, true] {
+            assert!(!Line::new_with_solver(1, false, use_hsb).adaptive());
+            for variable_width in [false, true] {
+                let line = Line::new_with_solver(2, variable_width, use_hsb);
+                let clock = line.refinement.as_ref().unwrap();
+                clock.trigger(20);
+                // A falling hydrograph on a partly mineral section keeps the
+                // rectangle selected one hour at a time, including midnight.
+                for h in 21..24 {
+                    clock.finish_hour(h, 0.002, 0.001, 0.5);
+                    assert_eq!(clock.active(h + 1), !variable_width);
+                    assert!(!clock.active(h + 2));
+                }
+                clock.begin_day();
+                assert_eq!(clock.active(0), !variable_width);
+                clock.finish_hour(0, 0.001, 0., 1.);
+                assert!(!clock.active(1));
 
-            // An increase in the last hour still selects two hours.
-            clock.finish_hour(23, 0., 0.003, 1.);
-            clock.begin_day();
-            assert_eq!(clock.active(0), !variable_width);
-            assert_eq!(clock.active(1), !variable_width);
-            clock.finish_hour(1, 0.003, 0.002, 0.);
-            assert!(!clock.active(2)); // no soil to refill
-            clock.finish_hour(2, 0.002, 0.001, 1.);
-            assert!(!clock.active(3)); // falling flow alone cannot start refinement
-            clock.begin_day();
-            assert!((0..24).all(|h| !clock.active(h)));
+                // An increase in the last hour still selects two hours.
+                clock.finish_hour(23, 0., 0.003, 1.);
+                clock.begin_day();
+                assert_eq!(clock.active(0), !variable_width);
+                assert_eq!(clock.active(1), !variable_width);
+                clock.finish_hour(1, 0.003, 0.002, 0.);
+                assert!(!clock.active(2)); // no soil to refill
+                clock.finish_hour(2, 0.002, 0.001, 1.);
+                assert!(!clock.active(3)); // falling flow alone cannot start refinement
+                clock.begin_day();
+                assert!((0..24).all(|h| !clock.active(h)));
+            }
         }
     }
 

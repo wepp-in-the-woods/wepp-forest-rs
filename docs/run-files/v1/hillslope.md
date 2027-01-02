@@ -30,6 +30,8 @@ pass = "H12.hbp"
 | `hillslope_id` | Required positive integer. IDs must be unique in a batch. Use the same ID in the receiving watershed. |
 | `water_balance` | Required `"hourly"` or `"daily"`. Hourly uses hourly runoff and event sediment on single and multiple OFEs. Daily uses daily water balance. |
 | `distributed_hydrology` | Optional boolean, default `true` for the [distributed hourly model](#distributed-hourly-model). Set to `false` for standard hydrology. |
+| `subsurface_solver` | Optional string. The default `"d6"` uses downslope drainage. Experimental `"hsb_semi_implicit"` requires distributed hydrology. |
+| `rock_fragment_porosity` | Optional boolean. When omitted it follows `distributed_hydrology`. An explicit value overrides that default in either mode. |
 | `outputs.format` | Optional. `"parquet"` is the supported batch format and default. |
 | `outputs.totalwatsed3` | Optional boolean, default `false`. Set to `true` on every hill for [inline TotalWatSed3](reporting.md). |
 | `outputs.pass` | Optional. Use exactly `H<ID>.hbp` to create a routing pass in the output directory. Omit for tables alone. Standard hourly passes use HBP 2.2 without a panel and 2.3 with one. Daily passes use HBP 2.0. |
@@ -53,7 +55,37 @@ distributed_hydrology = true
 
 Set `distributed_hydrology = false` to select standard hydrology.
 Daily water balance, irrigation and contour retry require that explicit
-choice. There is no separate drainage key.
+choice.
+
+### Storage and drainage choices
+
+The following top-level settings reproduce the distributed defaults.
+
+```toml
+subsurface_solver = "d6"
+rock_fragment_porosity = true
+```
+
+Rock fragments displace pore space in mineral soil. The model converts
+the dry mass percentage to a volume fraction using the fine-earth and
+particle densities. With `rock_fragment_porosity = true` it scales storage
+porosity by the remaining fine-earth fraction. It uses that capacity for
+the field capacity limit and near-saturation check, adjusts the air-entry
+term for lateral drainage, and reports the corresponding porosity and
+saturation in Parquet. Initial moisture, wilting point and the Green–Ampt
+infiltration calculation already account for fragments. The model does
+not apply a second multiplier to them. [Exposed rock](soil.md#soil-v2)
+is a separate area assignment.
+
+D6 sends lateral water downhill. The experimental Hillslope-Storage
+Boussinesq (HSB) option uses a semi-implicit pressure-gradient calculation.
+It can reverse flow at an internal boundary, so a signed lateral flux
+can be negative. To try it set `subsurface_solver = "hsb_semi_implicit"`.
+Both solvers use the same surface and soil exchange rules. Switching
+solvers leaves the porosity setting alone. See the [prototype study](../../work-packages/20270101_hsb_pressure_gradient/package.md)
+and [migration instructions](README.md#distributed-hydrology-migration).
+
+### Surface and soil exchange
 
 The model routes surface water down each OFE in equal strips up to 2 m
 long. Water arriving from upslope can infiltrate, remain in storage or
@@ -83,7 +115,7 @@ Connected surface routing stays at ten minutes throughout. Erosion,
 tile withdrawal and publication of soil return stay hourly.
 See the [rectangular storm comparison](../../work-packages/20270101_synthetic_hillslopes/transition.html).
 
-Vertical drainage and downslope flow draw from the same liquid
+In D6, vertical drainage and downslope flow draw from the same liquid
 above ice-adjusted field capacity. The downslope rate uses the OFE slope
 and the layer's horizontal conductivity. Lateral water enters the next
 OFE by volume at overlapping depths. Water below a shallower receiver
@@ -97,7 +129,7 @@ still thaw surface ice.
 D6 uses the [prepared soil depth](soil.md#computational-depth) up to
 1,800 mm. It retains partial bottom cells. Check layer-specific chemistry
 inputs when migrating. Use the usual `run`, `hillslopes` and `write-pass`
-commands. Look for `distributed=upwind` and `drainage=d6` on stderr.
+commands. The distributed run writes `distributed=upwind`, the drainage solver and, when enabled, `rock_porosity=true` to stderr.
 Regenerate the hillslope passes from the start of the history before
 routing the watershed. Pass formats stay the same.
 
