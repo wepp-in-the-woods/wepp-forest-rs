@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="WEPP Forest-RS 1872d074 · Synthetic forest, soil depth and drainage tests · 7–13 January 1980">
+<title>Where does soil water return to the surface? | WEPP Forest</title>
+<style>@STYLE@</style>
+</head>
+<body>
+<a class="skip" href="#example">Skip to the worked example</a>
+<header class="mast"><div class="wrap">
+<nav aria-label="Report"><a href="package.md">Hillslope study</a><a href="geometry.html">1 · Width and gradient</a><a href="#explore">Compare soils</a><a href="#methods">Methods and data</a></nav>
+<small>Hydrology and erosion · 2 of 4 &nbsp; / &nbsp; Experiment of 1 January 2027</small>
+<h1>Where does soil water return to the surface?</h1>
+<p>Two forested slopes received the same 60 mm storm. Both had six sections and an average soil depth of 600 mm. Where soil thinned downhill, <strong>378.57 m³</strong> of water flowed off the surface. For the 7 January storm, surface runoff first reached the outlet during 08:00–09:00. Soil return began farther uphill during 16:00–17:00.</p>
+<div class="cards"><div><small>Uniform · 600 mm throughout</small><strong>0 m³ of surface runoff</strong>No soil return.</div> <div><small>Shallower downhill · 900, 600, then 300 mm</small><strong>378.57 m³ of surface runoff</strong>128.45 m³ of soil return across the hill.</div></div>
+<p>When the soil releases water back to the surface, we call it <strong>soil return</strong>. Some of that water can soak in again. Count it only once if it reaches the outlet.</p>
+<small>Synthetic results · 7–13 January 1980 · Water Erosion Prediction Project (WEPP) Forest-RS 1872d074</small>
+</div></header>
+<main id="example">
+<article>
+<section>
+<h2><span aria-hidden="true">01 &nbsp; / &nbsp; The hillside</span> What can one soil column represent?</h2>
+<p>Rain fell on four successive days, 50 mm each day from 2 to 5 January. After a dry day, the test storm began at 06:00 on 7 January. Rain fell at 5 mm per hour for 12 hours. That put 1,800 m³ of water on each three-hectare slope.</p>
+<p>Each slope drops 90 m over 300 m, a uniform 30% gradient. Intact forest grows on sandy loam above a layer that lets very little water drain through the bottom.</p>
+<p>First, give the uniform soil one layered column for the full 300 m. Water can move down through the layers, drain sideways out of the hillside or return to the surface. One column gives us no way to tell which part of the hillside filled first.</p>
+<p>Now split the same soil into six 50 m sections. The model calls each an <strong>overland flow element</strong>. Each has its own soil column. Water from the section above can enter through the soil (lateral inflow) or across the surface (runon).</p>
+<p class="answer">Both uniform versions sent zero surface water past the outlet this week. Keep the six sections and change only the depth pattern. Give the top two sections 900 mm, the middle two 600 mm and the last two 300 mm.</p>
+<p class="note">Read from the high edge (divide) on the left to the outlet on the right. The top view uses the same scale for length and width. The side views exaggerate soil thickness about 39 times so you can see the layers. Numbers above the soil give depth in millimeters. In the tables, “Shallow” means shallower downhill. Scroll within wide tables to see all columns. Rounding can shift the last digit.</p>
+<div class="pair">@LAYOUT@</div>
+</section>
+<section>
+<h2><span aria-hidden="true">02 &nbsp; / &nbsp; Before the storm</span> Where could the soil hold more water?</h2>
+<p>Both six-section hillsides have about 6,925 m³ of pore space, the small gaps between soil particles that can hold water. Subtract the water already in each column to find how much more it can hold. Earlier rain and drainage left 5,238 m³ available on the uniform slope and 4,706 m³ where soil thinned downhill.</p>
+<p class="answer">Look at the last 50 m. At 06:00 that section could hold another <strong>730.67 m³</strong> in the uniform soil and just <strong>37.04 m³</strong> in the shallower soil. Empty space uphill cannot take water back from the foot of the slope.</p>
+<p><b class="a">U · Uniform</b> &nbsp; <b class="b">S · Shallower downhill</b>. Capacity, water and remaining space all refer to the full soil column.</p>
+<div class="pair">@STORAGE@</div>
+</section>
+<section>
+<h2><span aria-hidden="true">03 &nbsp; / &nbsp; 7 January, 08:00–09:00</span> Which water reaches the outlet first?</h2>
+<p>Each section received 25 m³ of rain per hour. Foliage and litter caught part of the first hour’s rain. Just 7.69 m³ reached the ground in that hour. The next hour supplied another 25 m³. All 32.69 m³ soaked in, but the soil drained as it filled. In the last shallow section, drainage exceeded underground inflow by 8.32 m³. The soil gained 24.38 m³ of water. By 08:00 the last shallow column had room for only 12.66 m³.</p>
+<p>Two factors limit how much water can soak in, or <strong>infiltrate</strong>. The soil must have room near the surface, and water can only move through it so fast. At 08:00–09:00 all 25 m³ soaked into the uniform soil. The last shallow section split that same input three ways.</p>
+<div class="budget">
+<strong>25.00 m³ reached the surface at 250–300 m</strong>
+<ul><li><b>12.66 m³</b> soaked into the soil.</li><li><b>4.91 m³</b> increased the water still on the surface.</li><li><b>7.43 m³</b> flowed past the outlet, compared with zero on the uniform slope.</li></ul>
+</div>
+<p>Another 23.30 m³ entered through the soil from uphill, 27.69 m³ drained sideways out of the hillside and 0.01 m³ drained through the bottom. Those volumes belong to the soil budget. No water returned from the soil to the surface anywhere on the hill during that hour.</p>
+<p>We call the flow crossing the lower edge on the surface <strong>direct runoff</strong>. It can include water that returned farther uphill. The model counts local soil return separately.</p>
+@FILL@
+</section>
+<section>
+<h2><span aria-hidden="true">04 &nbsp; / &nbsp; 7 January, 16:00–18:00</span> Why did water return uphill of the outlet?</h2>
+<p>The fifth section of the slope with shallower soil downhill, 200–250 m from the divide, started the 16:00 hour with 8.60 m³ of space. Infiltration filled that space. Another 32.91 m³ entered underground while 27.78 m³ drained downhill through the soil. After a small loss through the bottom, excess water moved upward through the layers.</p>
+<p class="answer">The fifth section released this week’s first <strong>5.12 m³ of soil return</strong>. The next section received that water evenly over the following hour.</p>
+<div class="steps">
+<div><b>16:00–17:00 · 200–250 m</b><p>11.29 m³ of direct runoff crossed into the final section during this hour. The model held the 5.12 m³ of return for delivery in the next hour.</p></div>
+<div><b>17:00–18:00 · crossing 250 m</b><p>24.91 m³ of new direct runoff joined 5.12 m³ of earlier return. The final section received 30.03 m³ over the surface.</p></div>
+<div><b>17:00–18:00 · outlet at 300 m</b><p>Another 25 m³ reached the ground here. Infiltration took 0.22 m³ and surface storage rose by 1.76 m³. The outlet passed 53.04 m³, the largest hourly volume of the week.</p></div>
+</div>
+<p>Follow the new return in one row to the earlier return received in the next hour. The table skips from 18:00 to 23:00 to show the midnight handoff. The extra decimal places at 23:00 distinguish a small flow from zero.</p>
+@TRANSFER@
+<p>At the outlet there is no next section. The model counts local soil return during the hour it emerges. Upstream, water can soak in again, mix with rain or stay on the surface. The calculation cannot tell us how much of an individual release reached the outlet.</p>
+</section>
+<section>
+<h2><span aria-hidden="true">05 &nbsp; / &nbsp; After the rain</span> Why did flow continue after 18:00?</h2>
+<p>Water kept moving through the soil into the fifth section. That section kept releasing water to the surface through 08:00–09:00 on 8 January. The final section also drained water that remained on its surface.</p>
+<p>During this decline after the peak, or <strong>recession</strong>, outflow rose again. Once each day the model accounts for evaporation from wet forest litter. In the final hour it added 13.08 m³ of unevaporated litter water to each of the last two soil columns. Both columns had little space left.</p>
+<p class="answer">The outlet passed 8.65 m³ from 22:00 to 23:00, then 21.04 m³ from 23:00 to midnight. The second hour combined 8.08 m³ of direct runoff with 12.96 m³ of local return. The daily calculation sets the timing of this rise. No new rain fell.</p>
+<p>Meanwhile the fifth section released 20.45 m³. The last section received that water from midnight to 01:00, when 14.22 m³ left the outlet. Surface outflow ended by noon on 8 January and stayed at zero through 13 January.</p>
+<p><b class="b">Lower bar · direct runoff</b> &nbsp; <b class="a">Upper segment R · local soil return</b>. Each bar covers one hour. The vertical lines mark the end of rain and midnight.</p>
+<div class="flow">@FLOW@</div>
+<p>After 18:00 the outlet passed <strong>135.34 m³</strong>, including 122.38 m³ of direct runoff and 12.96 m³ of local return. The two weekly totals below answer different questions.</p>
+<div class="steps">
+<div><b>How much water left the soil for the surface?</b><p>115.49 m³ upstream plus 12.96 m³ at the outlet gave <strong>128.45 m³ of return</strong>.</p></div>
+<div><b>How much surface water left the hill?</b><p>365.61 m³ of direct runoff plus 12.96 m³ of local return gave <strong>378.57 m³ of outflow</strong>. Adding upstream return again would count water twice.</p></div>
+</div>
+</section>
+<section>
+<h2><span aria-hidden="true">06 &nbsp; / &nbsp; Testing the explanation</span> What changes if we leave out the storm?</h2>
+<p>Keep the earlier rain and the same opening soil water on the rectangle with shallower soil downhill. Omit the 7 January storm. Soil return and surface outflow both fell to zero. Water still drained underground. Adding the storm changed surface outflow by 378.57 m³ and sediment delivery by 1.22 kg. This test measures the storm’s effect. It cannot tell us when each liter first entered the soil.</p>
+<p>Restore the storm. Reverse the depths to 300, 600 and 900 mm downhill. Surface outflow again fell to zero. In a separate test we let water drain freely through the bottom under the original shallow pattern. That slope also produced zero surface outflow. Both changes affected drainage before the storm. The six columns with shallower soil downhill held 2,219.44 m³ at 06:00. Reversing the depths reduced that to 1,851.13 m³. Allowing free drainage under the shallow pattern reduced it to 1,500.85 m³.</p>
+@CHECK@
+<p>The one-column calculation also changes how often the model routes surface flow and computes erosion. When we matched calculation intervals, both uniform cases still gave zero surface outflow. The six sections with shallower soil downhill gave 377.55 m³ instead of 378.57 m³.</p>
+<h3>Does the result carry over to a narrowing slope?</h3>
+<p>Let the width fall in 20 m steps from 150 to 50 m. More area now has deep soil uphill. A uniform depth of 680 mm matches the total pore capacity of this shape with the 900, 600 and 300 mm pattern. Even at equal capacity, the uniform soil had 86.54 m³ more space available before rain. It produced zero surface outflow. The slope with shallower soil downhill produced 1,105.26 m³.</p>
+<p>Omitting the storm left <strong>72.23 m³</strong> of surface outflow on this narrowing slope. Both narrowing cases already had surface outflow at midnight on 7 January. The week includes six hours before the storm. Choose “Omit storm on narrowing slope” below to compare these two histories.</p>
+<p class="answer">A single average depth hides where the soil fills and where water reappears. To understand surface runoff, follow both the water moving underground and the space left in the receiving soil.</p>
+<p>These synthetic hillsides show how the model responds to its inputs. They cannot establish field accuracy. What happens when exposed rock sends runoff onto forest soil that can absorb it?</p>
+<button hidden class="primary" id="worked">Download worked tables (CSV)</button>
+</section>
+</article>
+<section id="explore">
+<h2>Compare soils and storms</h2>
+<p id="loading">The worked example above needs no scripts. The interactive comparison uses JavaScript and a browser that supports compressed data.</p>
+<div id="tool" hidden>
+<p>Both cases share the same shape. Choose the soil and rain for each. A wet start gives 50 mm of rain each day on 2–5 January. A dry start gives none. The test storm starts at 06:00 on 7 January. Times follow the model’s local clock.</p>
+<p>The flattening slope goes from 50% to 10% gradient. The steepening slope reverses that pattern. Both drop 90 m. A free bottom allows drainage without the restrictive layer. The uniform depths of 520 or 680 mm match total pore capacity for the indicated depth pattern on a slope that changes width.</p>
+<form id="inputs">
+<div class="controls">
+<label>Gradient<select id="grade"><option value="straight">Uniform · 30%</option><option value="concave">Flattens downhill</option><option value="convex">Steepens downhill</option></select></label>
+<label>Width from divide to outlet<select id="width"><option value="equal">Rectangle · 100 m</option><option value="inward">Narrows · 150 to 50 m</option><option value="outward">Widens · 50 to 150 m</option></select></label>
+</div>
+<div class="steps">
+<div><label>First soil<select id="left"></select></label><label>First storm<select id="rainA"></select></label></div>
+<div><label>Second soil<select id="right"></select></label><label>Second storm<select id="rainB"></select></label></div>
+</div>
+<div class="controls">
+<label>Day in January 1980<select id="day"></select></label>
+<label>Local hour<select id="hour"></select></label>
+<label>Section from divide<select id="section"></select></label>
+</div>
+<div class="buttons">
+<button id="prev" type="button">Previous hour</button><button id="next" type="button">Next hour</button><button id="omit" type="button">Omit storm on narrowing slope</button><button type="reset">Reset example</button><button class="primary" type="button" id="save">Download comparison (CSV)</button>
+</div>
+</form>
+<div id="answer" class="answer" aria-atomic="true"></div>
+<a href="#detail">Jump to selected hour and section</a>
+<div id="summary"></div>
+<h3 id="detail" tabindex="-1"></h3>
+<div id="local"></div>
+<p>Zero means the calculation gave zero. A single column has no internal boundaries or separate 50 m sections. For those values the table says “Unavailable”. The outlet and whole-hillside values still cover all 300 m.</p>
+</div>
+</section>
+<section id="methods">
+<h2>Methods and data</h2>
+<p>We ran 44 forest profiles through five weather histories for the full 1980 calendar year, then repeated all 220 cases with common calculation intervals in a separate research build. The report and explorer use the usual model schedule unless the text specifies matched intervals. The comparison covers 7–13 January inclusive.</p>
+<p>The connected calculation routes surface water every ten minutes and calculates erosion hourly. It exchanges water with the soil hourly on rectangles and can shorten this interval to ten minutes when widths vary. It limits infiltration using the available space in the top two soil layers. The space shown here includes all layers. The model checks for excess water after moving water through the soil. It delivers internal return over the following hour under either schedule.</p>
+<p>Download the tables as comma-separated values (CSV). The first download covers the worked tables. The comparison download includes both selected cases for every hour of the week.</p>
+<p><a href="package.md">Hillslope study</a> · <a href="geometry.html">Previous report on width</a> · <a href="i2/README.md">Methods and reproduction</a> · <a href="i2/totals.csv">All totals (CSV)</a> · <a href="i2/hourly.csv">Worked hours (CSV)</a> · <a href="i2/daily.csv">Daily budgets (CSV)</a> · <a href="i2/review.md">Reader review</a></p>
+</section>
+</main>
+<script type="application/json" id="records">@DATA@</script>
+<script>@JS@</script>
+</body>
+</html>

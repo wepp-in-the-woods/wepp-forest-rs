@@ -8,9 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [I2 · Soil storage and return](docs/work-packages/20270101_synthetic_hillslopes/package.md). Compare one soil column, six equal depths and shallower soil downhill. | Trace the wet 12-hour storm and its omission control through the fifth and sixth sections. |
-| Parallel | Prepare the [I2 narrative](docs/work-packages/20270101_synthetic_hillslopes/story.md) and table equivalents. | Fresh readers check structure, terms and accessibility before chart construction and again on the rendered report. |
-| After I2 | Build I3 rock and forest, then I4 simplification. | Each report passes [independent review](docs/work-packages/20270101_synthetic_hillslopes/review.md) before the next stage. |
+| Now | [I3 · Rock, fire and forest](docs/work-packages/20270101_synthetic_hillslopes/package.md). Keep rock and burned soil uphill, then change the lower cover. | Trace flow into the receiving strip, sediment gains, losses and outlet delivery under the wet one-hour storm. |
+| Parallel | Prepare the [I3 narrative](docs/work-packages/20270101_synthetic_hillslopes/story.md) and tables. | Fresh readers check the draft before chart construction and the rendered report before completion. |
+| After I3 | Build I4 simplification. | Complete [independent review](docs/work-packages/20270101_synthetic_hillslopes/review.md) before closing the study. |
 | Independent | Trace the 2012 sediment class allocation on 549 in the [Blackwood study](docs/work-packages/20261231_wbt_variable_width_mofe/package.md). | Reproduce the failing transfer and check the supplying classes before qualification. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 
