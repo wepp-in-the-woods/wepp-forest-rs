@@ -31,6 +31,7 @@ pub struct Layer {
     pub(super) coca: f32,
     pub(super) threshold: f32,
     pub(super) hk: f32,
+    pub(super) rock_porosity: bool,
 }
 
 impl Layer {
@@ -59,6 +60,7 @@ impl Layer {
             coca: self.coca,
             threshold: self.threshold,
             hk: self.hk,
+            rock_porosity: self.rock_porosity,
         }
     }
 
@@ -181,6 +183,7 @@ impl Column {
             .fold(f32::INFINITY, f32::min)
     }
 
+    #[allow(dead_code)]
     pub fn new(profile: &SoilProfile, index: usize, hourly: bool) -> Result<Self, Box<dyn Error>> {
         Self::build(profile, index, false, hourly, None)
     }
@@ -189,12 +192,24 @@ impl Column {
         Self::build(profile, index, true, true,None)
     }
     }
+    #[allow(dead_code)]
     pub(super) fn build(
         profile: &SoilProfile,
         index: usize,
         channel: bool,
         hourly: bool,
         surface: Option<&crate::soil_input::Surface>,
+    ) -> Result<Self, Box<dyn Error>> {
+        Self::build_with_options(profile, index, channel, hourly, surface, false)
+    }
+
+    pub(super) fn build_with_options(
+        profile: &SoilProfile,
+        index: usize,
+        channel: bool,
+        hourly: bool,
+        surface: Option<&crate::soil_input::Surface>,
+        rock_fragment_porosity: bool,
     ) -> Result<Self, Box<dyn Error>> {
         let soil = profile.ofes.get(index).ok_or("missing OFE soil")?;
         if surface.is_some_and(|f| f.mineral == 0.) {
@@ -434,6 +449,8 @@ impl Column {
             let coca = 1. - oca / 100.;
             let por = (2650. - bd) / 2650. * coca;
             let cpm = 1. - rock * bd / (rock * bd + 2650. * (1. - rock));
+            let pore_scale = if rock_fragment_porosity { cpm } else { 1. };
+            let storage_por = por * pore_scale;
             let mut wp = raw_wp * cpm;
             let mut theta_fc = raw_fc * cpm;
             if derived {
@@ -443,8 +460,8 @@ impl Column {
                     .abs();
                 let mut near_saturation =
                     10f32.powf(slope * (15300f32.ln() / al - 1.) + raw_wp.ln() / al) * cpm;
-                if near_saturation >= por {
-                    near_saturation = por * 0.95;
+                if near_saturation >= storage_por {
+                    near_saturation = storage_por * 0.95;
                 }
                 if theta_fc >= near_saturation {
                     let available = theta_fc - wp;
@@ -453,14 +470,14 @@ impl Column {
                     theta_fc = theta_fc.max(0.01);
                 }
             }
-            if theta_fc / por > 0.83 {
-                let limit = por * 0.83;
+            if theta_fc / storage_por > 0.83 {
+                let limit = storage_por * 0.83;
                 wp /= theta_fc / limit;
                 theta_fc = limit;
             }
             let wp = wp.max(0.01);
             let theta_fc = theta_fc.max(0.01);
-            let ul = (por - wp) * dz;
+            let ul = (storage_por - wp) * dz;
             let fc = (theta_fc - wp) * dz;
             // SCON can floor both limits at 0.01 in very rocky horizons.
             // WATBAL and WATBAL_HOURLY set HK to zero at that boundary.
@@ -471,7 +488,7 @@ impl Column {
             // SCON carries the OFE saturation index into the next layer.
             // See also openWEPP ce22bcd, 00_wb11_projection.rs.
             saturation = saturation.max(wp / (por * cpm));
-            let available = (saturation * por * cpm - wp) * dz;
+            let available = ((saturation * por * cpm - wp) * dz).min(ul);
             let layer = Layer {
                 dz,
                 wp,
@@ -508,12 +525,13 @@ impl Column {
                 ),
                 lateral_k: lateral_conductivity / k_width,
                 coca,
-                threshold: fc + (1. - coca) * dz,
+                threshold: fc + (1. - coca) * dz * pore_scale,
                 hk: if floored {
                     0.
                 } else {
                     percolation_exponent(fc, ul)
                 },
+                rock_porosity: rock_fragment_porosity,
             };
             if cell == 0 {
                 layers.push(layer.clone());
@@ -960,8 +978,21 @@ impl Column {
         length: f32,
     ) -> d6::Batch {
         // Conductivities are in m/s. The D6 clock uses hours.
-        let geom = 3600. * f64::from(sin(atan(slope))) / f64::from(length);
+        let angle = f64::from(atan(slope));
+        let sin_i = f64::from(sin(atan(slope)));
+        let cos_i = angle.cos();
+        let len = f64::from(length);
+        let geom = 3600. * sin_i / len;
+        let (free_bottom, bed_thick_m) = match self.bottom {
+            BottomBoundary::Legacy { bed_k } => (bed_k.is_none(), 0.01),
+            BottomBoundary::WithThickness { depth, bed_k } => (bed_k.is_none(), f64::from(depth)),
+        };
         let mut b = d6::Batch::new(self.layers.len(), area, self.flows.take());
+        b.length = len;
+        b.sin_i = sin_i;
+        b.cos_i = cos_i;
+        b.free_bottom = free_bottom;
+        b.bed_thick_m = bed_thick_m.clamp(0.01, 100.0);
         for (i, l) in self.layers.iter().enumerate() {
             let dz = f64::from(l.dz);
             let ice = f64::from(l.ice);
@@ -975,6 +1006,7 @@ impl Column {
             let horizontal = self
                 .footer_anisotropy
                 .map_or(l.lateral_k, |ratio| ratio * l.ks);
+            let kh_m_h = 3600. * f64::from(horizontal) * scale;
             let side = f64::from(horizontal) * scale * dz * geom;
             // Gravity drainage across the two adjacent half cells in series.
             let (v, kv) = if let Some(lower) = self.layers.get(i + 1) {
@@ -993,6 +1025,8 @@ impl Column {
                 )
             };
             b.dz[i] = dz;
+            b.span[i] = span;
+            b.kh_m_h[i] = kh_m_h;
             b.state[i] = f64::from(l.st);
             b.rates[i] = d6::Rates {
                 guard,

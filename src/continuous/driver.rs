@@ -146,8 +146,17 @@ pub(in crate::continuous) fn simulate(
     let irrigated = i.irrigation.is_some();
     let target_m = distributed.then_some(wave::DISTRIBUTED_SPACING_M);
     if let Some(dx) = target_m {
+        let drainage = match run.subsurface_solver {
+            crate::runfile::SubsurfaceSolver::D6 => "d6",
+            crate::runfile::SubsurfaceSolver::HsbSemiImplicit => "hsb_semi_implicit",
+        };
+        let rock_tag = if run.rock_fragment_porosity() {
+            " rock_porosity=true"
+        } else {
+            ""
+        };
         eprintln!(
-            "distributed=upwind target_m={dx} untimed_origin_s=0 drainage=d6 deck={}",
+            "distributed=upwind target_m={dx} untimed_origin_s=0 drainage={drainage}{rock_tag} deck={}",
             path.display()
         );
     }
@@ -348,11 +357,14 @@ pub(in crate::continuous) fn simulate(
         let footprint = surfaces.get(index);
         let mineral = footprint.map_or(1., |f| f.mineral);
         let share = mineral as Depth;
-        let mut column = if footprint.is_some() {
-            soil::Column::build(&profile, index, false, hourly_balance, footprint)?
-        } else {
-            soil::Column::new(&profile, index, hourly_balance)?
-        };
+        let mut column = soil::Column::build_with_options(
+            &profile,
+            index,
+            false,
+            hourly_balance,
+            footprint,
+            run.rock_fragment_porosity(),
+        )?;
         let initial = &mg.registries.initials[mg.schedule.ofe_initial_refs[index] - 1].data;
         let InitialScenarioData::Cropland(ini) = initial else {
             return Err("expected cropland initial conditions".into());
@@ -2144,7 +2156,9 @@ pub(in crate::continuous) fn simulate(
                     flow.water.iter().sum::<f64>() * a,
                     h.returns_m3.iter().sum(),
                     lateral_in.iter().copied().map(f64::from).sum(),
+                    lateral_in.iter().map(|&v| f64::from(v).abs()).sum(),
                     to_m3(lateral),
+                    transfer.hourly_volume.iter().map(|v| v.abs()).sum(),
                     deep.into(),
                     tile.into(),
                     if mineral == 0. { 0. } else { et },
@@ -2292,7 +2306,9 @@ pub(in crate::continuous) fn simulate(
             .ofes
             .windows(2)
             .any(|pair| pair[0].fwidth != pair[1].fwidth);
-        d6::Line::new(planes.len(), variable_width)
+        let use_hsb =
+            run.subsurface_solver == crate::runfile::SubsurfaceSolver::HsbSemiImplicit;
+        d6::Line::new_with_solver(planes.len(), variable_width, use_hsb)
     });
     let mut inverse_origin = 0.;
     let mut groundwater = 0.;
