@@ -281,7 +281,11 @@ impl Hill<'_> {
             day_of_month,
             water_year,
             ofe,
-            poros: f64::from(top.por) * 100.,
+            poros: f64::from(if top.rock_porosity {
+                top.por * top.cpm
+            } else {
+                top.por
+            }) * 100.,
             keff,
             suct: mm(d.suction) * d.mineral,
             fc: top.theta_fc.into(),
@@ -622,13 +626,24 @@ impl Profile {
         let mut porosity = 0.;
         let mut fc = 0.;
         let mut wp = 0.;
+        let eff_por = |l: &super::soil::Layer| {
+            if l.rock_porosity {
+                l.por * l.cpm
+            } else {
+                l.por
+            }
+        };
         for (i, l) in layers.iter().enumerate() {
             let thickness = frost.and_then(|f| f.layers.get(i)).map_or(0., |v| v.0);
             let (water, ice) = hbp::water_stores(l.st, l.ice, l.wp, l.dz, thickness);
             liquid += mm(water);
             frozen += mm(ice);
             depth += mm(l.dz);
-            porosity += mm(l.por * l.dz);
+            porosity += if l.rock_porosity {
+                mm(l.ul + l.wp * l.dz)
+            } else {
+                mm(l.por * l.dz)
+            };
             fc += mm(l.theta_fc * l.dz);
             wp += mm(l.wp * l.dz);
         }
@@ -644,12 +659,15 @@ impl Profile {
             for layer in layers.iter().take(2) {
                 let dz = left.min(layer.dz);
                 water += mm(layer.st * (dz / layer.dz) + layer.wp * dz);
-                capacity += mm(layer.por * dz);
+                capacity += mm(eff_por(layer) * dz);
                 left -= dz;
             }
             (water, capacity)
         } else {
-            (mm(top.st + top.wp * SURFACE_M), mm(top.por * SURFACE_M))
+            (
+                mm(top.st + top.wp * SURFACE_M),
+                mm(eff_por(top) * SURFACE_M),
+            )
         };
         let fraction = |stock: f64, capacity: f64| {
             if capacity > 0. {

@@ -363,6 +363,19 @@ impl Hour<'_> {
                 // There is no direct carrier. Clean return still crosses below.
                 gross.resize(DIRECT_WAVE1_GRID_POINTS - 1, [0.; 2]);
                 b = None;
+            } else if direct == 0. && qin == 0. {
+                // Subnormal accepted volume underflowed qin to zero. With no
+                // runoff and no shear, any incoming load deposits immediately.
+                gross.resize(DIRECT_WAVE1_GRID_POINTS - 1, [0.; 2]);
+                if load > 0. {
+                    dep = load;
+                    add(bed, link.kg);
+                    exchange.accepted.mix(&link.origins);
+                    exchange.deposited.mix(&link.origins);
+                    gross[0][1] -= dep / plane.fwidth;
+                    station.dep += dep;
+                }
+                b = None;
             } else if direct > 0. || accepted > 0. {
                 let rain = chunk.iter().map(|a| a.rain).sum::<f64>();
                 let excess = chunk.iter().map(|a| a.excess).sum::<f64>();

@@ -468,11 +468,21 @@ impl HsbScratch {
 }
 
 fn kahan_add(state: &mut f64, carry: &mut f64, delta: f64) {
+    if delta == 0.0 {
+        return;
+    }
     let before = *state;
     let change = delta - *carry;
     let next = before + change;
-    *carry = (next - before) - change;
-    *state = next;
+    let mut new_carry = (next - before) - change;
+    if next < 0.0 {
+        // Keep `state >= 0` while preserving the exact compensated sum `state - carry`.
+        new_carry -= next;
+        *state = 0.0;
+    } else {
+        *state = next;
+    }
+    *carry = new_carry;
 }
 
 fn batch_vertical_gradients(b: &Batch, opening: &Layers) -> Layers {
@@ -549,7 +559,8 @@ fn batch_step_vertical(b: &mut Batch, dt: f64, include_source: bool, include_bas
         let (q, _) = losses(w, recharge, dt, kv_arr[i], 0.0, caps[i], 0.0);
         let down_in = down;
         let before = opening[i] + src * dt + down_in;
-        down = q.min(before);
+        down = q.min(before.max(0.0)).max(0.0);
+        debug_assert!(down.is_finite() && down >= 0.0);
         kahan_add(&mut b.state[i], &mut b.carry[i], src * dt + down_in - down);
         if let Some(log) = &mut b.flows
             && down > 0.0
@@ -696,6 +707,9 @@ fn integrate_hsb(line: &mut [Batch], steps: usize, dt: f64, ws: &mut HsbScratch)
                 } else {
                     f_wt
                 };
+                if ws.f_eff[x] <= 0.0 {
+                    ws.frozen[x] = true;
+                }
                 ws.t_col[x] = t_tot;
                 ws.layer_t[x] = t_lay;
                 ws.pinned[x] = false;
@@ -1267,5 +1281,21 @@ mod tests {
         assert!((opening_m3 - closing_m3 - rock.diverted).abs() < 1e-14);
         assert_eq!(rock.lateral(), 0.);
         assert_eq!(c.state, [0.; MAX_LAYERS]);
+    }
+
+    #[test]
+    fn kahan_add_preserves_nonnegativity_and_exact_sum() {
+        let mut state = 0.0_f64;
+        let mut carry = 1.0e-16_f64;
+        // Zero delta must leave dry state nonnegative and untouched.
+        kahan_add(&mut state, &mut carry, 0.0);
+        assert_eq!(state, 0.0);
+        assert_eq!(carry, 1.0e-16);
+        // Tiny positive delta smaller than positive carry clamps state to 0
+        // while preserving exact compensated sum `state - carry`.
+        let expected_true = (state - carry) + 4.0e-17;
+        kahan_add(&mut state, &mut carry, 4.0e-17);
+        assert!(state >= 0.0);
+        assert!(((state - carry) - expected_true).abs() < 1e-31);
     }
 }

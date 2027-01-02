@@ -343,4 +343,50 @@ format = "parquet"
         "converging + rock outcrop hsb_semi_implicit failed:\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
+
+    // Also verify rock_fragment_porosity = true on the 70.76%-rock Melody profile
+    // for both d6 and hsb_semi_implicit.
+    for solver in ["d6", "hsb_semi_implicit"] {
+        let deck_cpm = dir.join(format!("conv_{solver}_cpm.run.toml"));
+        fs::write(
+            &deck_cpm,
+            format!(
+                r#"schema = "wepp-forest-hillslope-runfile-v1"
+run_name = "conv_rock_{solver}_cpm"
+unit_system = "metric"
+hillslope_id = 1
+water_balance = "hourly"
+distributed_hydrology = true
+subsurface_solver = "{solver}"
+rock_fragment_porosity = true
+years = 1
+
+[inputs]
+management = "conv.man"
+slope = "conv.slp"
+climate = "p1.cli"
+soil = "conv.soil.yaml"
+pmetpara = "pmetpara.txt"
+
+[inputs.snow]
+precipitation_phase = "harder_pomeroy_hourly"
+snowpack_model = "single_layer_hourly"
+
+[outputs]
+format = "parquet"
+"#
+            ),
+        )
+        .unwrap();
+        let out = run_cli(&deck_cpm);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            out.status.success(),
+            "rock_fragment_porosity failed for {solver}:\n{stderr}"
+        );
+        assert!(
+            stderr.contains("rock_porosity=true"),
+            "missing rock_porosity=true diagnostic for {solver}:\n{stderr}"
+        );
+    }
 }

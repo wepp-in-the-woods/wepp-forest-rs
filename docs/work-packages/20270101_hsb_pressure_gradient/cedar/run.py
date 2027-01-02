@@ -57,7 +57,7 @@ def run_timed(case: Path, name: str, args: list[str]) -> tuple[int, float, float
     return rc, wall, user_s + sys_s, rss_kib
 
 
-def stage_deck(base_runs: Path, home: Path, solver: str) -> None:
+def stage_deck(base_runs: Path, home: Path, solver: str, rock_porosity: bool = False) -> None:
     runs = home / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     (home / "output").mkdir(exist_ok=True)
@@ -66,13 +66,17 @@ def stage_deck(base_runs: Path, home: Path, solver: str) -> None:
     for src in sorted(base_runs.iterdir()):
         dst = runs / src.name
         m = HILL_TOML_RE.fullmatch(src.name)
-        if m and solver != "d6":
+        if m:
             text = src.read_text(encoding="utf-8")
             assert "distributed_hydrology = true" in text, src
             assert "subsurface_solver" not in text, src
+            extra = ""
+            if solver != "d6":
+                extra += f'subsurface_solver = "{solver}"\n'
+            extra += f"rock_fragment_porosity = {'true' if rock_porosity else 'false'}\n"
             updated = text.replace(
                 "distributed_hydrology = true\n",
-                f'distributed_hydrology = true\nsubsurface_solver = "{solver}"\n',
+                f"distributed_hydrology = true\n{extra}",
                 1,
             )
             if not dst.exists() or dst.read_text(encoding="utf-8") != updated:
@@ -83,15 +87,23 @@ def stage_deck(base_runs: Path, home: Path, solver: str) -> None:
         else:
             if not dst.exists() and not dst.is_symlink():
                 dst.symlink_to(src)
-    if solver != "d6":
-        assert toml_count == 864, f"expected 864 hillslope runfiles, got {toml_count}"
+    assert toml_count == 864, f"expected 864 hillslope runfiles, got {toml_count}"
 
 
-def check_hill_err(err_path: Path, expected_solver: str, expected_days: int = 8766) -> dict:
+def check_hill_err(
+    err_path: Path,
+    expected_solver: str,
+    expected_days: int = 8766,
+    rock_porosity: bool = False,
+) -> dict:
     text = err_path.read_text(encoding="utf-8")
     tag = f"drainage={expected_solver}"
     if tag not in text:
         raise RuntimeError(f"{err_path}: missing {tag!r}")
+    if rock_porosity and "rock_porosity=true" not in text:
+        raise RuntimeError(f"{err_path}: missing 'rock_porosity=true'")
+    if not rock_porosity and "rock_porosity=true" in text:
+        raise RuntimeError(f"{err_path}: unexpected 'rock_porosity=true'")
     found = {}
     for key, days, drift, peak, bound in BALANCE_RE.findall(text):
         d = int(days)
@@ -114,6 +126,7 @@ def run_hills(
     hill_ids: list[int],
     solver: str,
     workers: int,
+    rock_porosity: bool = False,
 ) -> list[dict]:
     t_start = time.monotonic()
     done = 0
@@ -125,7 +138,7 @@ def run_hills(
         err_path = home / f"{i}.err"
         if target.exists() and err_path.exists():
             try:
-                ledgers = check_hill_err(err_path, solver)
+                ledgers = check_hill_err(err_path, solver, rock_porosity=rock_porosity)
                 cost = err_path.read_text(encoding="utf-8").splitlines()[-1].split()
                 if cost[0] == "cost":
                     return {
@@ -156,7 +169,7 @@ def run_hills(
         if rc != 0:
             tail = err_path.read_text(encoding="utf-8")[-800:]
             raise RuntimeError(f"hill {i} failed (rc={rc}):\n{tail}")
-        ledgers = check_hill_err(err_path, solver)
+        ledgers = check_hill_err(err_path, solver, rock_porosity=rock_porosity)
         src_hbp = out / f"H{i}.hbp"
         assert src_hbp.exists(), f"missing {src_hbp}"
         if target.exists():
@@ -237,7 +250,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument(
         "--mode",
-        choices=["smoke", "full", "route-only", "d6-full"],
+        choices=["smoke", "full", "route-only", "d6-full", "cpm-both"],
         default="smoke",
     )
     args = ap.parse_args()
@@ -295,6 +308,33 @@ def main() -> None:
             flush=True,
         )
         run_watershed(binary, home, args.workers)
+    elif args.mode == "cpm-both":
+        hill_ids = list(range(1, 865))
+        d7b_hills = Path(
+            "/Users/roger/src/wepp-forest-rs/docs/work-packages/20261227_subsurface_hydrology/d7b/cedar/hills.csv"
+        )
+        if d7b_hills.exists():
+            import csv
+
+            with d7b_hills.open() as f:
+                rows = list(csv.DictReader(f))
+            rows.sort(key=lambda r: (-int(r["ofes"]), -float(r["area"])))
+            hill_ids = [int(r["hill"]) for r in rows]
+        for folder_name, solver in [("d6_cpm", "d6"), ("hsb_cpm", "hsb_semi_implicit")]:
+            home = args.scratch / folder_name
+            stage_deck(base_runs, home, solver, rock_porosity=True)
+            t0 = time.monotonic()
+            res = run_hills(
+                binary, home, hill_ids, solver, args.workers, rock_porosity=True
+            )
+            wall = time.monotonic() - t0
+            print(
+                f"ALL 864 {folder_name.upper()} HILLS OK: wall={wall:.1f}s "
+                f"cpu={sum(r['cpu_s'] for r in res):.1f}s "
+                f"max_peak={max(r['max_peak_m3'] for r in res):.3e} m3",
+                flush=True,
+            )
+            run_watershed(binary, home, args.workers)
 
 
 if __name__ == "__main__":

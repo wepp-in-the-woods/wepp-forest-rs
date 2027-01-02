@@ -94,6 +94,8 @@ pub struct Hillslope {
     pub distributed_hydrology: bool,
     #[serde(default)]
     pub subsurface_solver: SubsurfaceSolver,
+    #[serde(default)]
+    rock_fragment_porosity: Option<bool>,
     pub inputs: HillInputs,
     #[serde(skip)]
     pub panel: Vec<Constituent>,
@@ -236,6 +238,11 @@ fn distributed_default() -> bool {
 }
 
 impl Hillslope {
+    pub fn rock_fragment_porosity(&self) -> bool {
+        self.rock_fragment_porosity
+            .unwrap_or(self.distributed_hydrology)
+    }
+
     pub fn recharge(&self) -> bool {
         self.schema == RECHARGE_HILL
     }
