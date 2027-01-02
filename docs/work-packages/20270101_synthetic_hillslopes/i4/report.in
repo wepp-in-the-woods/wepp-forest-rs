@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="WEPP Forest-RS 5c75d64c · Synthetic narrowing and widening slopes · 7–13 January 1980 · Production and fixed exchange">
+<title>What does a single hillslope average hide? | WEPP Forest</title>
+<style>@STYLE@</style></head>
+<body>
+<a class="skip" href="#example">Skip to the worked example</a>
+<header class="mast"><div class="wrap">
+<nav aria-label="Report"><a href="package.md">Hillslope study</a><a href="cover.html">3 · Rock, fire and forest</a><a href="#decision">Lower forest</a><a id="jump" hidden href="#explore">Explore the runs</a><a href="#methods">Data</a></nav>
+<small>Hydrology and erosion · 4 of 4 &nbsp; / &nbsp; Experiment of 1 January 2027</small>
+<h1>What does a single hillslope average hide?</h1>
+<p>Water flowed from exposed rock across a burn into intact forest. The narrowing hillside delivered <strong>6,879 kg of sediment</strong> to its outlet. Drawing it as a rectangle changed the answer in opposite directions depending on what we kept.</p>
+<div class="cards"><div><small>Keep the distances</small><strong>5,147 kg left the hill</strong>Less rock supplied less runoff.</div><div><small>Keep the areas</small><strong>7,714 kg left the hill</strong>The burn moved onto steeper ground.</div></div>
+<p>Both rectangles still showed a benefit from keeping forest below the burn. Giving the entire hillside one land cover erased the ability to ask that question.</p>
+<small>WEPP Forest-RS 5c75d64c · Synthetic hillsides · Totals for 7–13 January 1980</small>
+</div></header>
+<main id="example">
+<article>
+<section><h2><span>01 &nbsp; / &nbsp; Three ways to draw the same hillside</span>Where does the rain fall?</h2>
+<p>Start at the divide, the top of a three-hectare hillside. The ground drops 90 m over 300 m. The grade rises from 10% to 50%. A 10% grade means 10 m of fall per 100 m of horizontal distance. Our synthetic <strong>map</strong> narrows from 150 m to 50 m as the ground steepens.</p>
+<p>Rain fell at 50 mm a day on 2–5 January. After one dry day, 60 mm fell from 06:00 to 07:00 on 7 January. The 60 mm storm put 1,800 cubic metres (m³) of rain on every hillside. We tracked outflow for seven days, including water left from the earlier rain.</p>
+<p>Each rectangle measures 100 m across. <strong>Keep distances</strong> holds the land boundaries at 100 and 200 m. Rock loses 0.4 hectare (ha) and forest gains it. <strong>Keep areas</strong> holds each section’s area constant. Both boundaries move 40 m downhill. The burn still covers one hectare in all three plans.</p>
+<p class="note">Read each plan from left to right. Each plan shows width from above and the same slope from the side. Both use the same scale in metres, with no vertical exaggeration. Thin lines mark the six model sections. Each section has its own surface and, where soil exists, its own layered soil column. On small screens scroll tables sideways or focus a table and use the arrow keys.</p>
+@PLANS@
+</section>
+<section><h2><span>02 &nbsp; / &nbsp; From the divide to the outlet</span>How can less runoff carry more sediment?</h2>
+<p>On the map, 840 m³ of rain fell on exposed rock. Sparse cover intercepted a little. No soil there could absorb water or supply sediment. About 839 m³ flowed onto the burn. Local rain joined it. Some soaked into the soil, a process called <strong>infiltration</strong>.</p>
+<p>Over the week 974 m³ flowed from the burn into the forest, carrying 6,563 kg of soil. Another 339 m³ of rain reached the ground in the forest. About 216 m³ infiltrated there. The outlet received 1,097 m³ of direct runoff plus 85 m³ that came back to the surface from the soil.</p>
+@FLOW@
+<p><strong>Keep distances.</strong> The smaller rock patch received 240 m³ less rain. About 240 m³ less water entered the burn. Water carried 5,004 kg into the lower forest, down from 6,563 kg.</p>
+<p><strong>Keep areas.</strong> Almost the same volume entered the burn as on the map. The burn now spans 140–240 m. Its length-averaged grade rose from 30% to 35.3%, and its width no longer narrows downhill. Water carried 7,591 kg into the forest. This comparison changes grade and width together.</p>
+<p>During the first storm hour, 782 m³ entered the burn at 100 m on the map and 775 m³ entered at 140 m on the area-preserving rectangle. In the first burned section the water exerted more force per unit area on the bed of small channels called rills. This <strong>shear stress</strong> rose from 20.27 to 23.62 pascals (Pa) at the section end. Across that section, water picked up 2,930 kg on the map and 3,655 kg on the rectangle.</p>
+<p>The forest also shortened from 100 to 60 m. The two hillsides had the same total capacity to store soil water, about 3,001 m³. Their water histories diverged in the first hour of 1 January. The first burned section sent 10.25 m³ downhill through soil on the map and 11.08 m³ on the rectangle. By 06:00 on 7 January the soils held 1,002 and 672 m³ respectively. At that hour the last section had 200 m³ of available space on the area-preserving rectangle and only 6 m³ on the map. Across the entire forest, infiltration rose from 216 to 536 m³. Less water reached the outlet even though more sediment did.</p>
+@FIRST@
+<h3>Could the calculation interval explain the difference?</h3>
+<p>For connected sections the model routes surface water every ten minutes. A <strong>soil exchange</strong> sends infiltration into the soil calculation and updates the space available for more. Production uses ten-minute exchanges during rising input or runoff and hourly exchanges in quieter periods. Rectangles also keep frequent exchanges while sections with soil shed runoff and carry scheduled exchanges across midnight.</p>
+<p>We repeated all three plans with ten-minute exchanges throughout the year. In this storm each delivery changed by less than 0.1 kg. The differences of hundreds of kilograms between plans persisted.</p>
+</section>
+<section id="decision"><h2><span>03 &nbsp; / &nbsp; The management question</span>Does keeping forest below the burn reduce delivery?</h2>
+<p>Change only the lower patch from a severe burn to intact forest. Keep the underlying sandy loam, 600 mm deep under the middle burn and 300 mm deep downhill. Compare the sediment that crosses the outlet.</p>
+@COVER@
+<p>The last row repeats the area-preserving comparison after giving all soil the same depth. In each row the size and location of the lower patch stay fixed between the two runs.</p>
+<p>How can forest add sediment and still help? On the map, the lower burn added 9,501 kg. Forest added only 317 kg. The same 6,563 kg entered both patches to the nearest kilogram. Ground cover rose from 30% to 99.9%, protecting soil from flowing water. Canopy cover rose from 40% to 90%. The saturated surface conductivity input, a measure of how readily water enters wet soil, rose from 15 to 60 mm/h. Rill erodibility, which controls how readily flowing water detaches soil, fell from 0.00014 to 0.00008 seconds per metre. The comparison measures these changes together.</p>
+<p>We count an increase in moving sediment between neighboring calculation points as net soil pickup, or <strong>detachment</strong>. A decrease counts as net settling, or <strong>deposition</strong>. This one-hour storm showed no net deposition in either lower patch on the map. Here the forest reduced local soil loss. Pickup and settling can offset each other within the same interval.</p>
+</section>
+<section><h2><span>04 &nbsp; / &nbsp; Removing detail</span>Which simplification changes the answer most?</h2>
+<p>Follow the rectangle that keeps areas. Each step starts from the preceding row. “From map” always compares with the original narrowing hillside. The order matters because each change alters the water and sediment available to the next calculation.</p>
+@CHANGES@
+<div class="steps">
+<div><strong>One soil depth</strong><p>Use 487.5 mm under both vegetated patches. This keeps the total pore capacity, the amount of water the soil can hold. It moves storage downhill. Runoff fell by 187 m³, but delivery rose by 24 kg.</p></div>
+<div><strong>One cover on soil</strong><p>Replace the middle burn with intact forest. Delivery fell from 7,738 to 178 kg. This change removes the main sediment source. A uniform forest label cannot represent the choice to protect only the lower strip.</p></div>
+<div><strong>Separate canopy from rock</strong><p>Give the rock the same forest canopy and ground cover settings before moving it. This artificial control increases interception without adding mineral soil. Now spread the same 1.4 ha of exposure across all six sections. Each has 46.7% rock. Less water collects at the head of the hill.</p></div>
+</div>
+@STORAGE@
+<h3>Why did one section produce water but no sediment?</h3>
+<p>With six sections, water from rock can soak into soil in the next section. In one section the rock contribution goes straight to the outlet. All rain reaching the mineral fraction infiltrated. The 792 m³ leaving the hillside came from rock and carried no soil. With no internal boundary, the model cannot report a transfer into the lower patch. That differs from a calculated transfer of zero.</p>
+<p>Merging also changes the surface and erosion intervals. With the same ten-minute routing and soil exchange and hourly erosion in both runs, the six-section result still rounds to 184 m³ and the single section to 792 m³. Omitting rock altogether adds 1.4 ha of mineral ground. The forest-only representation produced no surface outflow in this example.</p>
+</section>
+<section><h2><span>05 &nbsp; / &nbsp; A longer storm</span>When did the forest collect sediment?</h2>
+<p>Return to the narrowing map with a burn in the middle and intact forest below. Keep the earlier wetting. This time 100 mm fell over six hours. During the first hour 58.28 m³ entered the burn on the map and 57.02 m³ on the rectangle that keeps areas. Follow the map through the next hours. The first forest section spans 200–250 m. In the hour starting at 08:00 it collected 1,377 kg. No surface water or sediment crossed 250 m. Local runoff in the last section supplied all 0.82 kg that reached the outlet. An hour later 5,590 kg entered the forest and water picked up another 323 kg there.</p>
+@STORM@
+<p>Water also moved downhill through soil. When soil water came back to the surface inside the hillside, the next section received it over the following hour. The first forest section supplied 619 m³ this way during the week. The model counts soil return at the outlet in the hour it occurs.</p>
+@TIMING@
+<p>The map deposited 1,494 kg over the week, including about 117 kg above the forest. Keeping distances cut total deposition to 720 kg. Keeping areas raised it to 1,940 kg. All three totals changed by less than 0.01 kg when we fixed the exchange interval at ten minutes. These totals count how much settled across the hillside. The <a href="i4/profiles.csv">distance profiles (CSV)</a> show where.</p>
+</section>
+<section><h2><span>06 &nbsp; / &nbsp; A limit to the example</span>Does keeping distances always reduce delivery?</h2>
+<p>No. Reverse the width and grade patterns. The hillside widens from 50 to 150 m and flattens from 50% to 10%. Now keeping distances increases the rock area from 0.6 to 1 ha. On the wet hillside delivery rises. Without the four earlier days of rain, only the rectangle that keeps distances delivers any sediment.</p>
+@OTHER@
+<p>Across two shapes, six weather histories and four ways to represent the lower-cover comparison, intact forest reduced delivery in 33 of 48 pairs. The other 15 tied. Both calculation schedules gave the same counts. These synthetic storms show how the model responds to its inputs. Field predictions need observations.</p>
+</section>
+</article>
+<section id="explore" hidden><h2>Explore the seven days</h2>
+<p>Choose a hillside, weather history and schedule. The rectangle and cover changes follow the steps above. “Lower burn” replaces just the bottom forest with a severe burn. A wet start includes the four earlier rainy days. A dry start omits them. All new storms begin at 06:00 on 7 January. The fixed schedule uses ten-minute surface routing and soil exchange with hourly erosion, including on single sections.</p>
+<form id="controls">
+<div class="controls">
+<label>Hillside<select id="shape"><option value="convex">Narrows and steepens</option><option value="concave">Widens and flattens</option></select></label>
+<label>Weather<select id="weather"><option value="C4">Wet · 60 mm in 1 hour</option><option value="C6">Wet · 100 mm in 6 hours</option><option value="C2">Dry · 60 mm in 1 hour</option><option value="C1">Dry · 60 mm in 12 hours</option><option value="C3">Wet · 60 mm in 12 hours</option><option value="C5">Wet · No new storm</option></select></label>
+<label>Calculation schedule<select id="schedule"><option value="production">Production</option><option value="common">Fixed ten minutes</option></select></label>
+</div>
+<div class="controls">
+<label>First representation<select id="left"></select></label>
+<label>Second representation<select id="right"></select></label>
+<label>Hour starting on<select id="hour"></select></label>
+</div>
+<div class="buttons"><button id="prev" type="button">Previous hour</button><button type="button" id="next">Next hour</button><button class="primary" id="longer" type="button">Show 08:00 in the longer storm</button><button type="reset">Reset example</button></div>
+</form>
+<p class="answer" id="answer" role="status" aria-atomic="true"></p>
+<div id="results" hidden>
+<h3>What left the hillside?</h3>
+<p>Peak flow gives the largest hourly mean discharge in cubic metres per second. Internal return counts water that reappeared on the surface above the last section. A single section cannot represent that transfer.</p>
+<div id="week"></div>
+<h3>Where did the soil move?</h3>
+<p>The profiles sum net pickup and settling separately over seven days. Each section has 100 intervals. Longer sections have longer intervals. Choose a unit to account for differences in length or width. Both plots use the same scale. Dotted vertical lines mark section starts. The divide lies on the left, the outlet on the right.</p>
+<label>Profile units<select id="units" form="controls"><option value="1">kg per metre downhill</option><option value="2">kg per square metre</option><option value="0">kg per interval</option></select></label>
+<div class="plots" id="profiles"></div>
+<h3>What crossed each section in the selected hour?</h3>
+<p>Surface flow at an internal boundary includes direct runoff and the previous hour’s soil return. At the outlet it includes the current hour’s return. Flow per metre divides the hourly mean by local width. The tables give rill depth, shear stress and transport capacity at each section’s lower end. L/s means litres per second. The critical stress marks the threshold for rill detachment. Capacity estimates how much sediment the flow could transport.</p>
+<p class="note">Unavailable means there was no upstream section, no flow calculation for that quantity or no comparable hourly rill result. A zero means the model calculated none. Very small values use scientific notation. For production single sections, see the separate erosion intervals in the methods.</p>
+<div id="local"></div>
+<div class="buttons"><a id="export" download="hillslope-comparison.csv">Download selected tables (CSV)</a></div>
+</div></section>
+<section id="methods"><h2>What to keep when drawing a hillslope</h2>
+<p><strong>Keep the burn and the lower forest separate when the question concerns forest retention.</strong> Check the rock area that supplies runoff and the grade beneath the burn. If a rectangle is necessary, document which boundaries moved and how much land changed cover.</p>
+<p>WEPP stands for Water Erosion Prediction Project. We ran Forest-RS 5c75d64c through all of 1980 on 26 synthetic hillsides with six weather histories. The comparison covers 7–13 January. The previous three reports used 1872d074, before the rectangular soil exchange change. All numbers on this page use the newer build or its fixed-interval experiment.</p>
+<p><a download="simplification-example.csv" href="data:text/csv;base64,@CSV@">Download worked tables (CSV)</a> · <a href="i4/README.md">Methods and replay</a> · <a href="i4/totals.csv">All results</a> · <a href="i4/solves.csv">Erosion intervals</a> · <a href="i4/review.md">Reader checks</a> · <a href="transition.html">Soil exchange experiment</a> · <a href="package.md">Return to the study</a></p>
+</section></main>
+<script id="data" type="application/json">@DATA@</script>
+<script>@SCRIPT@</script></body></html>

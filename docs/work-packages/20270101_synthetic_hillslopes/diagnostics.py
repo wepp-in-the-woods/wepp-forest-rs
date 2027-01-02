@@ -18,10 +18,10 @@ from cases import deck, matrix, weather, write
 from pilot import manifest, sha
 
 
-def launch(top, mode, names):
+def launch(top, mode, names, reference_path=base / "hashes.csv"):
     spec = json.loads((base / "manifest.json").read_text())
     profiles = dict(matrix())
-    reference = {r.pop("case"): r for r in csv.DictReader((base / "hashes.csv").open())}
+    reference = {r.pop("case"): r for r in csv.DictReader(reference_path.open())}
     assert mode in ("trace", "fixed")
 
     def run(id):
@@ -73,7 +73,7 @@ def same(a, b, atol=1e-8, rtol=1e-9):
     assert math.isclose(a, b, abs_tol=atol, rel_tol=rtol), (a, b)
 
 
-def read(path, n, mode):
+def read(path, n, mode, station_solve=None):
     hourly = np.full((14, 24, n, 9), np.nan)
     budgets = np.full((14, n, 17), np.nan)
     event = np.zeros((14, 24, n, 14))
@@ -142,7 +142,9 @@ def read(path, n, mode):
                 same(z[2], width)
                 same(max(z[3], 1e-6), end)
                 same(z[3], 9807 * math.sin(math.atan(z[0])) * z[4] * z[5] / z[6])
-                if n > 1 and d >= 7:
+                if station_solve is not None and 7 <= d <= 13:
+                    station_solve(d, h, i, idx, dt, vals, z[1] * 1000, end, crit)
+                if (n > 1 or mode == "fixed") and d >= 7:
                     measures[(d, h, i)] = (z[1] * 1000, end, crit, splash, stations)
             else:
                 assert det + dep + sed + load == 0

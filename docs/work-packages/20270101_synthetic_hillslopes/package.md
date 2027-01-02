@@ -1,10 +1,18 @@
 # What does a simpler hillslope leave out?
 
-**I3 verified · Rectangular exchange adopted · I4 ready · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
+**Complete · Four reports and rectangular exchange adoption · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
 
 A 60 mm storm drops 1,800 m³ of rain on three hectares. How much water and sediment leave the hillslope when we replace its changing width, soil depth and vegetation with one representative value for each? Where do those assumptions change the answer?
 
-Build four standalone HTML reports for watershed managers. Start with a map and a pair of simulations. Let the reader follow water from the divide to the outlet and check each explanation against the plotted values. Finish with the decision about forest cover below a burn. These synthetic examples test how the model responds to its inputs. They cannot establish accuracy at a field site.
+Follow the water through [width and gradient](geometry.html), [soil storage and return](soil.html) and [rock, fire and forest](cover.html). The [fourth report](simplification.html) brings those processes together. Each report works offline.
+
+## Simplifying one hillside
+
+[What does a single hillslope average hide?](simplification.html) starts with a narrowing hillside that steepens downhill. In the week of the 60 mm storm the map delivered 6,879 kg. Keeping patch distances reduced rock area and delivery fell to 5,147 kg. Keeping areas moved the burn onto steeper ground and delivery rose to 7,714 kg. Fixing the soil exchange interval at ten minutes changed each result by less than 0.1 kg.
+
+All three plans let a manager compare burned and intact forest below the burn. With one land cover the model loses that distinction. In the longer storm the first forest section collected 1,377 kg in one hour. The next hour the forest contributed another 323 kg to the flow.
+
+[Methods and replay](i4/README.md) · [All 312 results](i4/totals.csv) · [Spatial profiles](i4/profiles.csv) · [Independent reviews](i4/review.md)
 
 ## Production adoption
 
@@ -48,18 +56,18 @@ The [I0 pilot](i0/README.md) verified 768 one-year histories across 128 profiles
 
 ## Work sequence
 
-| Stage and planned file | Comparison | Evidence needed to advance |
+| Stage and report | Comparison | Evidence needed to advance |
 | --- | --- | --- |
 | I0 · [Inputs and checks](i0/README.md) | Nine shapes, single-column and landscape controls, six weather histories | Complete. [Section inputs](i0/profiles.csv) · [Case results](i0/checks.csv) · [Replay](i0/README.md#reproduction) |
 | I1 · [Width and gradient](geometry.html) | [Width and gradient](story.md#1-how-does-a-narrowing-slope-change-the-force-of-flowing-water) on uniform soils and cover | Complete. [Matched calculations and water budgets](i1/README.md) · [Independent reviews](i1/review.md) |
 | I2 · [Soil storage and return](soil.html) | [Water returning to the surface](story.md#2-where-does-water-return-to-the-surface) with one and six soil columns | Complete. [Transfer timing and controls](i2/README.md) · [Independent reviews](i2/review.md) |
 | I3 · [Rock, fire and forest](cover.html) | [Rock, fire and forest](story.md#3-can-a-forest-strip-retain-water-and-sediment-from-upslope) | Complete. [Pathways and timing](i3/README.md) · [Independent reviews](i3/review.md) |
-| I4 · `simplification.html` | [One hillside, progressively simpler inputs](story.md#4-what-does-a-single-hillslope-average-hide) | Trace what each assumption changes. Explain which comparisons support a decision and where effects remain entangled. |
+| I4 · [Simplifying one hillside](simplification.html) | [One hillside, progressively simpler inputs](story.md#4-what-does-a-single-hillslope-average-hide) | Complete. [Step comparisons and timing](i4/README.md) · [Independent reviews](i4/review.md) |
 
-Start I4 from the adopted production build with the [convex narrowing hillside](design.md#i4-simplify-one-map-in-steps). Compare the two rectangles and keep the soil exchange comparison visible when interpreting changes in deposition. Finish the reports in order so each answers the question the preceding report leaves open. Each report needs [fresh editorial, scientific and accessibility review](review.md#require-independent-review-twice) of its draft and its rendered text. Record the evidence and close findings before advancing. Publish links here and in the index as each report clears review.
+The six weather histories include zero responses and a reversal in how a rectangle changes sediment delivery. They answer the illustrative question. Additional synthetic storms would not establish field accuracy. A separate validation study would need measured storm inputs, runoff and sediment.
 
 ## Boundaries
 
 I0–I3 used Forest-RS `1872d074` as the starting model revision. Preserve those histories. Keep experimental changes to timing or instrumentation in scratch builds. Record the actual source and patch identities with every run. Keep any timing overrides out of production and the run files.
 
-Use the [Blackwood geometry experiment](../20261231_wbt_variable_width_mofe/stage4a/README.md), [sediment profiles](../20261231_wbt_variable_width_mofe/stage4c/hourly/length.md) and [production timing decision](../20261231_wbt_variable_width_mofe/stage4c/hourly/closeout.md) for context. A later study could replay selected rain and melt histories after review of I4. This work leaves the optimization campaign closed, the separate sediment allocation issue on hillslope 549 open, and the deferred Blackwood work on hold.
+Use the [Blackwood geometry experiment](../20261231_wbt_variable_width_mofe/stage4a/README.md), [sediment profiles](../20261231_wbt_variable_width_mofe/stage4c/hourly/length.md) and [production timing decision](../20261231_wbt_variable_width_mofe/stage4c/hourly/closeout.md) for context. This work leaves the optimization campaign closed, the separate sediment allocation issue on hillslope 549 open, and the deferred Blackwood work on hold.

@@ -1,0 +1,469 @@
+case,build,wall_s,cpu_s,max_kib
+convex-map-map-F-C1,production trace,10.05,10.03,18640
+convex-map-map-F-C1,release,0.46,0.38,18384
+convex-map-map-F-C2,production trace,10.24,10.23,18724
+convex-map-map-F-C2,release,0.46,0.38,17872
+convex-map-map-F-C3,production trace,10.21,10.2,18840
+convex-map-map-F-C3,release,0.39,0.39,19108
+convex-map-map-F-C4,production trace,10.44,10.42,18740
+convex-map-map-F-C4,release,0.41,0.4,18816
+convex-map-map-F-C5,production trace,10.61,10.6,17824
+convex-map-map-F-C5,release,0.39,0.39,18780
+convex-map-map-F-C6,production trace,10.36,10.35,18092
+convex-map-map-F-C6,release,0.39,0.38,18552
+convex-map-distance-F-C1,production trace,10.24,10.23,19156
+convex-map-distance-F-C1,release,0.42,0.38,18412
+convex-map-distance-F-C2,production trace,10.23,10.22,19156
+convex-map-distance-F-C2,release,0.43,0.39,18884
+convex-map-distance-F-C3,production trace,10.72,10.53,18804
+convex-map-distance-F-C3,release,0.4,0.39,18728
+convex-map-distance-F-C4,production trace,10.92,10.72,18408
+convex-map-distance-F-C4,release,0.39,0.39,18876
+convex-map-distance-F-C5,production trace,10.67,10.48,17028
+convex-map-distance-F-C5,release,0.39,0.38,18876
+convex-map-distance-F-C6,production trace,10.58,10.43,18060
+convex-map-distance-F-C6,release,0.39,0.39,18864
+convex-map-area-F-C1,production trace,10.49,10.34,18580
+convex-map-area-F-C1,release,0.4,0.4,18892
+convex-map-area-F-C2,production trace,10.55,10.36,18816
+convex-map-area-F-C2,release,0.39,0.39,18636
+convex-map-area-F-C3,production trace,10.68,10.49,17636
+convex-map-area-F-C3,release,0.41,0.4,18492
+convex-map-area-F-C4,production trace,10.79,10.52,18400
+convex-map-area-F-C4,release,0.41,0.41,18452
+convex-map-area-F-C5,production trace,10.89,10.68,18284
+convex-map-area-F-C5,release,0.41,0.4,18540
+convex-map-area-F-C6,production trace,10.59,10.38,18084
+convex-map-area-F-C6,release,0.42,0.42,18844
+convex-common-BBFF-C1,production trace,10.43,10.22,18528
+convex-common-BBFF-C1,release,0.41,0.41,18908
+convex-common-BBFF-C2,production trace,10.57,10.37,17892
+convex-common-BBFF-C2,release,0.4,0.4,18484
+convex-common-BBFF-C3,production trace,10.53,10.33,17424
+convex-common-BBFF-C3,release,0.43,0.42,18884
+convex-common-BBFF-C4,production trace,10.59,10.38,19012
+convex-common-BBFF-C4,release,0.41,0.41,18852
+convex-common-BBFF-C5,production trace,10.46,10.25,17888
+convex-common-BBFF-C5,release,0.41,0.41,18876
+convex-common-BBFF-C6,production trace,10.68,10.6,18060
+convex-common-BBFF-C6,release,0.41,0.4,18872
+convex-common-FFFF-C1,production trace,10.09,10.07,18200
+convex-common-FFFF-C1,release,0.44,0.39,18816
+convex-common-FFFF-C2,production trace,10.32,10.3,17540
+convex-common-FFFF-C2,release,0.44,0.39,18452
+convex-common-FFFF-C3,production trace,10.36,10.32,18780
+convex-common-FFFF-C3,release,0.4,0.4,18840
+convex-common-FFFF-C4,production trace,10.38,10.34,17960
+convex-common-FFFF-C4,release,0.4,0.39,18452
+convex-common-FFFF-C5,production trace,10.33,10.29,18364
+convex-common-FFFF-C5,release,0.4,0.39,18412
+convex-common-FFFF-C6,production trace,10.24,10.2,18364
+convex-common-FFFF-C6,release,0.41,0.41,18464
+convex-head-C1,production trace,10.12,10.08,19184
+convex-head-C1,release,0.46,0.39,18424
+convex-head-C2,production trace,10.2,10.17,18104
+convex-head-C2,release,0.46,0.39,18464
+convex-head-C3,production trace,10.3,10.24,17876
+convex-head-C3,release,0.41,0.4,18640
+convex-head-C4,production trace,10.34,10.27,17320
+convex-head-C4,release,0.4,0.39,18856
+convex-head-C5,production trace,10.14,10.07,18588
+convex-head-C5,release,0.4,0.39,18932
+convex-head-C6,production trace,10.45,10.38,18760
+convex-head-C6,release,0.41,0.41,19004
+convex-spread-C1,production trace,0.18,0.17,17788
+convex-spread-C1,release,0.1,0.1,17504
+convex-spread-C2,production trace,0.18,0.17,16944
+convex-spread-C2,release,0.1,0.1,17280
+convex-spread-C3,production trace,0.26,0.25,17460
+convex-spread-C3,release,0.11,0.1,16916
+convex-spread-C4,production trace,0.24,0.24,17680
+convex-spread-C4,release,0.1,0.1,17876
+convex-spread-C5,production trace,0.23,0.23,16672
+convex-spread-C5,release,0.1,0.1,17784
+convex-spread-C6,production trace,0.28,0.28,17360
+convex-spread-C6,release,0.1,0.1,17444
+convex-one-C1,production trace,0.06,0.05,14904
+convex-one-C1,release,0.06,0.03,15536
+convex-one-C2,production trace,0.05,0.05,14516
+convex-one-C2,release,0.06,0.04,15144
+convex-one-C3,production trace,0.07,0.07,14672
+convex-one-C3,release,0.06,0.05,14308
+convex-one-C4,production trace,0.07,0.06,14960
+convex-one-C4,release,0.05,0.05,15132
+convex-one-C5,production trace,0.07,0.07,14972
+convex-one-C5,release,0.05,0.04,14956
+convex-one-C6,production trace,0.07,0.06,14892
+convex-one-C6,release,0.05,0.05,15176
+convex-omit-C1,production trace,0.06,0.05,14540
+convex-omit-C1,release,0.04,0.04,15208
+convex-omit-C2,production trace,0.05,0.05,14896
+convex-omit-C2,release,0.04,0.03,15124
+convex-omit-C3,production trace,0.07,0.07,15044
+convex-omit-C3,release,0.06,0.05,15276
+convex-omit-C4,production trace,0.07,0.06,14588
+convex-omit-C4,release,0.06,0.05,14756
+convex-omit-C5,production trace,0.07,0.06,14912
+convex-omit-C5,release,0.05,0.05,15192
+convex-omit-C6,production trace,0.07,0.06,14916
+convex-omit-C6,release,0.05,0.05,15220
+convex-map-map-B-C1,production trace,10.16,10.09,19044
+convex-map-map-B-C1,release,0.39,0.39,18440
+convex-map-map-B-C2,production trace,10.56,10.48,18712
+convex-map-map-B-C2,release,0.39,0.38,18412
+convex-map-map-B-C3,production trace,10.42,10.35,18452
+convex-map-map-B-C3,release,0.41,0.41,18488
+convex-map-map-B-C4,production trace,10.38,10.3,18016
+convex-map-map-B-C4,release,0.4,0.39,18936
+convex-map-map-B-C5,production trace,10.51,10.41,18484
+convex-map-map-B-C5,release,0.4,0.39,18492
+convex-map-map-B-C6,production trace,10.64,10.55,18836
+convex-map-map-B-C6,release,0.4,0.39,18936
+convex-map-distance-B-C1,production trace,10.2,10.11,18144
+convex-map-distance-B-C1,release,0.38,0.37,18692
+convex-map-distance-B-C2,production trace,10.16,10.08,19008
+convex-map-distance-B-C2,release,0.38,0.37,18784
+convex-map-distance-B-C3,production trace,10.42,10.32,19116
+convex-map-distance-B-C3,release,0.51,0.39,18784
+convex-map-distance-B-C4,production trace,10.38,10.28,18916
+convex-map-distance-B-C4,release,0.5,0.39,18304
+convex-map-distance-B-C5,production trace,10.28,10.19,19116
+convex-map-distance-B-C5,release,0.5,0.39,18880
+convex-map-distance-B-C6,production trace,10.47,10.37,18848
+convex-map-distance-B-C6,release,0.5,0.41,18832
+convex-map-area-B-C1,production trace,10.4,10.34,18560
+convex-map-area-B-C1,release,0.4,0.39,18512
+convex-map-area-B-C2,production trace,10.45,10.4,19056
+convex-map-area-B-C2,release,0.4,0.39,18616
+convex-map-area-B-C3,production trace,10.48,10.42,18872
+convex-map-area-B-C3,release,0.41,0.4,18484
+convex-map-area-B-C4,production trace,10.58,10.53,18356
+convex-map-area-B-C4,release,0.43,0.42,18376
+convex-map-area-B-C5,production trace,10.37,10.31,18392
+convex-map-area-B-C5,release,0.41,0.41,18848
+convex-map-area-B-C6,production trace,10.27,10.22,18360
+convex-map-area-B-C6,release,0.41,0.41,18884
+convex-common-BBBB-C1,production trace,10.23,10.17,19060
+convex-common-BBBB-C1,release,0.5,0.41,18500
+convex-common-BBBB-C2,production trace,10.29,10.24,18456
+convex-common-BBBB-C2,release,0.5,0.4,18440
+convex-common-BBBB-C3,production trace,10.66,10.3,18008
+convex-common-BBBB-C3,release,0.42,0.42,18892
+convex-common-BBBB-C4,production trace,10.57,10.42,18528
+convex-common-BBBB-C4,release,0.43,0.42,18476
+convex-common-BBBB-C5,production trace,10.31,10.13,18500
+convex-common-BBBB-C5,release,0.42,0.41,18712
+convex-common-BBBB-C6,production trace,10.56,10.43,18400
+convex-common-BBBB-C6,release,0.44,0.43,18368
+concave-map-map-F-C1,production trace,10.24,10.12,18296
+concave-map-map-F-C1,release,0.4,0.39,18288
+concave-map-map-F-C2,production trace,9.89,9.76,18416
+concave-map-map-F-C2,release,0.38,0.37,18460
+concave-map-map-F-C3,production trace,10.17,10.05,18796
+concave-map-map-F-C3,release,0.4,0.39,18468
+concave-map-map-F-C4,production trace,10.58,10.45,17996
+concave-map-map-F-C4,release,0.4,0.39,18944
+concave-map-map-F-C5,production trace,10.32,10.26,18384
+concave-map-map-F-C5,release,0.39,0.39,18892
+concave-map-map-F-C6,production trace,10.82,10.74,18304
+concave-map-map-F-C6,release,0.4,0.39,18888
+concave-map-distance-F-C1,production trace,10.12,10.04,17968
+concave-map-distance-F-C1,release,0.38,0.38,18808
+concave-map-distance-F-C2,production trace,10.21,10.12,18188
+concave-map-distance-F-C2,release,0.38,0.38,18816
+concave-map-distance-F-C3,production trace,10.51,10.44,18988
+concave-map-distance-F-C3,release,0.39,0.39,18508
+concave-map-distance-F-C4,production trace,10.24,10.17,18416
+concave-map-distance-F-C4,release,0.41,0.4,18724
+concave-map-distance-F-C5,production trace,10.38,10.31,18760
+concave-map-distance-F-C5,release,0.39,0.39,18852
+concave-map-distance-F-C6,production trace,10.5,10.44,19208
+concave-map-distance-F-C6,release,0.4,0.4,18880
+concave-map-area-F-C1,production trace,10.0,9.94,18796
+concave-map-area-F-C1,release,0.4,0.37,18372
+concave-map-area-F-C2,production trace,10.33,10.26,18588
+concave-map-area-F-C2,release,0.41,0.38,17936
+concave-map-area-F-C3,production trace,10.55,10.49,18532
+concave-map-area-F-C3,release,0.38,0.38,18512
+concave-map-area-F-C4,production trace,10.38,10.33,18024
+concave-map-area-F-C4,release,0.38,0.37,18888
+concave-map-area-F-C5,production trace,10.51,10.45,18160
+concave-map-area-F-C5,release,0.38,0.38,18512
+concave-map-area-F-C6,production trace,10.52,10.47,17888
+concave-map-area-F-C6,release,0.38,0.38,18888
+concave-common-BBFF-C1,production trace,10.19,10.13,18816
+concave-common-BBFF-C1,release,0.38,0.38,18532
+concave-common-BBFF-C2,production trace,10.15,10.08,18636
+concave-common-BBFF-C2,release,0.39,0.38,18868
+concave-common-BBFF-C3,production trace,10.44,10.37,17772
+concave-common-BBFF-C3,release,0.39,0.38,19168
+concave-common-BBFF-C4,production trace,10.77,10.7,17660
+concave-common-BBFF-C4,release,0.38,0.37,18464
+concave-common-BBFF-C5,production trace,10.3,10.23,18272
+concave-common-BBFF-C5,release,0.39,0.38,18560
+concave-common-BBFF-C6,production trace,10.45,10.39,18764
+concave-common-BBFF-C6,release,0.38,0.37,19048
+concave-common-FFFF-C1,production trace,10.28,10.22,19048
+concave-common-FFFF-C1,release,0.37,0.36,18900
+concave-common-FFFF-C2,production trace,10.19,10.13,18668
+concave-common-FFFF-C2,release,0.38,0.37,18428
+concave-common-FFFF-C3,production trace,10.21,10.15,19132
+concave-common-FFFF-C3,release,0.38,0.37,18752
+concave-common-FFFF-C4,production trace,10.46,10.42,17932
+concave-common-FFFF-C4,release,0.38,0.37,18640
+concave-common-FFFF-C5,production trace,11.06,10.3,18052
+concave-common-FFFF-C5,release,0.37,0.37,18796
+concave-common-FFFF-C6,production trace,11.05,10.28,18820
+concave-common-FFFF-C6,release,0.37,0.36,18544
+concave-head-C1,production trace,10.69,9.94,18352
+concave-head-C1,release,0.37,0.36,18904
+concave-head-C2,production trace,10.98,10.22,18332
+concave-head-C2,release,0.38,0.38,18376
+concave-head-C3,production trace,11.0,10.23,18344
+concave-head-C3,release,0.38,0.37,18484
+concave-head-C4,production trace,10.97,10.19,18372
+concave-head-C4,release,0.38,0.36,18836
+concave-head-C5,production trace,11.0,10.24,18796
+concave-head-C5,release,0.38,0.37,18892
+concave-head-C6,production trace,11.1,10.33,18696
+concave-head-C6,release,0.39,0.37,18348
+concave-spread-C1,production trace,0.18,0.18,17332
+concave-spread-C1,release,0.1,0.09,17884
+concave-spread-C2,production trace,0.17,0.17,16580
+concave-spread-C2,release,0.1,0.1,17872
+concave-spread-C3,production trace,0.31,0.3,16844
+concave-spread-C3,release,0.15,0.1,17936
+concave-spread-C4,production trace,0.3,0.3,16984
+concave-spread-C4,release,0.14,0.1,17308
+concave-spread-C5,production trace,0.28,0.27,18084
+concave-spread-C5,release,0.14,0.1,17400
+concave-spread-C6,production trace,0.33,0.32,17308
+concave-spread-C6,release,0.12,0.09,17388
+concave-one-C1,production trace,0.06,0.05,14520
+concave-one-C1,release,0.04,0.04,14816
+concave-one-C2,production trace,0.06,0.05,14920
+concave-one-C2,release,0.06,0.03,15148
+concave-one-C3,production trace,0.08,0.07,15360
+concave-one-C3,release,0.07,0.05,15148
+concave-one-C4,production trace,0.07,0.07,14936
+concave-one-C4,release,0.06,0.05,15172
+concave-one-C5,production trace,0.07,0.07,14568
+concave-one-C5,release,0.11,0.05,15512
+concave-one-C6,production trace,0.11,0.11,15172
+concave-one-C6,release,0.1,0.05,16048
+concave-omit-C1,production trace,0.06,0.05,14540
+concave-omit-C1,release,0.04,0.04,14820
+concave-omit-C2,production trace,0.05,0.05,14896
+concave-omit-C2,release,0.09,0.03,15128
+concave-omit-C3,production trace,0.08,0.07,15044
+concave-omit-C3,release,0.1,0.05,15144
+concave-omit-C4,production trace,0.07,0.06,14896
+concave-omit-C4,release,0.05,0.05,15536
+concave-omit-C5,production trace,0.07,0.06,14912
+concave-omit-C5,release,0.05,0.05,15580
+concave-omit-C6,production trace,0.11,0.1,15876
+concave-omit-C6,release,0.06,0.05,15956
+concave-map-map-B-C1,production trace,10.29,10.12,19032
+concave-map-map-B-C1,release,0.58,0.39,18688
+concave-map-map-B-C2,production trace,10.36,10.22,18892
+concave-map-map-B-C2,release,0.57,0.38,18344
+concave-map-map-B-C3,production trace,10.41,10.25,19164
+concave-map-map-B-C3,release,0.57,0.39,18508
+concave-map-map-B-C4,production trace,10.55,10.38,18968
+concave-map-map-B-C4,release,0.57,0.39,18788
+concave-map-map-B-C5,production trace,10.72,10.56,18004
+concave-map-map-B-C5,release,0.57,0.39,18468
+concave-map-map-B-C6,production trace,10.59,10.45,18796
+concave-map-map-B-C6,release,0.57,0.39,18864
+concave-map-distance-B-C1,production trace,10.26,10.12,18764
+concave-map-distance-B-C1,release,0.38,0.38,18412
+concave-map-distance-B-C2,production trace,10.39,10.23,18656
+concave-map-distance-B-C2,release,0.38,0.38,18244
+concave-map-distance-B-C3,production trace,10.16,10.08,18916
+concave-map-distance-B-C3,release,0.41,0.39,18460
+concave-map-distance-B-C4,production trace,10.66,10.58,18796
+concave-map-distance-B-C4,release,0.41,0.41,18448
+concave-map-distance-B-C5,production trace,10.54,10.46,19188
+concave-map-distance-B-C5,release,0.41,0.39,18884
+concave-map-distance-B-C6,production trace,10.8,10.68,18352
+concave-map-distance-B-C6,release,0.4,0.39,18856
+concave-map-area-B-C1,production trace,9.99,9.91,18080
+concave-map-area-B-C1,release,0.39,0.38,18892
+concave-map-area-B-C2,production trace,9.85,9.77,18048
+concave-map-area-B-C2,release,0.37,0.37,18884
+concave-map-area-B-C3,production trace,11.18,11.06,18372
+concave-map-area-B-C3,release,0.42,0.37,18848
+concave-map-area-B-C4,production trace,10.25,10.15,18848
+concave-map-area-B-C4,release,0.42,0.38,18716
+concave-map-area-B-C5,production trace,10.32,10.28,18176
+concave-map-area-B-C5,release,0.41,0.38,18532
+concave-map-area-B-C6,production trace,10.36,10.32,18776
+concave-map-area-B-C6,release,0.42,0.37,18500
+concave-common-BBBB-C1,production trace,10.16,10.12,18720
+concave-common-BBBB-C1,release,0.43,0.38,18632
+concave-common-BBBB-C2,production trace,10.35,10.31,18556
+concave-common-BBBB-C2,release,0.44,0.39,18880
+concave-common-BBBB-C3,production trace,10.21,10.17,18744
+concave-common-BBBB-C3,release,0.39,0.38,18724
+concave-common-BBBB-C4,production trace,10.33,10.31,19584
+concave-common-BBBB-C4,release,0.39,0.38,18512
+concave-common-BBBB-C5,production trace,10.72,10.68,18684
+concave-common-BBBB-C5,release,0.39,0.38,18360
+concave-common-BBBB-C6,production trace,10.06,10.05,18760
+concave-common-BBBB-C6,release,0.39,0.39,18508
+convex-map-map-F-C1,common trace,10.25,10.21,18308
+convex-map-map-F-C2,common trace,10.18,10.16,17360
+convex-map-map-F-C3,common trace,10.36,10.34,19024
+convex-map-map-F-C4,common trace,10.46,10.44,18612
+convex-map-map-F-C5,common trace,10.5,10.48,17392
+convex-map-map-F-C6,common trace,10.53,10.5,18128
+convex-map-distance-F-C1,common trace,10.31,10.28,18800
+convex-map-distance-F-C2,common trace,10.25,10.21,18724
+convex-map-distance-F-C3,common trace,10.58,10.52,18236
+convex-map-distance-F-C4,common trace,10.59,10.53,17744
+convex-map-distance-F-C5,common trace,10.38,10.32,18260
+convex-map-distance-F-C6,common trace,10.5,10.45,18284
+convex-map-area-F-C1,common trace,10.11,10.06,18776
+convex-map-area-F-C2,common trace,10.15,10.1,18360
+convex-map-area-F-C3,common trace,10.48,10.42,17932
+convex-map-area-F-C4,common trace,10.42,10.37,18016
+convex-map-area-F-C5,common trace,10.36,10.27,17604
+convex-map-area-F-C6,common trace,10.55,10.46,18060
+convex-common-BBFF-C1,common trace,10.6,10.5,18780
+convex-common-BBFF-C2,common trace,10.02,9.93,18724
+convex-common-BBFF-C3,common trace,10.43,10.34,17792
+convex-common-BBFF-C4,common trace,10.41,10.31,17804
+convex-common-BBFF-C5,common trace,10.49,10.4,18368
+convex-common-BBFF-C6,common trace,10.41,10.32,18648
+convex-common-FFFF-C1,common trace,10.34,10.2,18044
+convex-common-FFFF-C2,common trace,10.26,10.13,18300
+convex-common-FFFF-C3,common trace,10.68,10.56,17432
+convex-common-FFFF-C4,common trace,10.45,10.31,17800
+convex-common-FFFF-C5,common trace,10.44,10.3,18260
+convex-common-FFFF-C6,common trace,10.32,10.19,18396
+convex-head-C1,common trace,10.34,10.21,18332
+convex-head-C2,common trace,10.31,10.17,18676
+convex-head-C3,common trace,10.42,10.31,17404
+convex-head-C4,common trace,10.92,10.81,17124
+convex-head-C5,common trace,10.49,10.38,17608
+convex-head-C6,common trace,10.42,10.32,18700
+convex-spread-C1,common trace,0.23,0.22,17408
+convex-spread-C2,common trace,0.22,0.21,16944
+convex-spread-C3,common trace,0.3,0.29,17092
+convex-spread-C4,common trace,0.29,0.29,17644
+convex-spread-C5,common trace,0.28,0.28,17400
+convex-spread-C6,common trace,0.31,0.31,17460
+convex-one-C1,common trace,0.06,0.06,14528
+convex-one-C2,common trace,0.06,0.06,15280
+convex-one-C3,common trace,0.07,0.06,14936
+convex-one-C4,common trace,0.07,0.06,14544
+convex-one-C5,common trace,0.07,0.06,14592
+convex-one-C6,common trace,0.07,0.06,14976
+convex-omit-C1,common trace,0.06,0.06,14528
+convex-omit-C2,common trace,0.06,0.06,14516
+convex-omit-C3,common trace,0.08,0.06,14580
+convex-omit-C4,common trace,0.07,0.06,15308
+convex-omit-C5,common trace,0.07,0.06,15360
+convex-omit-C6,common trace,0.08,0.06,14544
+convex-map-map-B-C1,common trace,10.29,10.21,19192
+convex-map-map-B-C2,common trace,10.37,10.3,18672
+convex-map-map-B-C3,common trace,10.67,10.57,17592
+convex-map-map-B-C4,common trace,10.69,10.58,18268
+convex-map-map-B-C5,common trace,11.18,10.68,18336
+convex-map-map-B-C6,common trace,11.23,10.72,18312
+convex-map-distance-B-C1,common trace,10.54,10.28,18040
+convex-map-distance-B-C2,common trace,10.67,10.28,18144
+convex-map-distance-B-C3,common trace,11.01,10.49,18244
+convex-map-distance-B-C4,common trace,10.89,10.48,18256
+convex-map-distance-B-C5,common trace,11.01,10.48,17912
+convex-map-distance-B-C6,common trace,11.01,10.58,18832
+convex-map-area-B-C1,common trace,10.16,10.09,17964
+convex-map-area-B-C2,common trace,10.39,10.31,18540
+convex-map-area-B-C3,common trace,10.42,10.35,18732
+convex-map-area-B-C4,common trace,10.5,10.45,18956
+convex-map-area-B-C5,common trace,10.66,10.61,18028
+convex-map-area-B-C6,common trace,10.57,10.52,18880
+convex-common-BBBB-C1,common trace,10.17,10.15,18800
+convex-common-BBBB-C2,common trace,10.09,10.02,18792
+convex-common-BBBB-C3,common trace,10.68,10.59,18816
+convex-common-BBBB-C4,common trace,10.48,10.39,18396
+convex-common-BBBB-C5,common trace,10.44,10.29,18656
+convex-common-BBBB-C6,common trace,10.5,10.41,18168
+concave-map-map-F-C1,common trace,10.14,10.05,17696
+concave-map-map-F-C2,common trace,10.45,10.36,18116
+concave-map-map-F-C3,common trace,10.48,10.38,19020
+concave-map-map-F-C4,common trace,10.38,10.29,18492
+concave-map-map-F-C5,common trace,10.22,10.19,18416
+concave-map-map-F-C6,common trace,10.69,10.58,18016
+concave-map-distance-F-C1,common trace,9.94,9.9,18628
+concave-map-distance-F-C2,common trace,9.95,9.85,18296
+concave-map-distance-F-C3,common trace,10.56,10.45,18792
+concave-map-distance-F-C4,common trace,10.59,10.45,18204
+concave-map-distance-F-C5,common trace,10.71,10.6,18296
+concave-map-distance-F-C6,common trace,10.57,10.46,19188
+concave-map-area-F-C1,common trace,10.51,9.94,18648
+concave-map-area-F-C2,common trace,10.64,10.07,18684
+concave-map-area-F-C3,common trace,10.81,10.31,18836
+concave-map-area-F-C4,common trace,10.98,10.49,18072
+concave-map-area-F-C5,common trace,10.75,10.26,19036
+concave-map-area-F-C6,common trace,10.67,10.2,18248
+concave-common-BBFF-C1,common trace,10.52,10.05,18440
+concave-common-BBFF-C2,common trace,10.59,10.11,18728
+concave-common-BBFF-C3,common trace,10.61,10.57,18096
+concave-common-BBFF-C4,common trace,10.49,10.44,18440
+concave-common-BBFF-C5,common trace,10.63,10.57,18156
+concave-common-BBFF-C6,common trace,10.26,10.21,18256
+concave-common-FFFF-C1,common trace,10.52,10.47,18000
+concave-common-FFFF-C2,common trace,10.13,10.01,18180
+concave-common-FFFF-C3,common trace,10.3,10.24,18236
+concave-common-FFFF-C4,common trace,10.3,10.25,18772
+concave-common-FFFF-C5,common trace,10.53,10.45,18764
+concave-common-FFFF-C6,common trace,10.66,10.58,17908
+concave-head-C1,common trace,10.75,10.66,18036
+concave-head-C2,common trace,10.3,10.21,18332
+concave-head-C3,common trace,10.21,10.12,18772
+concave-head-C4,common trace,10.44,10.35,18180
+concave-head-C5,common trace,10.41,10.31,18180
+concave-head-C6,common trace,10.36,10.28,17892
+concave-spread-C1,common trace,0.23,0.22,17792
+concave-spread-C2,common trace,0.22,0.21,17348
+concave-spread-C3,common trace,0.45,0.36,17692
+concave-spread-C4,common trace,0.43,0.34,17516
+concave-spread-C5,common trace,0.33,0.32,17084
+concave-spread-C6,common trace,0.36,0.36,17056
+concave-one-C1,common trace,0.07,0.06,14936
+concave-one-C2,common trace,0.06,0.05,14900
+concave-one-C3,common trace,0.07,0.06,14564
+concave-one-C4,common trace,0.07,0.06,15320
+concave-one-C5,common trace,0.07,0.07,15680
+concave-one-C6,common trace,0.07,0.07,14960
+concave-omit-C1,common trace,0.06,0.06,14532
+concave-omit-C2,common trace,0.06,0.06,14904
+concave-omit-C3,common trace,0.07,0.06,14576
+concave-omit-C4,common trace,0.07,0.06,14928
+concave-omit-C5,common trace,0.06,0.06,14976
+concave-omit-C6,common trace,0.17,0.06,14944
+concave-map-map-B-C1,common trace,10.65,10.37,18696
+concave-map-map-B-C2,common trace,10.22,9.95,18508
+concave-map-map-B-C3,common trace,10.7,10.43,18816
+concave-map-map-B-C4,common trace,10.24,10.16,17548
+concave-map-map-B-C5,common trace,10.44,10.36,17876
+concave-map-map-B-C6,common trace,10.71,10.64,18408
+concave-map-distance-B-C1,common trace,10.14,10.06,17772
+concave-map-distance-B-C2,common trace,10.15,10.07,18868
+concave-map-distance-B-C3,common trace,10.81,10.63,18644
+concave-map-distance-B-C4,common trace,10.68,10.5,18232
+concave-map-distance-B-C5,common trace,10.48,10.31,18564
+concave-map-distance-B-C6,common trace,10.6,10.42,18576
+concave-map-area-B-C1,common trace,10.28,10.11,18440
+concave-map-area-B-C2,common trace,10.7,10.51,18696
+concave-map-area-B-C3,common trace,10.58,10.38,18436
+concave-map-area-B-C4,common trace,10.32,10.12,18804
+concave-map-area-B-C5,common trace,10.68,10.53,18416
+concave-map-area-B-C6,common trace,10.62,10.48,18788
+concave-common-BBBB-C1,common trace,10.35,10.19,18092
+concave-common-BBBB-C2,common trace,10.33,10.17,18716
+concave-common-BBBB-C3,common trace,10.42,10.28,18408
+concave-common-BBBB-C4,common trace,10.72,10.56,18732
+concave-common-BBBB-C5,common trace,10.38,10.25,18676
+concave-common-BBBB-C6,common trace,10.26,10.13,18744
