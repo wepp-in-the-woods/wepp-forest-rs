@@ -8,9 +8,9 @@
 
 | When | Next action | Ready to move on when |
 | --- | --- | --- |
-| Now | [I4 · Simplify a mapped hillslope](docs/work-packages/20270101_synthetic_hillslopes/package.md). Start with the convex narrowing hillside and compare the two rectangles. | Track what each change does to runoff, sediment delivery and the effect of keeping forest below the burn. |
-| Parallel | Prepare the [I4 narrative](docs/work-packages/20270101_synthetic_hillslopes/story.md) and tables. | Fresh readers check the draft before chart construction and the rendered report before completion. |
-| After I4 | Close the synthetic study. | Review [soil exchange sensitivity](docs/work-packages/20270101_synthetic_hillslopes/i3/README.md#check-sensitivity-to-soil-exchange-timing) before deciding on additional storm histories. |
+| Now | Review the [rectangular exchange decision](docs/work-packages/20270101_synthetic_hillslopes/exchange.html). | Decide whether connected rectangular hillsides should adopt adaptive ten-minute exchange. Keep the hourly water exceptions on 350 and 581 visible. |
+| Next | [I4 · Simplify a mapped hillslope](docs/work-packages/20270101_synthetic_hillslopes/package.md). | Hold the exchange rule consistent across each paired comparison and retain the original production results. |
+| After I4 | Close the synthetic study. | Complete [independent review](docs/work-packages/20270101_synthetic_hillslopes/review.md) and decide whether additional storm histories are useful. |
 | Independent | Trace the 2012 sediment class allocation on 549 in the [Blackwood study](docs/work-packages/20261231_wbt_variable_width_mofe/package.md). | Reproduce the failing transfer and check the supplying classes before qualification. |
 | Waiting | Blackwood full histories and report → 4d synthesis | Operator review before resuming watershed experiments and again before synthesis. |
 

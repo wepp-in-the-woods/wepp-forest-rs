@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="WEPP Forest-RS 1872d074 and 6c29f5d4 experiments · Rectangular soil exchanges · 7–13 January 1980 and Blackwood 1980–2025">
+<title>How often should runoff and soil exchange water on a rectangle? | WEPP Forest</title>
+<style>@STYLE@
+summary{font-weight:650;cursor:pointer;padding:.7em 0}
+details{border-top:1px solid var(--rule)}
+.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+figure svg{font-size:16px}
+@media(max-width:850px){.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){th:first-child{overflow-wrap:anywhere}thead th:not(:first-child){white-space:normal;min-width:6em;max-width:36vw;overflow-wrap:anywhere}}
+</style></head>
+<body>
+<a class="skip" href="#example">Skip to the worked storm</a>
+<header class="mast"><div class="wrap">
+<nav aria-label="Study"><a href="package.md">Hillslope study</a><a href="cover.html">Rock, fire and forest</a><a href="#blackwood">Blackwood</a><a href="#cost">Cost and decision</a><a href="#data">Data</a></nav>
+<small>Rectangular hillsides · Experiment of 1 January 2027 · WEPP Forest-RS</small>
+<h1>How often should runoff and soil exchange water on a rectangle?</h1>
+<p><strong>Use ten-minute exchanges when rain or runoff rises, then return to hourly exchanges.</strong> We recommend this adaptive rule for rectangular hillsides with connected sections. The current model exchanges water hourly on these hillsides. In five Blackwood simulations it improved daily sediment delivery and each day’s largest hourly mean flow relative to a finer calculation. It cost @CPU@% more processor time than hourly exchange.</p>
+<div class="cards"><div><small>Daily sediment delivery gap</small><strong>10.71% → 3.24%</strong>Hourly → adaptive</div><div><small>Hourly surface water gap</small><strong>3.90% → 2.99%</strong>Two of five hillsides got worse.</div></div>
+<p>Both gaps compare model runs with a 30-second calculation. Smaller means closer. For flood routing, check the hourly flows separately. Runoff can jump when the model switches back to hourly exchanges.</p>
+<small>Experimental runs · 1872d074 and 6c29f5d4 · Synthetic 7–13 January 1980 · Blackwood 1980–2025</small>
+</div></header>
+<main id="example">
+<section><h2><span>01 &nbsp; / &nbsp; Same rectangle, same rain</span>How can 4,714 kg become 295 kg?</h2>
+<p>Take a hillside 300 m long and 100 m wide with a uniform 30% grade. Each 50 m section sends water and sediment downhill to the next. Exposed rock covers the first 100 m. Water runs from rock onto burned soil, picks up sediment and enters intact forest at 200 m. The forest ends at the outlet, 300 m from the top.</p>
+<p>After four days of 50 mm rain each and one dry day, another 100 mm fell from 06:00 to noon on 7 January. The hourly amounts were 5, 10, 20, 50, 10 and 5 mm. The model moved surface water every ten minutes and calculated erosion hourly. We changed how often the surface passed water into the soil calculation and learned how much space remained for more.</p>
+<p><strong>Hourly</strong> exchanges water once per hour. <strong>Fixed ten minutes</strong> exchanges it six times. <strong>Adaptive</strong> switches the entire hillside to ten minutes when rain or melt reaching the ground exceeds the previous hour’s amount in any section. It keeps that interval for the following hour. If direct surface outflow exceeds the previous hour’s total, the next two hours use ten minutes. The model resets these comparisons at midnight.</p>
+@OPEN@
+<p>Deposition counts sediment that settled anywhere on the hill. Delivery counts what left. These three runs used their own schedules from 1 January onward. The forest report compared hourly and fixed ten-minute exchanges. The adaptive rule gave almost the same delivery as fixed ten minutes here. It used ten minutes throughout 06:00–12:00 and went back to hourly at noon.</p>
+</section>
+<section><h2><span>02 &nbsp; / &nbsp; How much water can soak in?</span>By 09:40 the first forest section had used its hourly infiltration allowance</h2>
+<p>To start with the same water, we ran both hillsides hourly until 06:00. Then one switched to ten-minute exchanges for the rest of 7 January. Both began with 1,114.22 m³ of soil water. Water first soaked in at different rates from 08:50 to 09:00. The burn at 100–150 m took in 23.24 m³ with hourly exchanges and 28.06 m³ with ten-minute exchanges.</p>
+<p>The difference grew during the heaviest rain. The surface calculation limits infiltration, the water that soaks into soil, to the space available in the top two soil layers. Water also drains deeper or flows sideways. Each exchange lets the surface calculation account for that movement.</p>
+<p>At 09:00 the first forest section had 252.08 m³ of space in the hourly run and 248.84 m³ in the ten-minute run. With <strong class="a">hourly exchange (solid line, squares)</strong> the model admitted no more water there after 09:40 until the hour ended. With <strong class="b">ten-minute exchange (dashed line, circles)</strong> it could use newly available space within the hour.</p>
+@PLOT@
+@PEAK@
+<p>Each row starts with runoff from uphill plus local rain. Subtract infiltration and the increase in water on the surface to get runoff out. With more frequent exchanges, the forest received 61 m³ less water at 200 m. It also absorbed 454 m³ more across its two sections. Only 12.78 m³ left the hill during the hour.</p>
+<h3>Why the sediment stayed on the hillside</h3>
+<p>From 09:00 to 10:00 the last 50 m received 4,679 kg of moving sediment with hourly exchange and 4,352 kg with ten-minute exchange. With only 12.78 m³ leaving this section instead of 430.71 m³, the weaker flow could carry much less sediment. It picked up about 35 kg less soil there, and <strong>4,057 kg settled in that final section</strong> with ten-minute exchanges, compared with zero under hourly exchange. Only 295 kg reached the outlet that hour.</p>
+<p>The calculation measures changes in moving sediment every half meter. An increase counts as soil pickup and a decrease counts as deposition. We sum them separately across hours. Pickup and settling can cancel within one interval. This calculation cannot identify where a particular grain originated.</p>
+<p>Water still left through soil. Across the week, downhill soil outflow rose from 2,845 to 3,263 m³ as surface outflow fell from 431 to 13 m³. Neither run returned soil water to the surface during the week.</p>
+</section>
+<section><h2><span>03 &nbsp; / &nbsp; Controlled tests</span>Which part of the calculation mattered?</h2>
+<p>The usual hourly exchange takes eight smaller steps to move water through soil. Increasing that count to twelve while keeping hourly exchange changed delivery by just 0.11 kg. Now keep twelve internal steps per hour and change the exchange interval from 06:00 through the end of 7 January.</p>
+@LADDER@
+<p>We also let the soil take in water every ten minutes but withheld its updates to available space until each hour ended. Delivery returned to 4,710 kg. Telling the surface how much space remained within the hour accounted for most of the difference.</p>
+<h3>Why keep the next hour?</h3>
+<p>We switched to ten minutes only during the indicated periods and used hourly exchange otherwise. “Before rain” covers 1 January through 06:00 on 7 January. The other windows fall on 7 January. All totals cover 7–13 January.</p>
+@TIMES@
+<p>Rain eased after 10:00 but another 10 mm fell during the next hour. Runoff kept arriving from the burn. Both peak tests had the same water at 10:00. Returning to hourly exchange then sent 89.04 m³ and 969 kg off the hill during the next hour. Keeping ten-minute exchange through 11:00 left no surface outflow that hour.</p>
+@AFTER@
+<p>Add water arriving from uphill, rain and the decrease in surface storage. Subtract infiltration to recover the outflow. This is why one extra hour matters even while rain is easing. The automatic rule also responds to rising runoff and can extend that period.</p>
+</section>
+<section><h2><span>04 &nbsp; / &nbsp; Limits of ten minutes</span>Does a finer calculation still send sediment off the hill?</h2>
+<p>For a separate test we moved surface water every minute on 7 January and used one-minute internal soil steps from 06:00 through midnight. Only the exchange interval varies within this table. Erosion still uses hourly flow.</p>
+@FINE@
+<p>With five-minute or shorter exchanges, all the sediment picked up uphill settled along the slope. No surface water reached the outlet. A separate calculation with 30-second steps for all three water processes also gave zero surface delivery and 5,581 kg of deposition. The soil still carried 3,276 m³ downhill past the outlet over the week.</p>
+<h3>Check a shorter storm and other rectangles</h3>
+<p>On the same hillside, 60 mm in one hour produced 5,104 kg with hourly exchanges, 5,065 kg with adaptive exchanges and 5,228 kg with 30-second water steps. All three showed zero deposition. Surface runoff fell from 461.16 to 214.49 m³ with adaptive exchange, then rose to 304.07 m³ with 30-second water steps. The hourly result came closer on delivery in this case and on the convex forest rectangle under that storm.</p>
+<p>We tested three grades, two lower covers and two storms. Every comparison keeps width fixed at 100 m. The concave slope flattens from 50% to 10% downhill and the convex slope steepens from 10% to 50%. The final 100 m carry burned soil or intact forest. The 5 min, 1 min and 30 s columns refine surface movement and soil exchange together on the storm day.</p>
+@RECTANGLES@
+<p>Across these twelve cases, adaptive exchanges reproduced 90.96% of the deposition in the 30-second comparison, up from 46.00% with hourly exchange. We count the smaller of each pair’s whole-hill deposition totals for the week, sum across cases and divide by total reference deposition. This measure gives credit even when the two runs place deposits at different locations. Twelve designed cases cannot establish how often these outcomes occur in the field.</p>
+</section>
+<section id="blackwood"><h2><span>05 &nbsp; / &nbsp; Blackwood Creek, 1980–2025</span>Does the change help over 46 years?</h2>
+<p>We compared the same five rectangular hillsides under each schedule, keeping their soils, management, geometry and weather unchanged. Each run carried water forward through the entire record. The reference used continuous 30-second water calculations. All calculated erosion hourly. These are comparisons of numerical sensitivity. No field observations enter the scores.</p>
+<h3>Daily sediment delivery improved on all five rectangles</h3>
+<p>Here we count deposition separately for each hillside and day. <strong>Captured</strong> gives the share of reference deposition that the run reproduced that day, up to the reference amount. <strong>Excess</strong> counts deposition above that amount. The delivery gap sums absolute daily differences in sediment leaving the outlet. We divide each sum by the corresponding reference total. The combined rows pool masses before taking percentages.</p>
+@DAILY@
+<p>Adaptive exchange captured 99.85% of the deposition from fixed ten-minute exchange. Both missed some deposition that the 30-second calculation showed, especially on 350. Over all five hillsides, total sediment delivery fell from 391,375 to 372,703 kg when we switched from hourly to adaptive exchange.</p>
+<h3>Daily runoff improved, but the hourly volume gap grew on two hillsides</h3>
+<p>Daily and hourly gaps sum absolute differences in surface water volume over those intervals and divide by total reference volume. For daily peaks we compare each day’s largest hourly mean flow and divide the summed absolute differences by the sum of reference peaks. The last column counts years when the largest hourly flow occurred at a different date or hour.</p>
+@WATER@
+<p>On <strong>350 and 581</strong>, the hourly volume gap grew. The first hour after switching back to hourly exchange and the hour immediately following it accounted for 86% and 76% of the absolute hourly volume differences between adaptive and fixed ten-minute exchange. Those windows occupied about 4% of all hours on each hill.</p>
+<h3>What does a switch look like?</h3>
+<p>On 6 June 1996, flow on 581 was declining. Adaptive exchange switched back to hourly at 16:00. Runoff rose. At 17:00 the model used ten-minute exchanges again. Over those two hours, 47.61 m³ left under the adaptive rule and 46.07 m³ in the 30-second run. The timing changed sharply.</p>
+@SWITCH@
+<p>The timing matters if another calculation uses hourly outflow to route a flood. On 350 the difference persisted across two hours. From 04:00 to 06:00 on 24 October 2010 the adaptive run sent 177.04 m³ off the surface, compared with 2.07 m³ under both fixed ten minutes and the 30-second reference. All three had zero surface outflow in the second hour. Over the full day, the difference between adaptive and fixed ten minutes narrowed to 15.31 m³. These continuous runs include changes from earlier hours.</p>
+</section>
+<section id="cost"><h2><span>06 &nbsp; / &nbsp; Decision</span>Use adaptive exchange for connected rectangles</h2>
+<p>We timed the release executable without study tracing. Each history used one processor worker. Wall and processor times sum the five histories, which ran concurrently. Peak memory gives the largest resident allocation per worker.</p>
+@COST@
+<p>Adaptive exchange cost @CPU@% more processor time than hourly exchange. Fixed ten minutes cost @FIXED@% more. The adaptive rule refined about one hour in six. It recovered most of the sediment improvement of fixed ten minutes at a substantially lower cost.</p>
+<div class="answer"><strong>Recommendation.</strong> Apply the existing adaptive rule to rectangular hillsides with multiple connected sections. Keep hourly erosion, hourly reporting and the current single-section calculation. For work that depends on individual hourly flows, check the transition back to hourly exchange against fixed ten minutes. The study leaves the production executable unchanged.</div>
+</section>
+<section id="data"><h2>Methods and data</h2>
+<p>WEPP stands for Water Erosion Prediction Project. The synthetic and release comparisons used Forest-RS 1872d074 and experimental builds. We reused the continuous 30-second comparisons and hourly records from the 6c29f5d4 Blackwood trial. All ten ordinary output files per profile and schedule matched that trial in the new release runs.</p>
+<p><a download="rectangular-exchanges.csv" href="data:text/csv;base64,@CSV@">Download report tables (CSV)</a> · <a href="exchange/README.md">Methods and replay</a> · <a href="exchange/review.md">Reader review</a> · <a href="exchange/totals.csv">Synthetic totals</a> · <a href="exchange/intervals.csv">Surface intervals</a> · <a href="exchange/blackwood.csv">Blackwood scores</a> · <a href="exchange/benchmark.csv">Release timings</a> · <a href="package.md">Hillslope study</a></p></section>
+</main></body></html>
