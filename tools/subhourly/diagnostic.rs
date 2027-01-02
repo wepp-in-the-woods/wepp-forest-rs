@@ -144,17 +144,8 @@ impl Diagnostic {
                     rows: &rows,
                     length: plane.slplen as f32,
                 };
-                let mut boundary = None;
-                let (next, export) = solve::<false>(
-                    plane,
-                    soil,
-                    ini,
-                    day,
-                    0.,
-                    0.,
-                    &mut upper,
-                    &mut boundary,
-                    step,
+                let (next, export, boundary) = solve::<false>(
+                    plane, soil, ini, day, 0., 0., &mut upper, None, step, &mut None,
                 )
                 .map_err(|e| format!("minute {}: {e}", i * minutes))?;
                 let b = boundary.ok_or("missing sediment result")?;
