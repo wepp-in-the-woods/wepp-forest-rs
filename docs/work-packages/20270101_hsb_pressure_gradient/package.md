@@ -2,6 +2,10 @@
 
 **Closed · `rock_fragment_porosity = true` adopted as default · `hsb_semi_implicit` opt-in · 2 January 2027** · Branch `feature/hsb-pressure-gradient-prototype` (off `feature/distributed-hillslope-hydrology` `198559ce`) · [Interactive HTML report](hsb-pressure-gradient.html) · [Work packages](../README.md) · [Derivation](derivation.md) · [Subsurface hydrology campaign](../20261227_subsurface_hydrology/package.md)
 
+## Integration with distributed hydrology
+
+The [paired storage replay](../20270101_synthetic_hillslopes/porosity.html) covers the integrated model at `b9e97ca5`. The [run-file reader](../../run-files/v1/hillslope.md#storage-and-drainage-choices) defaults to D6 and resolves omitted `rock_fragment_porosity` from `distributed_hydrology`. Standard hydrology retains the earlier storage rule. The HSB option and D6 share the connected surface exchange schedule, including continued ten-minute exchange on equal widths. See the [integration checks](../20270101_synthetic_hillslopes/porosity/README.md#integrated-build). The original studies below predate this merge.
+
 ## Problem statement
 
 In production D6 ([d6.rs](../../../src/continuous/d6.rs), [soil.rs](../../../src/continuous/soil.rs)), the upper soil horizon drains more slowly than expected from full saturation when lower horizons are also saturated, even in rocky porous material (such as Blackwood 548 / `i0` Melody soil: 65% sand, 70.76% rock by dry mass, $K_v = 270\text{ mm/h}$, $A = 25$).

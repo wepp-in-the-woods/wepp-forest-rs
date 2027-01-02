@@ -258,8 +258,14 @@ def report(path, root, info, context, style, changes):
         return f"<script>{js}</script>"
 
     src = script.sub(inline, src)
-    # Standalone reports may link back to ../package.md or a sibling study.
-    src = re.sub(r'(<a href="(?:\.\.?/|[\w-]+/)*[\w-]+\.md)(?=[#"])', r'\1.html', src)
+    # Use the same destination as Markdown links, including the package
+    # index, which the viewer publishes at the site root.
+    def report_link(match):
+        target = Path(os.path.normpath(path.parent / match[2]))
+        return match[1] + link(path, published(target))
+
+    src = re.sub(r'(<a\b[^<>]*?\shref=")((?:\.\.?/|[\w-]+/)*[\w-]+\.md)(?=[#"])',
+                 report_link, src)
     commit, edited = changes[path][0] if changes[path] else (git("rev-parse", "HEAD"), "Uncommitted")
     location = re.search(r"<header><strong>WEPP FOREST</strong><span>([^<]+)</span></header>", src)
     site = esc(text(location[1])) + " · " if location else ""

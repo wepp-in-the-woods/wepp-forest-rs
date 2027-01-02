@@ -1,10 +1,20 @@
 # What does a simpler hillslope leave out?
 
-**Complete · Four reports and rectangular exchange adoption · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
+**Complete · Four original reports and a paired rock storage replay · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
 
 A 60 mm storm drops 1,800 m³ of rain on three hectares. How much water and sediment leave the hillslope when we replace its changing width, soil depth and vegetation with one representative value for each? Where do those assumptions change the answer?
 
-Follow the water through [width and gradient](geometry.html), [soil storage and return](soil.html) and [rock, fire and forest](cover.html). The [fourth report](simplification.html) brings those processes together. Each report works offline.
+## Revised results with rock fragments in soil storage
+
+[How much water can rocky soil hold?](porosity.html) revisits all four studies on the integrated D6 model at `b9e97ca5`. The report pairs the earlier and corrected storage calculations under the same soil exchange rule. It keeps the original published results in a third row. Use the corrected runs for the current distributed default.
+
+The distinction matters most in the six-hour example on a rectangle with exposed rock, a burn and a lower forest. The original cover report gave 4,714 kg of sediment. Updating the exchange rule gave 295 kg. Accounting for the space rock fragments occupy in soil raised delivery to 6,861 kg. The same storm with a lower burn delivered 17,144 kg under the corrected rule.
+
+[Methods and replay](porosity/README.md) · [All four comparisons](porosity/comparisons.csv) · [Full-year changes](porosity/annual.csv) · [Hourly transfers](porosity/hourly.csv) · [Reader checks](porosity/review.md) · [Run-file migration](../../run-files/v1/README.md#distributed-hydrology-migration)
+
+## Original studies
+
+The reports and results below retain their original model revisions and earlier storage calculation. Follow the water through [width and gradient](geometry.html), [soil storage and return](soil.html) and [rock, fire and forest](cover.html). The [fourth report](simplification.html) brings those processes together. Each report works offline.
 
 ## Simplifying one hillside
 

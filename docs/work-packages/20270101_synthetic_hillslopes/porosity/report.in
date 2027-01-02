@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="wepp-study" content="WEPP Forest-RS b9e97ca5 · Rock fragments in soil storage · 700 paired hillslope histories · 7–13 January 1980">
+<title>How much water can rocky soil hold? | WEPP Forest</title>
+<style>@STYLE@</style>
+</head>
+<body>
+<a class="skip" href="#example">Skip to the worked example</a>
+<header class="mast"><div class="wrap">
+<nav aria-label="Report"><a href="package.md">Hillslope study</a><a href="#width">Width</a><a href="#soil">Soil depth</a><a href="#map">Simplification</a><a id="jump" hidden href="#explore">Explore</a><a href="#methods">Data</a></nav>
+<small>Revised comparisons · 1 January 2027 · WEPP Forest-RS b9e97ca5</small>
+<h1>How much water can rocky soil hold?</h1>
+<p>A six-hour storm dropped 100 mm of rain on a hillside with exposed rock at the top, a severe burn in the middle and intact forest below. Accounting for rock fragments in soil storage changed how much sediment reached the outlet that week.</p>
+<div class="cards"><div><small>Earlier storage rule</small><strong>295 kg left the hill</strong>Most sediment settled in the forest.</div><div><small>Corrected storage rule</small><strong>6,861 kg left the hill</strong>Runoff carried most of it through.</div></div>
+<p>Both calculations used the same rain, land cover and rule for exchanging water between the surface and soil. We changed how much space the model gives water in rocky soil.</p>
+<small>Synthetic hillsides · Seven-day totals for 7–13 January 1980</small>
+</div></header>
+<main id="example"><article>
+<section><h2><span>01 &nbsp; / &nbsp; Rock, fire and forest</span>Where did the sediment go?</h2>
+<p>Follow a rectangle 300 m long and 100 m wide. The ground drops 30 m per 100 m downhill, a 30% grade. Each patch extends 100 m. Rain ran off exposed rock onto the burn. There, flowing water picked up soil and carried it into the forest at 200 m.</p>
+<p>Rain had already wetted the ground. Each day from 2 to 5 January brought 50 mm, followed by a dry day. At 06:00 on 7 January the storm began. Hourly rain totals were 5, 10, 20, 50, 10 and 5 mm.</p>
+<h3>Two kinds of rock</h3>
+<p>Exposed rock sheds rain directly. Rock fragments <em>within</em> the sandy loam occupy space that water cannot fill. The soil contains 70.76% rock by dry mass. Using the densities of soil and rock, the model estimates that fragments occupy 59.4% of the layer by volume. Fine earth and its pores occupy the other 40.6%.</p>
+<p>Both vegetated patches have 600 mm of soil. The earlier rule adjusted initial water for the fragments but gave the full layer the pore space of fine earth. The correction cuts total storage capacity from 4,617 to 1,876 cubic metres (m³) and adjusts the thresholds for drainage. By 06:00 the two soils already held different amounts of water. Space left for water fell from 3,503 to 962 m³ across the hillside.</p>
+<h3>Less water soaked in</h3>
+<p>At midnight on 7 January, flow through soil already differed at 150 m. During the first storm hour, 65.16 m³ entered the soil in the first 50 m of the burn under the earlier rule and 63.14 m³ under the corrected rule. At 07:00–08:00 that section exported zero and 98.08 kg of sediment respectively.</p>
+<p>In the last 50 m of forest, 228 m³ of surface flow arrived during the hour starting at 09:00 under the earlier rule. With the correction, 1,007 m³ arrived. Rain also fell on that section. The volume entering the soil there through <strong>infiltration</strong> fell from 420 to 72 m³ that hour. Direct surface flow leaving that section rose from 12.78 to 1,067.84 m³. Sediment settling there fell from 4,057 kg to zero.</p>
+<p>Over the week, more sediment entered the forest and less stayed there. The forest retained 5,060 kg under the earlier rule and 816 kg under the corrected rule. Retention equals sediment entering minus sediment leaving. Pickup can reduce retention even while some sediment settles.</p>
+<p class="note">Read the figures with their tables. On narrow screens, scroll a table sideways or focus it and use the arrow keys.</p>
+@FOREST@
+<p>We count an increase in moving sediment between neighboring calculation points as net pickup, or detachment. A decrease counts as settling, or deposition. Both processes can occur within one interval and partly cancel. For capture comparisons we sum all settling across the hill. The table above locates the part that occurred in the forest.</p>
+<h3>Did keeping the lower forest still help?</h3>
+<p>Yes. Burning the lower patch raised corrected delivery from 6,861 to 17,144 kg. The burn leaves less protective ground cover and makes soil easier to detach. It also changes how readily water enters wet soil. These properties change together.</p>
+@COVER@
+<p>With 60 mm in one hour after the same earlier rain, the forest still reduced sediment delivery. Neither storage rule produced net deposition on this rectangle during that week. Forest helped by limiting pickup.</p>
+<p class="note"><strong>Why the original report says 4,714 kg.</strong> The <a href="cover.html">original cover study</a> exchanged water with soil hourly on rectangles. The current rule updates more often during active flow. With the earlier storage rule that change alone brought delivery to 295 kg in the six-hour example. Compare 295 with 6,861 kg to isolate the storage change under the current rule. Actual exchange times can respond to the flow.</p>
+</section>
+<section id="width"><h2><span>02 &nbsp; / &nbsp; Width</span>Can runoff increase while peak flow barely changes?</h2>
+<p>Burn the whole hillside. Keep the 30% grade and 600 mm soil depth. Omit the four earlier rainy days. Compare the rectangle with a hillside that narrows from 150 to 50 m in six 50 m sections. Both cover three hectares. After 60 mm of rain from 06:00 to 07:00, the narrowing hill’s weekly outflow rose by 359 m³ with corrected storage. Its highest hourly mean flow rose by just 0.38 litres per second (L/s).</p>
+@WIDTH@
+<p>Each hillside lost 4,111 m³ of pore capacity. On the narrowing hill, direct runoff at the outlet rose by 170 m³. Another 189 m³ came from soil water that returned to the surface in the last section. Both hourly peaks occurred at 06:00–07:00. The first return occurred in the hour <em>after</em> the rain stopped.</p>
+@FIRST@
+<p>The model sends return water from an interior section across the next section during the following hour. That water can infiltrate again. At the outlet the model counts local return in the hour it occurs. Add direct outflow and outlet return to get surface outflow. Adding internal return again would double count water.</p>
+</section>
+<section id="soil"><h2><span>03 &nbsp; / &nbsp; Soil depth</span>When does water come back to the surface?</h2>
+<p>Return to the rectangle. Cover it with forest and restore the earlier rain. Spread 60 mm over twelve hours. One soil column spans the full hillside in the first case. The others have six connected columns. Uniform soil is 600 mm deep. The shallower-downhill case has 900, 600 and 300 mm under successive thirds. Reverse those depths for deeper soil downhill. All four have the same total pore capacity within each storage rule.</p>
+@SOIL@
+<p>The single column cannot represent water moving from one section into the next. “Unavailable” marks that missing boundary. Zero means the model calculated none. Without the 7 January storm, both the uniform and shallower-downhill rectangles produced zero surface outflow under either rule.</p>
+<p>With shallow soil downhill, water moving through the soil can fill the thinner layers and return to the surface. Soil water at 06:00 fell from 2,219 to 1,390 m³ with the correction, but the loss of capacity was larger. The first return at 200–250 m moved from 16:00 to 10:00. The peak rose from 20.35 m³ at 23:00 to 54.40 m³ at 18:00 on 7 January. The figure runs from 06:00 on 7 January through 11:00 on 8 January and includes all return from this section during the week.</p>
+@RETURN@
+</section>
+<section id="map"><h2><span>04 &nbsp; / &nbsp; Simplifying a hillside</span>Do both ways of drawing a rectangle still give different answers?</h2>
+<p>Start on a synthetic map that narrows from 150 to 50 m and steepens from 10% to 50%. Rock covers the first 100 m. A burn on 600 mm of soil covers the next 100 m and forest on 300 mm of soil covers the rest. Use the wet start and 60 mm in one hour.</p>
+<p>Keeping distances in a 100 m wide rectangle reduces the area of rock by 0.4 hectare. Keeping areas moves both patch boundaries 40 m downhill onto steeper ground. <strong>The map still falls between the rectangles for sediment delivery.</strong> Its surface outflow exceeds both. Changing the layout also changes when the model updates the soil.</p>
+@STEPS@
+<p>Continue from the rectangle that keeps areas. Give both soils a depth of 487.5 mm to preserve total capacity. Replace the middle burn with forest, then extend forest canopy over the outcrop. Spread the same 1.4 hectares of exposed rock evenly across the slope. Merge six columns into one. Finally replace the exposed rock with mineral soil. Rock fragments remain in the soil. The last representation now delivers 469 kg where it previously delivered zero.</p>
+<h3>When did the first forest section stop trapping sediment?</h3>
+<p>Return to the narrowing map with the burn and lower forest. Repeat the six-hour, 100 mm storm. At 08:00 under the earlier rule, 1,377 kg entered the forest and all of it settled by 250 m. With corrected storage, 1,933 kg entered. Water flowed through and picked up another 18 kg. Across the entire hill, weekly settling fell from 1,494 to 150 kg and delivery rose from 6,837 to 11,194 kg.</p>
+@HOUR@
+<p>Across two map shapes, four representations and six weather histories, keeping the lower forest reduced delivery in 40 of 48 corrected comparisons. Eight tied. Earlier storage gave 33 reductions and 15 ties. Keep the lower patch separate to test that decision.</p>
+</section>
+<section><h2>How often did the correction increase outflow?</h2>
+<p>Across the 700 distinct histories in the four reports, weekly surface outflow rose in 461, fell in 79 and stayed unchanged in 160. Sediment delivery rose in 480, fell in 21 and stayed unchanged in 199. These counts describe the chosen inputs. They give no estimate of how often a natural hillside will behave this way.</p>
+<p>For example, reverse rock and forest on a narrowing, steepening hill with a burn in the middle and 600 mm of soil under both vegetated patches. After 60 mm in one hour on wet ground, outflow fell from 2,213 to 1,730 m³ while sediment delivery rose from 1,037 to 1,328 kg.</p>
+</section></article>
+<section id="explore" hidden><h2>Explore the four comparisons</h2>
+<p>Choose a study, a layout and a storm. Wet histories include the earlier rain. Dry histories omit it. The first row of the first table shows what the original report calculated. Compare the last two rows to isolate the storage change. The water and sediment totals cover seven days. Unavailable means there is no upstream boundary for that transfer.</p>
+<form id="controls"><div class="controls">
+<label>Study<select id="stage"><option value="I3">Rock, fire and forest</option><option value="I1">Width and grade</option><option value="I2">Soil depth</option><option value="I4">Simplification</option></select></label>
+<label>Hillside from top to bottom<select id="plan"></select></label>
+<label>Weather<select id="storm"></select></label></div>
+<div class="buttons"><button type="button" id="longer">Map in the six-hour storm</button><button type="button" id="reset">Reset to opening example</button></div></form>
+<div id="hours" hidden><label>Hour starting on<select id="hour"></select></label><div class="buttons"><button type="button" id="prev">Previous hour</button><button type="button" id="next">Next hour</button></div></div>
+<p class="note" id="availability">Hourly tables cover the worked examples. Weekly results cover all layouts and storms.</p>
+<p id="answer" class="answer" role="status" aria-atomic="true"></p>
+<div id="results"></div>
+<div class="buttons"><a download="rock-storage-selection.csv" id="export">Download selected tables (CSV)</a></div>
+</section>
+<section id="methods"><h2>Model versions and data</h2>
+<p>We ran WEPP Forest-RS b9e97ca5 from 1 January through 31 December 1980 with the D6 downslope drainage solver. Each pair uses the same inputs and the same adaptive soil exchange rule. D6 transfers water downhill between overlapping soil layers. A single section exchanges water with soil hourly. Connected sections switch to ten-minute exchanges when input rises or after runoff rises. Equal-width sections can extend those exchanges during recession and across midnight. Both calculations use D6 throughout.</p>
+<p>The original <a href="geometry.html">width</a>, <a href="soil.html">soil depth</a> and <a href="cover.html">cover</a> reports used 1872d074. The original <a href="simplification.html">simplification report</a> used 5c75d64c with the <a href="transition.html">revised exchange rule</a>. Every result comes from a synthetic simulation. Field validation requires observed rain, runoff and sediment.</p>
+<p><a id="worked" download="rock-storage-examples.csv" href="data:text/csv;base64,@CSV@">Download worked tables (CSV)</a> · <a href="porosity/README.md">Methods and replay</a> · <a href="porosity/comparisons.csv">All comparisons</a> · <a href="porosity/hourly.csv">Hourly transfers</a> · <a href="porosity/review.md">Independent review</a> · <a href="package.md">Return to the study</a></p>
+</section></main>
+<script type="application/json" id="data">@DATA@</script>
+<script>@SCRIPT@</script>
+</body></html>
