@@ -2,7 +2,7 @@
 
 [Study plan](package.md) · [Report narrative](story.md) · [Review](review.md)
 
-These are proposed inputs and controls for a synthetic experiment. No row describes a simulated result. Use the same physical units and the same distance from the divide in every report.
+The [I0 pilot](i0/README.md) fixes the inputs and worked examples. The tables below describe the experimental design. Use the same physical units and the same distance from the divide in every report.
 
 ## I0. Construct the hillsides and weather
 

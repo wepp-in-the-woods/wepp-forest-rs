@@ -1,0 +1,145 @@
+{
+  "mineral": {
+    "bottom_boundary": {
+      "conductivity_mm_h": 0.0018000000000000002,
+      "enabled": 1,
+      "thickness_mm": 10000.0
+    },
+    "critical_shear_pa": 2.429,
+    "initial_saturation_fraction": 0.75,
+    "interrill_erodibility_kg_s_m4": 5033200.0,
+    "layers": [
+      {
+        "bottom_mm": 230,
+        "cec_meq_per_100g": 20.9,
+        "clay_pct": 6.0,
+        "fine_earth_bulk_density_g_cm3": 1.6,
+        "lateral_to_vertical_ratio": 25.0,
+        "organic_matter_pct": 7.45,
+        "prepared_fc_m3_m3": 0.196,
+        "prepared_wp_m3_m3": 0.128,
+        "rock_dry_mass_pct": 70.76,
+        "sand_pct": 65.0,
+        "vertical_ksat_mm_h": 270.0
+      }
+    ],
+    "name": "Synthetic uniform Melody material",
+    "rill_erodibility_s_m": 0.005570000000002715,
+    "soil_albedo": 0.23,
+    "texture": "sand loam"
+  },
+  "sources": {
+    "Old_Forest.man": "ee361de0d9bb38fb91940b17d84e0160ec9968b5f5e3ec468cc6668bd3405306",
+    "extended_land_soil_lookup.csv": "1ad7895138b389091f7805c7ab0912aeef31d913a28de41429130562358833a8",
+    "p548.soil.yaml": "2d7c88d4ef40633311e72db395457c7c7c4d8eec652940e6beaf583e5b41509d",
+    "High_Severity_Fire.man": "373a20999ad5bac2285975f7209f0b464d8d4956f597732bf863ecae2388648b",
+    "Bare_Slope.man": "f7e4221535d9fa30c296d50e6f4d160fa76a6d4d5655d8143fff6bae4d5fcae5"
+  },
+  "management": {
+    "F": {
+      "plant": [
+        "Tah_4899",
+        "With no Senescence or decomposition",
+        "(null)",
+        "W. Elliot 05/10",
+        "1",
+        "WeppWillSet",
+        "14.00000 3.00000 0.00000 2.00000 5.00000 5.00000 0.00000 20.00000 1.00000 1.00000",
+        "0.50000 1.00000 0.90000 0.99000 17.00000 0.00000 0.42000 20.00000",
+        "2",
+        "0.00000 0.00000 20.00000 0.10000 4.00000 2.00000 0.33000 0.50000 90 40.00000",
+        "-40.00000 14.00000 0.00000"
+      ],
+      "initial": [
+        "Tah_4089",
+        "For no growth, no decomp, no senescence",
+        "(null)",
+        "W. Elliot  05/10",
+        "1",
+        "1.10000 0.90000 330 1000 0.00000 1.00000",
+        "1",
+        "2",
+        "400.00000 0.10000 1.00000 0.10000 0.00000",
+        "1",
+        "0.00000 0.00000 0.00000 0.00000 0.00000",
+        "0.50000 0.50000"
+      ],
+      "surface": {
+        "texture": "sand loam",
+        "land_use": "forest",
+        "lookup": "forest",
+        "critical_shear_pa": 2.0,
+        "rill_erodibility_s_m": 8e-05,
+        "interrill_erodibility_kg_s_m4": 400000.0,
+        "surface_ksat_mm_h": 60.0
+      }
+    },
+    "B": {
+      "plant": [
+        "Tah_6892",
+        "With no Senescence or decomposition",
+        "(null)",
+        "W. Elliot 05/10",
+        "1",
+        "WeppWillSet",
+        "14.00000 3.00000 0.00000 2.00000 5.00000 5.00000 0.00000 0.30000 1.00000 0.00500",
+        "0.50000 1.00000 0.45000 0.99000 17.00000 0.00000 0.42000 0.20000",
+        "2",
+        "0.00000 0.00000 20.00000 0.10000 0.50000 0.30000 0.33000 0.20000 90 40.00000",
+        "-40.00000 2.00000 0.00000"
+      ],
+      "initial": [
+        "Tah_4436",
+        "For no growth, no decomp, no senescence",
+        "(null)",
+        "W. Elliot  05/10",
+        "1",
+        "1.10000 0.40000 330 1000 0.00000 0.30000",
+        "1",
+        "2",
+        "400.00000 0.06000 0.30000 0.06000 0.00000",
+        "1",
+        "0.00000 0.00000 0.00000 0.00000 0.00000",
+        "0.20000 0.20000"
+      ],
+      "surface": {
+        "texture": "sand loam",
+        "land_use": "forest high sev fire",
+        "lookup": "forest high sev fire",
+        "critical_shear_pa": 2.0,
+        "rill_erodibility_s_m": 0.00014,
+        "interrill_erodibility_kg_s_m4": 400000.0,
+        "surface_ksat_mm_h": 15.0
+      }
+    },
+    "R": {
+      "plant": [
+        "Tah_2565",
+        "With no Senescence or decomposition",
+        "(null)",
+        "W. Elliot 05/10",
+        "1",
+        "WeppWillSet",
+        "14.00000 3.00000 0.00000 2.00000 5.00000 5.00000 0.00000 0.10000 1.00000 0.00500",
+        "0.50000 1.00000 0.25000 0.99000 17.00000 0.00000 0.42000 0.10000",
+        "2",
+        "0.00000 0.00000 20.00000 0.10000 0.50000 0.30000 0.33000 0.00000 90 40.00000",
+        "-40.00000 2.00000 0.00000"
+      ],
+      "initial": [
+        "Tah_2023",
+        "For no growth, no decomp, no senescence",
+        "(null)",
+        "W. Elliot  05/10",
+        "1",
+        "1.10000 0.05000 330 1000 0.00000 0.20000",
+        "1",
+        "2",
+        "400.00000 0.02000 0.20000 0.02000 0.00000",
+        "1",
+        "0.00000 0.00000 0.00000 0.00000 0.00000",
+        "0.05000 0.05000"
+      ]
+    }
+  }
+}

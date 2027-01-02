@@ -1,22 +1,26 @@
 # What does a simpler hillslope leave out?
 
-**Roadmap · 1 January 2027 · No simulations yet** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
+**I0 verified · I1 ready · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
 
 A 60 mm storm drops 1,800 m³ of rain on three hectares. How much water and sediment leave the hillslope when we replace its changing width, soil depth and vegetation with one representative value for each? Where do those assumptions change the answer?
 
 Build four standalone HTML reports for watershed managers. Start with a map and a pair of simulations. Let the reader follow water from the divide to the outlet and check each explanation against the plotted values. Finish with the decision about forest cover below a burn. These synthetic examples test how the model responds to its inputs. They cannot establish accuracy at a field site.
 
+## Pilot results
+
+The [I0 pilot](i0/README.md) verified 768 one-year histories across 128 profiles. All 36 shared-width and explicit-width rectangle pairs reproduced the same ten output files. The wet 12-hour storm produced 128.45 m³ of soil return on the forest slope with shallower soil downhill. Removing that storm left zero return during the seven-day comparison. The [input manifest](i0/manifest.json) and [worked examples](i0/README.md#freeze-the-report-examples) now define the report cases.
+
 ## Work sequence
 
 | Stage and planned file | Comparison | Evidence needed to advance |
 | --- | --- | --- |
-| I0 · Prepare inputs | Build the nine shapes, assign soils and vegetation, and pilot the storms. | Check areas, relief, storage, rainfall, timing and water and sediment balances. Freeze the input list, model revision and report examples. |
+| I0 · [Inputs and checks](i0/README.md) | Nine shapes, single-column and landscape controls, six weather histories | Complete. [Section inputs](i0/profiles.csv) · [Case results](i0/checks.csv) · [Replay](i0/README.md#reproduction) |
 | I1 · `geometry.html` | [Width and gradient](story.md#1-how-does-a-narrowing-slope-change-the-force-of-flowing-water) on uniform soils and cover | Separate discharge from discharge per unit width. Check the effect of the model's time steps. |
 | I2 · `soil.html` | [Water returning to the surface](story.md#2-where-does-water-return-to-the-surface) with one and six soil columns | Locate soil inflow, return and downstream receipt. Repeat the wet history without the final storm. |
 | I3 · `cover.html` | [Rock, fire and forest](story.md#3-can-a-forest-strip-retain-water-and-sediment-from-upslope) | Check the budget across each boundary. Isolate the effect of changing only the lower cover. |
 | I4 · `simplification.html` | [One hillside, progressively simpler inputs](story.md#4-what-does-a-single-hillslope-average-hide) | Trace what each assumption changes. Explain which comparisons support a decision and where effects remain entangled. |
 
-Start I0 with the equal-width rectangle and its equivalent width-by-element file. In parallel, prepare the common figure layout and the I1 worked example. Finish the reports in order so each answers the question the preceding report leaves open. Each report needs [fresh editorial, scientific and accessibility review](review.md#require-independent-review-twice) of its draft and its rendered text. Record the evidence and close findings before advancing. Publish links here and in the index as each report clears review.
+Start I1 with the equal-width and narrowing burned hillslopes under the dry one-hour storm. Repeat that pair at a common frequency of soil exchange. Prepare the worked example and its nonvisual equivalent for fresh review. Finish the reports in order so each answers the question the preceding report leaves open. Each report needs [fresh editorial, scientific and accessibility review](review.md#require-independent-review-twice) of its draft and its rendered text. Record the evidence and close findings before advancing. Publish links here and in the index as each report clears review.
 
 ## Boundaries
 
