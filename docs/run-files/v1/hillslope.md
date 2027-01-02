@@ -61,18 +61,27 @@ continue downhill. Erosion and constituent transport follow the same
 water transfers. Untimed rain starts at midnight. The model rejects
 daily balance, irrigation and contour retry with this option.
 
-Each original OFE has one layered soil column. Equal-width hillslopes
-exchange infiltration with soil hourly, with eight 7.5-minute D6 steps.
-When OFE widths differ, the model can update available pore space
-every ten minutes across the whole hillslope. A rise in net liquid input
-on any OFE selects this hour and the next. A rise in direct runoff
-during a completed hour selects the next two hours. Both comparisons
-start from zero each day. The schedule resets at midnight.
+Each OFE has one layered soil column. An exchange passes infiltration
+to that column and updates the space available for further infiltration
+in the top two layers. A single distributed OFE exchanges water hourly.
+Connected OFEs share one schedule across the whole hillslope.
 
-In those hours, D6 advances twice for five minutes per exchange. Other
-hours retain the hourly exchange. Connected surface routing stays at
-ten minutes throughout. Erosion, tile withdrawal and publication of
-soil return stay hourly. Widths in the slope file determine the schedule.
+- A rise in net rain or melt on any OFE selects this hour and the next
+  for ten-minute exchanges. A rise in direct surface outflow during a
+  completed hour selects the next two hours. Both comparisons start
+  from zero each day.
+- When all OFE widths are equal, direct outflow from any OFE with a
+  mineral soil fraction during a selected hour keeps the next hour
+  selected. This lets the surface use space freed by drainage as flow
+  subsides. The model honors pending selections across midnight.
+- When widths differ, only the two rising-flow triggers apply. The
+  model clears pending selections at midnight.
+
+D6 takes two five-minute steps per ten-minute exchange in selected
+hours and eight 7.5-minute steps per hourly exchange otherwise.
+Connected surface routing stays at ten minutes throughout. Erosion,
+tile withdrawal and publication of soil return stay hourly.
+See the [rectangular storm comparison](../../work-packages/20270101_synthetic_hillslopes/transition.html).
 
 Vertical drainage and downslope flow draw from the same liquid
 above ice-adjusted field capacity. The downslope rate uses the OFE slope

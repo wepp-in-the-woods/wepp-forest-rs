@@ -200,9 +200,7 @@ pub(super) async fn route(
             debug_assert!(incoming.is_empty());
             if end_hour && let Some(clock) = link.refinement {
                 let previous = if h == 0 { 0. } else { partition.direct[h - 1] };
-                if partition.direct[h] > previous {
-                    clock.trigger(h + 1);
-                }
+                clock.finish_hour(h, previous, partition.direct[h], mineral);
             }
             let input = if refined {
                 block + bypass * mineral / STEPS as f64
@@ -274,12 +272,21 @@ mod tests {
 
     #[test]
     fn all_elements_follow_rising_input_and_completed_outflow() {
+        check_schedule(true);
+    }
+
+    #[test]
+    fn rectangular_recession_extends_both_elements_until_first_dry_hour() {
+        check_schedule(false);
+    }
+
+    fn check_schedule(variable_width: bool) {
         use crate::continuous::d6::{Line, synchronize};
         use std::cell::Cell;
 
-        let line = Line::new(2, true);
+        let line = Line::new(2, variable_width);
         // Only the downstream OFE has rain. Its first rise selects the
-        // same hour on both OFEs. Equal and falling supplies do not renew it.
+        // same hour on both OFEs. The second day supplies no water.
         for wet in [true, false] {
             let counts = [Cell::new([0; N]), Cell::new([0; N])];
             let mut tasks = [0, 1]
@@ -289,15 +296,24 @@ mod tests {
                     async move {
                         let mut hours = std::array::from_fn(|_| Supply::default());
                         if wet && i == 1 {
-                            for h in [4, 5, 6, 23] {
-                                hours[h].net = 0.006;
+                            let rain = if variable_width {
+                                [(4, 0.006), (5, 0.006), (6, 0.006), (23, 0.006)]
+                            } else {
+                                [(20, 0.06), (21, 0.03), (22, 0.015), (23, 0.0075)]
+                            };
+                            for (h, depth) in rain {
+                                hours[h].net = depth;
                                 hours[h].wet = true;
                             }
                         }
                         // No local input at midnight. Direct water on the
                         // upstream element first triggers the following hour.
                         let opening = Arrival {
-                            direct_m3: if wet && i == 0 { 0.1 } else { 0. },
+                            direct_m3: if variable_width && wet && i == 0 {
+                                0.1
+                            } else {
+                                0.
+                            },
                             ..Default::default()
                         };
                         route(
@@ -316,7 +332,7 @@ mod tests {
                             10.,
                             opening,
                             &link,
-                            if i == 0 { 1. } else { 0. },
+                            if variable_width && i == 1 { 0. } else { 1. },
                             async |h, _| {
                                 let mut calls = records.get();
                                 calls[h] += 1;
@@ -337,10 +353,16 @@ mod tests {
             for calls in counts {
                 assert_eq!(
                     calls.get(),
-                    std::array::from_fn(|h| if wet && matches!(h, 1 | 2 | 4 | 5 | 23) {
-                        STEPS
-                    } else {
-                        1
+                    std::array::from_fn(|h| {
+                        let selected = match (variable_width, wet) {
+                            (true, true) => matches!(h, 1 | 2 | 4 | 5 | 23),
+                            (true, false) => false,
+                            // The initial rise selects hours 20–22. Falling
+                            // outflow renews hour 23 and then midnight only.
+                            (false, true) => h >= 20,
+                            (false, false) => h == 0,
+                        };
+                        if selected { STEPS } else { 1 }
                     })
                 );
             }

@@ -368,25 +368,44 @@ use super::hourly;
 use std::cell::{Cell, RefCell};
 use std::task::{Context, Poll, Waker};
 
-/// One decision for the whole slope. A rising input affects this hour
-/// and the next. A rise in completed runoff first affects the next hour.
-/// The mask only lives for the current day. See stage4c/hourly/flow10.md
-/// in docs/work-packages/20261231_wbt_variable_width_mofe.
-#[derive(Default)]
-pub(super) struct Refinement(Cell<u32>);
+/// All connected elements share one exchange schedule. Bits 24 and 25
+/// hold the next day's selections on rectangles. Mapped widths retain
+/// their daily reset. See docs/work-packages/20270101_synthetic_hillslopes/transition.
+pub(super) struct Refinement {
+    hours: Cell<u32>,
+    rectangular: bool,
+}
 
 impl Refinement {
+    fn begin_day(&self) {
+        self.hours.set(if self.rectangular {
+            self.hours.get() >> 24
+        } else {
+            0
+        });
+    }
+
     pub fn trigger(&self, hour: usize) {
-        self.0.set(self.0.get() | (0b11 << hour));
+        self.hours.set(self.hours.get() | (0b11 << hour));
     }
 
     pub fn active(&self, hour: usize) -> bool {
-        self.0.get() & (1 << hour) != 0
+        self.hours.get() & (1 << hour) != 0
+    }
+
+    pub fn finish_hour(&self, hour: usize, previous: f64, direct: f64, mineral: f64) {
+        if direct > previous {
+            self.trigger(hour + 1);
+        } else if self.rectangular && direct > 0. && mineral > 0. && self.active(hour) {
+            // Keep crediting space freed by drainage while a soil surface
+            // still sheds water. Reconsider after just one more hour.
+            self.hours.set(self.hours.get() | (1 << (hour + 1)));
+        }
     }
 }
 
-/// Each task yields once per soil exchange. The extra initial yield for
-/// variable widths lets all elements register their net liquid forcing.
+/// Each task yields once per soil exchange. The extra initial yield on
+/// connected slopes lets all elements register their net liquid forcing.
 pub(super) async fn synchronize() {
     let mut first = true;
     std::future::poll_fn(|_| {
@@ -409,7 +428,10 @@ impl Line {
         Self {
             batches: RefCell::new((0..count).map(|_| Batch::default()).collect()),
             arrivals: (0..count).map(|_| hourly::Arrivals::default()).collect(),
-            refinement: variable_width.then(Refinement::default),
+            refinement: (count > 1).then(|| Refinement {
+                hours: Cell::new(0),
+                rectangular: !variable_width,
+            }),
         }
     }
 
@@ -460,7 +482,7 @@ impl Line {
             Ok(())
         };
         if let Some(r) = &self.refinement {
-            r.0.set(0);
+            r.begin_day();
             resume()?;
         }
         let mut previous = 0;
@@ -491,6 +513,39 @@ impl Line {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_connected_rectangles_extend_falling_direct_flow() {
+        assert!(!Line::new(1, false).adaptive());
+        for variable_width in [false, true] {
+            let line = Line::new(2, variable_width);
+            let clock = line.refinement.as_ref().unwrap();
+            clock.trigger(20);
+            // A falling hydrograph on a partly mineral section keeps the
+            // rectangle selected one hour at a time, including midnight.
+            for h in 21..24 {
+                clock.finish_hour(h, 0.002, 0.001, 0.5);
+                assert_eq!(clock.active(h + 1), !variable_width);
+                assert!(!clock.active(h + 2));
+            }
+            clock.begin_day();
+            assert_eq!(clock.active(0), !variable_width);
+            clock.finish_hour(0, 0.001, 0., 1.);
+            assert!(!clock.active(1));
+
+            // An increase in the last hour still selects two hours.
+            clock.finish_hour(23, 0., 0.003, 1.);
+            clock.begin_day();
+            assert_eq!(clock.active(0), !variable_width);
+            assert_eq!(clock.active(1), !variable_width);
+            clock.finish_hour(1, 0.003, 0.002, 0.);
+            assert!(!clock.active(2)); // no soil to refill
+            clock.finish_hour(2, 0.002, 0.001, 1.);
+            assert!(!clock.active(3)); // falling flow alone cannot start refinement
+            clock.begin_day();
+            assert!((0..24).all(|h| !clock.active(h)));
+        }
+    }
 
     #[test]
     fn competing_losses_are_continuous_through_legacy_switch() {

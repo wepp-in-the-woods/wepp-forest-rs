@@ -372,6 +372,14 @@ unchanged. See the [D6 integration checks](../../work-packages/20261227_subsurfa
 See the [S7 comparison](../../work-packages/20261222_s7_wave1/package.md)
 for the change in daily detachment and deposition accounting.
 
+Connected distributed hillslopes with equal OFE widths now use
+[adaptive soil exchange](hillslope.md#distributed-hourly-model).
+Regenerate their passes from day one before routing. Earlier changes
+in infiltration can affect later runoff and sediment delivery.
+The run files and pass formats stay the same. For historical hourly
+exchange on these rectangles, use revision `3eb80bf5`. Single OFEs
+and hillslopes with unequal widths keep their existing schedules.
+
 ## Production argument policy
 
 Each scientific setting and output selection belongs to one run-file key. The executable rejects retired flags even when they agree with the file. It reads no model settings from the environment. Use command arguments for commands, file paths and destinations. Prefix a path starting with a dash with `./`. The remaining flags provide help, version, capability discovery, a hillslope stderr trace, worker counts, the watershed pass memory target, optional [3.0 read-ahead](../recharge.md#reading-passes-on-network-storage) and live batch progress. Standalone diagnostics have their own interfaces.

@@ -96,10 +96,13 @@ The positional converter writes standard hydrology and legacy snow explicitly.
 
 In D6, percolation and lateral flow compete for
 water in each soil layer. The next OFE receives lateral water at the
-corresponding depth, down to its own profile bottom. Equal-width slopes
-exchange water with the soil hourly. When widths differ, rising net
-liquid input or rising direct runoff triggers ten-minute exchange
-across the slope, including one extra hour. Erosion stays hourly.
+corresponding depth, down to its own profile bottom. On connected
+hillslopes, rising rain or melt reaching the ground or a rise in
+direct runoff triggers ten-minute soil exchange across the slope.
+On equal-width hillslopes the model continues these exchanges while
+any OFE with soil still sheds direct runoff, even across midnight.
+This lets water use space that drainage frees within the hour.
+Single OFEs retain hourly soil exchange. Connected erosion stays hourly.
 Regenerate older distributed passes from the start of the simulation. Changes in storage
 can affect runoff months later. The [D6 study](work-packages/20261227_subsurface_hydrology/d6/lateral-flow.html)
 shows the changes on individual hillslopes.
