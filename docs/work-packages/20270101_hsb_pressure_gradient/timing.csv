@@ -1,0 +1,7 @@
+n_cells,solver,hours_timed,ns_per_hour,ms_per_year_8760h,residual_m3
+6,d6_kinematic,2000,4207.7,36.859,4.775e-11
+6,hsb_semi_implicit,2000,10787.8,94.501,1.364e-11
+60,d6_kinematic,400,39219.4,343.562,1.592e-11
+60,hsb_semi_implicit,400,109959.2,963.242,9.095e-12
+150,d6_kinematic,150,111430.3,976.129,2.683e-11
+150,hsb_semi_implicit,150,279644.4,2449.685,2.728e-12

@@ -62,6 +62,7 @@ mod furrow;
 mod hbp;
 mod heat_units;
 mod hourly;
+pub mod hsb;
 mod interception;
 mod irrigation;
 mod parquet;

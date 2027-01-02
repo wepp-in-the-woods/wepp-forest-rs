@@ -4,14 +4,14 @@
 use super::Flow;
 
 // The first 200 mm cell is split in two. Profile depth is capped at 1,800 mm.
-const MAX_LAYERS: usize = 10;
+pub(super) const MAX_LAYERS: usize = 10;
 pub(super) type Layers = [f64; MAX_LAYERS];
 // First tested resolution meeting the 0.01 mm six-hour pulse budget.
 const STEPS: usize = 8;
 
 // W is signed liquid relative to the mobile threshold. Negative W must
 // fill before either loss starts. Input and capacities are depths/hour.
-fn losses(
+pub(super) fn losses(
     mut w: f64,
     input: f64,
     mut dt: f64,
@@ -94,7 +94,7 @@ fn losses(
 
 // Matrix rows give received fractions of one donor volume.
 pub(super) type Overlap = [Layers; MAX_LAYERS];
-fn overlap(src: Layers, dst: Layers) -> Overlap {
+pub(super) fn overlap(src: Layers, dst: Layers) -> Overlap {
     let mut map = [[0.; MAX_LAYERS]; MAX_LAYERS];
     let last = dst.iter().rposition(|&z| z > 0.).unwrap();
     let mut a = 0.;
@@ -191,7 +191,14 @@ pub(super) struct Rates {
 pub(super) struct Batch {
     n: usize,
     area: f64,
+    pub length: f64,
+    pub sin_i: f64,
+    pub cos_i: f64,
+    pub bed_thick_m: f64,
+    pub free_bottom: bool,
     pub dz: Layers,
+    pub span: Layers,
+    pub kh_m_h: Layers,
     pub rates: [Rates; MAX_LAYERS],
     pub state: Layers,
     pub opening: Layers,
@@ -203,6 +210,7 @@ pub(super) struct Batch {
     total: Layers,
     smooth: [bool; MAX_LAYERS],
     pub map: Overlap,
+    map_down: Overlap,
 }
 
 impl Batch {
@@ -245,6 +253,9 @@ fn prepare_faces(line: &mut [Batch], dt: f64) {
         let (c, right) = rest.split_first_mut().unwrap();
         if x > 0 && c.n > 0 {
             c.map = overlap(left[x - 1].dz, c.dz);
+        }
+        if x + 1 < count && c.n > 0 && right[0].n > 0 {
+            c.map_down = overlap(right[0].dz, c.dz);
         }
         for i in 0..c.n {
             // The integrated face bound requires identical local laws
@@ -403,13 +414,620 @@ pub(super) struct Line {
     pub batches: RefCell<Vec<Batch>>,
     arrivals: Vec<hourly::Arrivals>,
     refinement: Option<Refinement>,
+    use_hsb: bool,
+    hsb_ws: RefCell<HsbScratch>,
 }
+
+#[derive(Default)]
+struct HsbScratch {
+    z_bed: Vec<f64>,
+    width: Vec<f64>,
+    depth: Vec<f64>,
+    h_old: Vec<f64>,
+    h: Vec<f64>,
+    h_next: Vec<f64>,
+    t_col: Vec<f64>,
+    k_adv: Vec<f64>,
+    f_eff: Vec<f64>,
+    frozen: Vec<bool>,
+    pinned: Vec<bool>,
+    a: Vec<f64>,
+    b: Vec<f64>,
+    c: Vec<f64>,
+    d: Vec<f64>,
+    flux_m3: Vec<f64>,
+    layer_t: Vec<Layers>,
+    in_vol: Vec<Layers>,
+    out_vol: Vec<Layers>,
+}
+
+impl HsbScratch {
+    fn ensure(&mut self, n: usize) {
+        if self.h.len() < n {
+            self.z_bed.resize(n, 0.0);
+            self.width.resize(n, 0.0);
+            self.depth.resize(n, 0.0);
+            self.h_old.resize(n, 0.0);
+            self.h.resize(n, 0.0);
+            self.h_next.resize(n, 0.0);
+            self.t_col.resize(n, 0.0);
+            self.k_adv.resize(n, 0.0);
+            self.f_eff.resize(n, 0.0);
+            self.frozen.resize(n, false);
+            self.pinned.resize(n, false);
+            self.a.resize(n, 0.0);
+            self.b.resize(n, 0.0);
+            self.c.resize(n, 0.0);
+            self.d.resize(n, 0.0);
+            self.flux_m3.resize(n, 0.0);
+            self.layer_t.resize(n, [0.0; MAX_LAYERS]);
+            self.in_vol.resize(n, [0.0; MAX_LAYERS]);
+            self.out_vol.resize(n, [0.0; MAX_LAYERS]);
+        }
+    }
+}
+
+fn kahan_add(state: &mut f64, carry: &mut f64, delta: f64) {
+    let before = *state;
+    let change = delta - *carry;
+    let next = before + change;
+    *carry = (next - before) - change;
+    *state = next;
+}
+
+fn batch_vertical_gradients(b: &Batch, opening: &Layers) -> Layers {
+    let mut jz = [1.0; MAX_LAYERS];
+    let mut psi_face = [0.0; MAX_LAYERS];
+    let mut head_above = 0.0;
+    for i in 0..b.n {
+        let span = b.span[i].max(1e-12);
+        let theta = ((opening[i] - b.rates[i].guard) / span).clamp(0.0, 1.0);
+        if theta >= 0.999 {
+            head_above += b.dz[i] * b.cos_i;
+            psi_face[i] = head_above;
+        } else if theta > 0.0 {
+            head_above = theta * b.dz[i] * b.cos_i;
+            psi_face[i] = head_above;
+        } else {
+            head_above = 0.0;
+            psi_face[i] = 0.0;
+        }
+    }
+    for i in 0..b.n {
+        if i + 1 < b.n {
+            let below_span = b.span[i + 1].max(1e-12);
+            let below_theta =
+                ((opening[i + 1] - b.rates[i + 1].guard) / below_span).clamp(0.0, 1.0);
+            if below_theta < 0.999 && psi_face[i] > 0.0 {
+                let d_eff = 0.5 * (b.dz[i] + b.dz[i + 1]);
+                let psi_below = below_theta * b.dz[i + 1] * b.cos_i;
+                jz[i] = (1.0 + (psi_face[i] - psi_below) / d_eff).max(1.0);
+            }
+        } else if !b.free_bottom && psi_face[i] > 0.0 {
+            jz[i] = 1.0 + psi_face[i] / b.bed_thick_m.max(0.01);
+        }
+    }
+    jz
+}
+
+fn batch_step_vertical(b: &mut Batch, dt: f64, include_source: bool, include_basal: bool) {
+    let opening = b.state;
+    let jz = batch_vertical_gradients(b, &opening);
+    let mut v_cap = [0.0; MAX_LAYERS];
+    let mut kv_arr = [0.0; MAX_LAYERS];
+    for i in 0..b.n {
+        let span = b.span[i].max(1e-12);
+        let is_bot = i + 1 == b.n;
+        let vc = if is_bot && !include_basal {
+            0.0
+        } else {
+            b.rates[i].vertical * jz[i]
+        };
+        v_cap[i] = vc;
+        // Preserve full Darcy seepage across a saturated restrictive bed while
+        // removing the legacy `1/24 h^-1` ceiling on freely draining / high-K soils.
+        kv_arr[i] = if is_bot {
+            (vc / span).max(1.0 / 24.0)
+        } else {
+            vc / span
+        };
+    }
+    let mut allowed = f64::INFINITY;
+    let mut caps = [0.0; MAX_LAYERS];
+    for i in (0..b.n).rev() {
+        let src = if include_source { b.source[i] } else { 0.0 };
+        let w = (opening[i] - b.rates[i].guard).max(0.0);
+        caps[i] = v_cap[i].min(allowed);
+        allowed = ((b.rates[i].limit - opening[i]) / dt + (kv_arr[i] * w).min(caps[i]) - src)
+            .max(0.0);
+    }
+    let mut down = 0.0;
+    for i in 0..b.n {
+        let src = if include_source { b.source[i] } else { 0.0 };
+        let recharge = src + down / dt;
+        let w = opening[i] - b.rates[i].guard;
+        let (q, _) = losses(w, recharge, dt, kv_arr[i], 0.0, caps[i], 0.0);
+        let down_in = down;
+        let before = opening[i] + src * dt + down_in;
+        down = q.min(before);
+        kahan_add(&mut b.state[i], &mut b.carry[i], src * dt + down_in - down);
+        if let Some(log) = &mut b.flows
+            && down > 0.0
+        {
+            log.push(Flow::Down(i, down));
+        }
+    }
+    if include_basal {
+        b.deep += down;
+    }
+}
+
+fn batch_head_from_mobile(b: &Batch, mobile_depth: f64, total_depth: f64) -> (f64, f64, f64) {
+    let mut rem = mobile_depth.max(0.0);
+    let mut h = 0.0;
+    let mut f_wt = 0.0;
+    let mut total_cap = 0.0;
+    for i in (0..b.n).rev() {
+        let avail_cap = (b.rates[i].limit - b.rates[i].guard).max(0.0);
+        total_cap += avail_cap;
+        let dz = b.dz[i];
+        if avail_cap > 0.0 {
+            f_wt = avail_cap / dz;
+        }
+    }
+    if total_cap <= 0.0 {
+        return (0.0, 0.0, 0.0);
+    }
+    for i in (0..b.n).rev() {
+        let avail_cap = (b.rates[i].limit - b.rates[i].guard).max(0.0);
+        let dz = b.dz[i];
+        let f = if avail_cap > 0.0 { avail_cap / dz } else { 0.0 };
+        if rem <= avail_cap {
+            if f > 0.0 {
+                h += rem / f;
+                f_wt = f;
+            }
+            return (h.min(total_depth), f_wt, total_cap);
+        }
+        h += dz;
+        rem -= avail_cap;
+    }
+    (total_depth, f_wt, total_cap)
+}
+
+fn batch_transmissivity_at_head(b: &Batch, h: f64, total_depth: f64) -> f64 {
+    let mut rem_h = h.clamp(0.0, total_depth);
+    let mut t = 0.0;
+    for i in (0..b.n).rev() {
+        let dz = b.dz[i];
+        if rem_h <= dz {
+            t += b.kh_m_h[i] * rem_h;
+            return t;
+        }
+        t += b.kh_m_h[i] * dz;
+        rem_h -= dz;
+    }
+    t
+}
+
+fn batch_split_by_transmissivity(b: &Batch, vol_m3: f64, t_lay: &Layers, total_depth: f64) -> Layers {
+    let mut out = [0.0; MAX_LAYERS];
+    let t_sum: f64 = t_lay[..b.n].iter().sum();
+    if t_sum > 0.0 {
+        for i in 0..b.n {
+            out[i] = vol_m3 * (t_lay[i] / t_sum);
+        }
+    } else if total_depth > 0.0 {
+        for i in 0..b.n {
+            out[i] = vol_m3 * (b.dz[i] / total_depth);
+        }
+    }
+    out
+}
+
+/// 1D semi-implicit HSB integration over `line`, handling rock-outcrop breaks (`c.n == 0`)
+/// as seepage-face discharges into `diverted`.
+fn integrate_hsb(line: &mut [Batch], steps: usize, dt: f64, ws: &mut HsbScratch) {
+    let count = line.len();
+    if line
+        .iter()
+        .all(|c| (0..c.n).all(|i| c.source[i] == 0. && c.state[i] <= c.rates[i].guard))
+    {
+        return;
+    }
+    for _ in 0..steps {
+        let mut start = 0;
+        while start < count {
+            if line[start].n == 0 {
+                start += 1;
+                continue;
+            }
+            let mut end = start + 1;
+            while end < count && line[end].n > 0 {
+                end += 1;
+            }
+            let seg = &mut line[start..end];
+            let n = seg.len();
+            ws.ensure(n);
+
+            // Phase 1: Vertical recharge & basal drainage.
+            for b in seg.iter_mut() {
+                batch_step_vertical(b, dt, true, true);
+            }
+
+            // Build segment geometry (relative bedrock datum) and opening heads.
+            let mut z_surf_top = 0.0;
+            let mut any_mobile = false;
+            for x in 0..n {
+                let b = &seg[x];
+                let d_tot: f64 = b.dz[..b.n].iter().sum();
+                let drop = b.length * b.sin_i;
+                ws.depth[x] = d_tot;
+                ws.z_bed[x] = (z_surf_top - 0.5 * drop) - d_tot;
+                ws.width[x] = if b.length > 0.0 {
+                    b.area / b.length
+                } else {
+                    0.0
+                };
+                z_surf_top -= drop;
+
+                let mut mob = 0.0;
+                let mut t_tot = 0.0;
+                let mut t_lay = [0.0; MAX_LAYERS];
+                for i in 0..b.n {
+                    let w = (b.state[i] - b.rates[i].guard).max(0.0);
+                    mob += w;
+                    let theta = (w / b.span[i].max(1e-12)).clamp(0.0, 1.0);
+                    let t = b.kh_m_h[i] * b.dz[i] * theta;
+                    t_lay[i] = t;
+                    t_tot += t;
+                }
+                if mob > 0.0 {
+                    any_mobile = true;
+                }
+                let (h0, f_wt, total_cap) = batch_head_from_mobile(b, mob, d_tot);
+                ws.h_old[x] = h0;
+                ws.h[x] = h0;
+                ws.frozen[x] = total_cap <= 0.0 || b.area <= 0.0 || b.length <= 0.0;
+                ws.f_eff[x] = if ws.frozen[x] {
+                    0.0
+                } else if h0 > 1e-12 {
+                    mob.min(total_cap) / h0
+                } else {
+                    f_wt
+                };
+                ws.t_col[x] = t_tot;
+                ws.layer_t[x] = t_lay;
+                ws.pinned[x] = false;
+            }
+
+            if !any_mobile {
+                start = end;
+                continue;
+            }
+
+            // Phase 2: Semi-implicit tridiagonal HSB solve with active-set obstacle `h <= D`.
+            for _iter in 0..4 {
+                for x in 0..n {
+                    let t = if ws.frozen[x] {
+                        0.0
+                    } else {
+                        batch_transmissivity_at_head(&seg[x], ws.h[x], ws.depth[x])
+                    };
+                    ws.t_col[x] = t;
+                    ws.k_adv[x] = if ws.frozen[x] {
+                        0.0
+                    } else if ws.h[x] > 1e-12 {
+                        t / ws.h[x]
+                    } else {
+                        seg[x].kh_m_h[seg[x].n - 1]
+                    };
+                }
+
+                for x in 0..n {
+                    let cap_rate = seg[x].area * ws.f_eff[x] / dt;
+                    ws.a[x] = 0.0;
+                    ws.b[x] = cap_rate;
+                    ws.c[x] = 0.0;
+                    ws.d[x] = cap_rate * ws.h_old[x];
+                }
+
+                for x in 0..(n - 1) {
+                    let ds = 0.5 * (seg[x].length + seg[x + 1].length);
+                    let wf = 0.5 * (ws.width[x] + ws.width[x + 1]);
+                    let dz_bed = ws.z_bed[x] - ws.z_bed[x + 1];
+                    let slope_bed = dz_bed / ds;
+
+                    if slope_bed >= 0.0 {
+                        let g_adv = wf * ws.k_adv[x] * slope_bed;
+                        ws.b[x] += g_adv;
+                        ws.a[x + 1] -= g_adv;
+                    } else {
+                        let g_adv = wf * ws.k_adv[x + 1] * (-slope_bed);
+                        ws.c[x] -= g_adv;
+                        ws.b[x + 1] += g_adv;
+                    }
+
+                    let t_face = 0.5 * (ws.t_col[x] + ws.t_col[x + 1]);
+                    let g_diff = wf * t_face / ds;
+                    let g_l = g_diff * seg[x].cos_i;
+                    let g_r = g_diff * seg[x + 1].cos_i;
+                    ws.b[x] += g_l;
+                    ws.c[x] -= g_r;
+                    ws.a[x + 1] -= g_l;
+                    ws.b[x + 1] += g_r;
+                }
+
+                // Seepage-face Dirichlet BC `h_out = 0` at segment toe (or rock-outcrop cliff).
+                {
+                    let x = n - 1;
+                    let wf = ws.width[x];
+                    let g_adv = wf * ws.k_adv[x] * seg[x].sin_i;
+                    let g_diff = if seg[x].length > 0.0 {
+                        wf * (0.5 * ws.t_col[x]) * seg[x].cos_i / (0.5 * seg[x].length)
+                    } else {
+                        0.0
+                    };
+                    ws.b[x] += g_adv + g_diff;
+                }
+
+                for x in 0..n {
+                    if ws.frozen[x] {
+                        ws.a[x] = 0.0;
+                        ws.b[x] = 1.0;
+                        ws.c[x] = 0.0;
+                        ws.d[x] = 0.0;
+                    } else if ws.pinned[x] {
+                        ws.a[x] = 0.0;
+                        ws.b[x] = 1.0;
+                        ws.c[x] = 0.0;
+                        ws.d[x] = ws.depth[x];
+                    }
+                }
+
+                // Thomas solve (O(N), zero allocation).
+                for x in 1..n {
+                    let m = ws.a[x] / ws.b[x - 1];
+                    ws.b[x] -= m * ws.c[x - 1];
+                    ws.d[x] -= m * ws.d[x - 1];
+                }
+                ws.h_next[n - 1] = (ws.d[n - 1] / ws.b[n - 1]).max(0.0);
+                for x in (0..(n - 1)).rev() {
+                    ws.h_next[x] = ((ws.d[x] - ws.c[x] * ws.h_next[x + 1]) / ws.b[x]).max(0.0);
+                }
+
+                // Exact conservative face volumes for this linear solve.
+                for x in 0..(n - 1) {
+                    let ds = 0.5 * (seg[x].length + seg[x + 1].length);
+                    let wf = 0.5 * (ws.width[x] + ws.width[x + 1]);
+                    let dz_bed = ws.z_bed[x] - ws.z_bed[x + 1];
+                    let slope_bed = dz_bed / ds;
+                    let q_adv = if slope_bed >= 0.0 {
+                        wf * ws.k_adv[x] * slope_bed * ws.h_next[x]
+                    } else {
+                        -wf * ws.k_adv[x + 1] * (-slope_bed) * ws.h_next[x + 1]
+                    };
+                    let t_face = 0.5 * (ws.t_col[x] + ws.t_col[x + 1]);
+                    let q_diff = wf * t_face / ds
+                        * (ws.h_next[x] * seg[x].cos_i - ws.h_next[x + 1] * seg[x + 1].cos_i);
+                    ws.flux_m3[x] = (q_adv + q_diff) * dt;
+                }
+                {
+                    let x = n - 1;
+                    let wf = ws.width[x];
+                    let mut q = wf * ws.k_adv[x] * seg[x].sin_i * ws.h_next[x];
+                    if seg[x].length > 0.0 {
+                        q += wf * (0.5 * ws.t_col[x]) * seg[x].cos_i * ws.h_next[x]
+                            / (0.5 * seg[x].length);
+                    }
+                    ws.flux_m3[x] = q * dt;
+                }
+
+                let mut active_changed = false;
+                let mut max_diff = 0.0_f64;
+                for x in 0..n {
+                    if ws.frozen[x] {
+                        ws.h[x] = 0.0;
+                        continue;
+                    }
+                    let d_max = ws.depth[x];
+                    if ws.h_next[x] > d_max + 1e-12 {
+                        ws.h_next[x] = d_max;
+                        if !ws.pinned[x] {
+                            ws.pinned[x] = true;
+                            active_changed = true;
+                        }
+                    } else if ws.pinned[x] {
+                        let q_in = if x > 0 { ws.flux_m3[x - 1] } else { 0.0 };
+                        let q_out = ws.flux_m3[x];
+                        let excess =
+                            seg[x].area * ws.f_eff[x] * (ws.h_old[x] - d_max) + q_in - q_out;
+                        if excess < -1e-12 {
+                            ws.pinned[x] = false;
+                            active_changed = true;
+                        }
+                    }
+                    max_diff = max_diff.max((ws.h_next[x] - ws.h[x]).abs());
+                    ws.h[x] = ws.h_next[x];
+                }
+                if !active_changed && max_diff < 1e-11 {
+                    break;
+                }
+            }
+
+            // Exact pre-transfer positivity safeguard: ensure every column satisfies
+            // `avail_mob_m3 + in_m3 >= out_m3` before committing face volumes so
+            // layer rebalancing never creates or destroys mass.
+            for _ in 0..n.min(8) {
+                let mut adjusted = false;
+                for x in 0..n {
+                    let mut avail_m3 = 0.0;
+                    for i in 0..seg[x].n {
+                        avail_m3 +=
+                            (seg[x].state[i] - seg[x].rates[i].guard).max(0.0) * seg[x].area;
+                    }
+                    let in_up = if x > 0 { ws.flux_m3[x - 1].max(0.0) } else { 0.0 };
+                    let in_down = (-ws.flux_m3[x]).max(0.0);
+                    let out_down = ws.flux_m3[x].max(0.0);
+                    let out_up = if x > 0 { (-ws.flux_m3[x - 1]).max(0.0) } else { 0.0 };
+                    let supply_m3 = avail_m3 + in_up + in_down;
+                    let demand_m3 = out_down + out_up;
+                    if demand_m3 > supply_m3 && demand_m3 > 0.0 {
+                        let s = (supply_m3 / demand_m3).clamp(0.0, 1.0);
+                        if out_down > 0.0 {
+                            ws.flux_m3[x] *= s;
+                        }
+                        if out_up > 0.0 {
+                            ws.flux_m3[x - 1] *= s;
+                        }
+                        adjusted = true;
+                    }
+                }
+                if !adjusted {
+                    break;
+                }
+            }
+
+            // Phase 3: Apply exact conservative face transfers across layers.
+            for x in 0..n {
+                ws.in_vol[x] = [0.0; MAX_LAYERS];
+                ws.out_vol[x] = [0.0; MAX_LAYERS];
+            }
+            let mut seg_outlet_m3 = 0.0;
+            for x in 0..n {
+                let f_m3 = ws.flux_m3[x];
+                if f_m3.abs() < 1e-18 {
+                    continue;
+                }
+                if f_m3 > 0.0 {
+                    let debits =
+                        batch_split_by_transmissivity(&seg[x], f_m3, &ws.layer_t[x], ws.depth[x]);
+                    for i in 0..seg[x].n {
+                        let side = debits[i] / seg[x].area;
+                        ws.out_vol[x][i] += debits[i];
+                        seg[x].total[i] += side;
+                        if x + 1 == n {
+                            seg_outlet_m3 += side * seg[x].area;
+                        }
+                        if let Some(log) = &mut seg[x].flows
+                            && side > 0.0
+                        {
+                            log.push(Flow::Lateral(i, side));
+                        }
+                    }
+                    if x + 1 < n {
+                        for (i, &v) in debits.iter().enumerate() {
+                            if v != 0.0 {
+                                for j in 0..seg[x + 1].n {
+                                    ws.in_vol[x + 1][j] += v * seg[x + 1].map[i][j];
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    let rev_m3 = -f_m3;
+                    let debits = batch_split_by_transmissivity(
+                        &seg[x + 1],
+                        rev_m3,
+                        &ws.layer_t[x + 1],
+                        ws.depth[x + 1],
+                    );
+                    for i in 0..seg[x + 1].n {
+                        ws.out_vol[x + 1][i] += debits[i];
+                    }
+                    for (i, &v) in debits.iter().enumerate() {
+                        if v != 0.0 {
+                            for j in 0..seg[x].n {
+                                let credit_v = v * seg[x].map_down[i][j];
+                                ws.in_vol[x][j] += credit_v;
+                                // Net downslope export across face x decreases by reverse volume.
+                                seg[x].total[j] -= credit_v / seg[x].area;
+                            }
+                        }
+                    }
+                }
+            }
+
+            for x in 0..n {
+                let b = &mut seg[x];
+                let mut net_vol = [0.0; MAX_LAYERS];
+                let mut floor = [0.0; MAX_LAYERS];
+                let mut deficit_m3 = 0.0;
+                for i in 0..b.n {
+                    let before = b.state[i];
+                    net_vol[i] = ws.in_vol[x][i] - ws.out_vol[x][i];
+                    floor[i] = b.rates[i].guard.min(before);
+                    let after = before + net_vol[i] / b.area;
+                    if after < floor[i] {
+                        let fix_m3 = (floor[i] - after) * b.area;
+                        net_vol[i] += fix_m3;
+                        deficit_m3 += fix_m3;
+                    }
+                }
+                if deficit_m3 > 0.0 {
+                    // First draw from layers remaining above field capacity.
+                    for i in 0..b.n {
+                        let after = b.state[i] + net_vol[i] / b.area;
+                        let avail_m3 = (after - b.rates[i].guard).max(0.0) * b.area;
+                        let take_m3 = deficit_m3.min(avail_m3);
+                        net_vol[i] -= take_m3;
+                        deficit_m3 -= take_m3;
+                        if deficit_m3 <= 0.0 {
+                            break;
+                        }
+                    }
+                }
+                if deficit_m3 > 0.0 {
+                    // Next draw from freshly arrived inflow that landed in a layer below guard.
+                    for i in 0..b.n {
+                        let after = b.state[i] + net_vol[i] / b.area;
+                        let avail_m3 = (after - floor[i]).max(0.0) * b.area;
+                        let take_m3 = deficit_m3.min(avail_m3);
+                        net_vol[i] -= take_m3;
+                        deficit_m3 -= take_m3;
+                        if deficit_m3 <= 0.0 {
+                            break;
+                        }
+                    }
+                }
+                debug_assert!(
+                    deficit_m3 <= 1e-16,
+                    "unabsorbed HSB deficit_m3={deficit_m3:e} at seg col {x}"
+                );
+                for i in 0..b.n {
+                    kahan_add(&mut b.state[i], &mut b.carry[i], net_vol[i] / b.area);
+                }
+            }
+
+            // Phase 4: Vertical hydrostatic equilibration (excess stays in state for
+            // `close_footprint` -> `redistribute_excess` + `surface_return` at exchange close).
+            for b in seg.iter_mut() {
+                batch_step_vertical(b, dt, false, false);
+            }
+
+            // If this soil segment terminates against a rock outcrop (`n == 0`),
+            // divert its lateral seepage directly into the outcrop's `diverted` ledger.
+            if end < count && line[end].n == 0 {
+                line[end].diverted += seg_outlet_m3;
+            }
+            start = end;
+        }
+    }
+}
+
 impl Line {
+    #[cfg(test)]
     pub fn new(count: usize, variable_width: bool) -> Self {
+        Self::new_with_solver(count, variable_width, false)
+    }
+
+    pub fn new_with_solver(count: usize, variable_width: bool, use_hsb: bool) -> Self {
         Self {
             batches: RefCell::new((0..count).map(|_| Batch::default()).collect()),
             arrivals: (0..count).map(|_| hourly::Arrivals::default()).collect(),
             refinement: variable_width.then(Refinement::default),
+            use_hsb,
+            hsb_ws: RefCell::new(HsbScratch::default()),
         }
     }
 
@@ -481,7 +1099,11 @@ impl Line {
                     prepare_faces(&mut batches, dt);
                     previous = per_hour;
                 }
-                integrate(&mut batches, steps, dt);
+                if self.use_hsb {
+                    integrate_hsb(&mut batches, steps, dt, &mut self.hsb_ws.borrow_mut());
+                } else {
+                    integrate(&mut batches, steps, dt);
+                }
             }
         }
         Ok(())
@@ -595,5 +1217,55 @@ mod tests {
         }
         sweep(&mut line);
         assert!(!line[1].smooth[0]);
+    }
+
+    #[test]
+    fn hsb_splits_soil_segments_across_rock_outcrop_conservatively() {
+        let mut donor = Batch::new(2, 20., None);
+        donor.length = 10.;
+        donor.sin_i = 0.05_f64.atan().sin();
+        donor.cos_i = 0.05_f64.atan().cos();
+        donor.bed_thick_m = 10.;
+        donor.dz[..2].fill(0.1);
+        donor.span[..2].fill(0.03);
+        donor.kh_m_h[..2].fill(2.0);
+        donor.state[..2].fill(0.03);
+        for i in 0..2 {
+            donor.rates[i] = Rates {
+                guard: 0.0,
+                limit: 0.03,
+                vertical: if i == 0 { 0.2 } else { 0.0 },
+                ..Rates::default()
+            };
+        }
+        let mut soil = Batch::new(2, 75., None);
+        soil.length = 15.;
+        soil.sin_i = donor.sin_i;
+        soil.cos_i = donor.cos_i;
+        soil.bed_thick_m = 10.;
+        soil.dz[..2].fill(0.1);
+        soil.span[..2].fill(0.03);
+        soil.kh_m_h[..2].fill(2.0);
+        for i in 0..2 {
+            soil.rates[i] = Rates {
+                guard: 0.0,
+                limit: 0.03,
+                vertical: if i == 0 { 0.2 } else { 0.0 },
+                ..Rates::default()
+            };
+        }
+        let opening_m3 = donor.state[..2].iter().sum::<f64>() * donor.area;
+        let mut line = [donor, Batch::default(), soil];
+        let mut ws = HsbScratch::default();
+        let dt = 1. / STEPS as f64;
+        prepare_faces(&mut line, dt);
+        integrate_hsb(&mut line, STEPS, dt, &mut ws);
+        let [a, rock, c] = line;
+        assert!(rock.diverted > 0.);
+        assert!((a.lateral() * a.area - rock.diverted).abs() < 1e-15);
+        let closing_m3 = a.state[..2].iter().sum::<f64>() * a.area;
+        assert!((opening_m3 - closing_m3 - rock.diverted).abs() < 1e-14);
+        assert_eq!(rock.lateral(), 0.);
+        assert_eq!(c.state, [0.; MAX_LAYERS]);
     }
 }

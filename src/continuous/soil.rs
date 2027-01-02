@@ -960,8 +960,21 @@ impl Column {
         length: f32,
     ) -> d6::Batch {
         // Conductivities are in m/s. The D6 clock uses hours.
-        let geom = 3600. * f64::from(sin(atan(slope))) / f64::from(length);
+        let angle = f64::from(atan(slope));
+        let sin_i = f64::from(sin(atan(slope)));
+        let cos_i = angle.cos();
+        let len = f64::from(length);
+        let geom = 3600. * sin_i / len;
+        let (free_bottom, bed_thick_m) = match self.bottom {
+            BottomBoundary::Legacy { bed_k } => (bed_k.is_none(), 0.01),
+            BottomBoundary::WithThickness { depth, bed_k } => (bed_k.is_none(), f64::from(depth)),
+        };
         let mut b = d6::Batch::new(self.layers.len(), area, self.flows.take());
+        b.length = len;
+        b.sin_i = sin_i;
+        b.cos_i = cos_i;
+        b.free_bottom = free_bottom;
+        b.bed_thick_m = bed_thick_m.clamp(0.01, 100.0);
         for (i, l) in self.layers.iter().enumerate() {
             let dz = f64::from(l.dz);
             let ice = f64::from(l.ice);
@@ -975,6 +988,7 @@ impl Column {
             let horizontal = self
                 .footer_anisotropy
                 .map_or(l.lateral_k, |ratio| ratio * l.ks);
+            let kh_m_h = 3600. * f64::from(horizontal) * scale;
             let side = f64::from(horizontal) * scale * dz * geom;
             // Gravity drainage across the two adjacent half cells in series.
             let (v, kv) = if let Some(lower) = self.layers.get(i + 1) {
@@ -993,6 +1007,8 @@ impl Column {
                 )
             };
             b.dz[i] = dz;
+            b.span[i] = span;
+            b.kh_m_h[i] = kh_m_h;
             b.state[i] = f64::from(l.st);
             b.rates[i] = d6::Rates {
                 guard,

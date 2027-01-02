@@ -73,6 +73,14 @@ pub enum Balance {
     Daily,
 }
 
+#[derive(Clone, Copy, Default, Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SubsurfaceSolver {
+    #[default]
+    D6,
+    HsbSemiImplicit,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Hillslope {
@@ -84,6 +92,8 @@ pub struct Hillslope {
     pub water_balance: Balance,
     #[serde(default = "distributed_default")]
     pub distributed_hydrology: bool,
+    #[serde(default)]
+    pub subsurface_solver: SubsurfaceSolver,
     pub inputs: HillInputs,
     #[serde(skip)]
     pub panel: Vec<Constituent>,
@@ -273,6 +283,14 @@ impl Hillslope {
         {
             return Err(format!(
                 "{}: distributed_hydrology requires hourly water_balance without irrigation. Set distributed_hydrology = false for standard hydrology",
+                file.display()
+            )
+            .into());
+        }
+        if run.subsurface_solver == SubsurfaceSolver::HsbSemiImplicit && !run.distributed_hydrology
+        {
+            return Err(format!(
+                "{}: subsurface_solver = \"hsb_semi_implicit\" requires distributed_hydrology = true",
                 file.display()
             )
             .into());

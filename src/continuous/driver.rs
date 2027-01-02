@@ -146,8 +146,12 @@ pub(in crate::continuous) fn simulate(
     let irrigated = i.irrigation.is_some();
     let target_m = distributed.then_some(wave::DISTRIBUTED_SPACING_M);
     if let Some(dx) = target_m {
+        let drainage = match run.subsurface_solver {
+            crate::runfile::SubsurfaceSolver::D6 => "d6",
+            crate::runfile::SubsurfaceSolver::HsbSemiImplicit => "hsb_semi_implicit",
+        };
         eprintln!(
-            "distributed=upwind target_m={dx} untimed_origin_s=0 drainage=d6 deck={}",
+            "distributed=upwind target_m={dx} untimed_origin_s=0 drainage={drainage} deck={}",
             path.display()
         );
     }
@@ -2144,7 +2148,9 @@ pub(in crate::continuous) fn simulate(
                     flow.water.iter().sum::<f64>() * a,
                     h.returns_m3.iter().sum(),
                     lateral_in.iter().copied().map(f64::from).sum(),
+                    lateral_in.iter().map(|&v| f64::from(v).abs()).sum(),
                     to_m3(lateral),
+                    transfer.hourly_volume.iter().map(|v| v.abs()).sum(),
                     deep.into(),
                     tile.into(),
                     if mineral == 0. { 0. } else { et },
@@ -2292,7 +2298,9 @@ pub(in crate::continuous) fn simulate(
             .ofes
             .windows(2)
             .any(|pair| pair[0].fwidth != pair[1].fwidth);
-        d6::Line::new(planes.len(), variable_width)
+        let use_hsb =
+            run.subsurface_solver == crate::runfile::SubsurfaceSolver::HsbSemiImplicit;
+        d6::Line::new_with_solver(planes.len(), variable_width, use_hsb)
     });
     let mut inverse_origin = 0.;
     let mut groundwater = 0.;

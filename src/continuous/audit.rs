@@ -48,6 +48,7 @@ pub(super) struct Ledger {
     hill: Check,
     outlet: f64,
     subsurface: f64,
+    subsurface_l1: f64,
     delta: f64,
     external: f64,
     scale: f64,
@@ -70,7 +71,9 @@ impl Ledger {
         outlet: f64,
         returned: f64,
         lat_in: f64,
+        lat_in_l1: f64,
         lat_out: f64,
+        lat_out_l1: f64,
         deep: f64,
         tile: f64,
         soil_et: f64,
@@ -98,7 +101,7 @@ impl Ledger {
             "lateral link",
             date,
             self.subsurface - lat_in,
-            gamma(24 + 3) * (lat_in + self.subsurface),
+            gamma(24 + 3) * (lat_in_l1 + self.subsurface_l1),
         )?;
         let soil = (entry - soil_et - deep - tile + initial - final_stock) * area + lat_in
             - lat_out
@@ -106,13 +109,14 @@ impl Ledger {
         // Each hourly layer update rounds input split, downward transfer,
         // redistribution, tile, lateral and return, followed by daily ET.
         let scale = (entry + soil_et.abs() + deep + tile + initial + final_stock) * area
-            + lat_in
-            + lat_out
+            + lat_in_l1
+            + lat_out_l1
             + returned;
         self.soil
             .record("soil", date, soil, gamma(24 * 8 + 8) * scale)?;
         self.outlet = outlet;
         self.subsurface = lat_out;
+        self.subsurface_l1 = lat_out_l1;
         Ok(())
     }
     pub fn external(&mut self, opening: f64, closing: f64, rain: f64, loss: f64) {
@@ -137,6 +141,7 @@ impl Ledger {
         self.transport_bound = 0.;
         self.outlet = 0.;
         self.subsurface = 0.;
+        self.subsurface_l1 = 0.;
         Ok(())
     }
     pub fn report(self) {
