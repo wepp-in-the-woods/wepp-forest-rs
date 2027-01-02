@@ -1,10 +1,16 @@
 # What does a simpler hillslope leave out?
 
-**I2 verified · I3 ready · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
+**I3 verified · I4 ready · 1 January 2027** · [Work packages](../README.md) · [Experiment design](design.md) · [Draft narrative](story.md) · [Report review](review.md)
 
 A 60 mm storm drops 1,800 m³ of rain on three hectares. How much water and sediment leave the hillslope when we replace its changing width, soil depth and vegetation with one representative value for each? Where do those assumptions change the answer?
 
 Build four standalone HTML reports for watershed managers. Start with a map and a pair of simulations. Let the reader follow water from the divide to the outlet and check each explanation against the plotted values. Finish with the decision about forest cover below a burn. These synthetic examples test how the model responds to its inputs. They cannot establish accuracy at a field site.
+
+## Rock, fire and forest
+
+[Follow runoff and sediment across the burn](cover.html). Under 60 mm of rain in one hour, keeping forest on the final hectare reduced delivery from 10,560 to 5,104 kg. Water picked up less soil there. Neither hillside showed net deposition in any half-meter interval. The longer storm produced deposition in both lower strips. Changing soil exchanges from hourly to ten-minute intervals cut delivery with forest from 4,714 to 295 kg. Both calculations used hourly erosion.
+
+[Methods and timing sensitivity](i3/README.md) · [Reader checks](i3/review.md) · [Case totals](i3/totals.csv) · [Section budgets](i3/sections.csv) · [Worked hours](i3/hourly.csv) · [Half-meter profiles](i3/profiles.csv) · [Daily water](i3/daily.csv) · [Sediment classes](i3/classes.csv) · [Largest differences](i3/differences.csv) · [Balances](i3/balances.csv) · [Run resources](i3/timing.csv)
 
 ## Soil storage and return
 
@@ -29,10 +35,10 @@ The [I0 pilot](i0/README.md) verified 768 one-year histories across 128 profiles
 | I0 · [Inputs and checks](i0/README.md) | Nine shapes, single-column and landscape controls, six weather histories | Complete. [Section inputs](i0/profiles.csv) · [Case results](i0/checks.csv) · [Replay](i0/README.md#reproduction) |
 | I1 · [Width and gradient](geometry.html) | [Width and gradient](story.md#1-how-does-a-narrowing-slope-change-the-force-of-flowing-water) on uniform soils and cover | Complete. [Matched calculations and water budgets](i1/README.md) · [Independent reviews](i1/review.md) |
 | I2 · [Soil storage and return](soil.html) | [Water returning to the surface](story.md#2-where-does-water-return-to-the-surface) with one and six soil columns | Complete. [Transfer timing and controls](i2/README.md) · [Independent reviews](i2/review.md) |
-| I3 · `cover.html` | [Rock, fire and forest](story.md#3-can-a-forest-strip-retain-water-and-sediment-from-upslope) | Check the budget across each boundary. Isolate the effect of changing only the lower cover. |
+| I3 · [Rock, fire and forest](cover.html) | [Rock, fire and forest](story.md#3-can-a-forest-strip-retain-water-and-sediment-from-upslope) | Complete. [Pathways and timing](i3/README.md) · [Independent reviews](i3/review.md) |
 | I4 · `simplification.html` | [One hillside, progressively simpler inputs](story.md#4-what-does-a-single-hillslope-average-hide) | Trace what each assumption changes. Explain which comparisons support a decision and where effects remain entangled. |
 
-Start I3 with the [frozen cover pair](i0/README.md#freeze-the-report-examples). Keep rock and burned soil in the upper two thirds. Change only the cover on the lower third. Finish the reports in order so each answers the question the preceding report leaves open. Each report needs [fresh editorial, scientific and accessibility review](review.md#require-independent-review-twice) of its draft and its rendered text. Record the evidence and close findings before advancing. Publish links here and in the index as each report clears review.
+Start I4 with the [convex narrowing hillside](design.md#i4-simplify-one-map-in-steps). Compare the two rectangles and keep the soil exchange comparison visible when interpreting changes in deposition. Finish the reports in order so each answers the question the preceding report leaves open. Each report needs [fresh editorial, scientific and accessibility review](review.md#require-independent-review-twice) of its draft and its rendered text. Record the evidence and close findings before advancing. Publish links here and in the index as each report clears review.
 
 ## Boundaries
 

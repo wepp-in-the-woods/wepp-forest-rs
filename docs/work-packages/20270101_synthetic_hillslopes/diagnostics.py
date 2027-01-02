@@ -1,4 +1,4 @@
-"""Launch frozen histories and audit the I1 and I2 scratch observers."""
+"""Launch frozen histories and audit the synthetic hillslope scratch observers."""
 
 import csv
 import json
@@ -88,7 +88,10 @@ def read(path, n, mode):
         int(d) == 366 and abs(float(v)) <= float(b) for _, d, _, v, b in checks
     )
     active = None
-    for l in logs.splitlines():
+    # Trace solves can continue through a long dry season on rock. Only the
+    # first 14 days have the corresponding hourly and sediment ledgers.
+    stop = logs.index("\nM,14,")
+    for l in logs[: logs.index("\n", stop + 1)].splitlines():
         if l[:2] not in ("D,", "P,", "Z,", "R,", "V,", "E,", "M,", "H,"):
             continue
         tag, *v = l.split(",")
@@ -148,7 +151,7 @@ def read(path, n, mode):
     assert np.isfinite(budgets).all() and np.delete(budgets, 14, axis=2).min() >= 0
     if mode == "fixed":
         assert (hourly[:, :, :, 8] == 6).all()
-    direct = hourly[:, :, :, 2]
+    direct = hourly[:, :, :, 2] + hourly[:, :, :, 3]
     ret = hourly[:, :, :, 4]
     incoming = hourly[:, :, :, 5]
     expected = direct.reshape(-1, n).copy()
@@ -208,7 +211,7 @@ def outlet(path, H, E, M):
     assert np.allclose(
         E[:, :, -1, 9:14].sum(axis=1), classes[:14], rtol=1e-9, atol=1e-8
     )
-    water = H[:, :, :, 2] + H[:, :, :, 4]
+    water = H[:, :, :, 2] + H[:, :, :, 3] + H[:, :, :, 4]
     assert np.allclose(
         water[:, :, -1].sum(axis=1),
         toe["surface_m3"].to_numpy()[:14],

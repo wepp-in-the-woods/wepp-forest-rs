@@ -1,0 +1,18 @@
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:14px;margin:18px 0}
+.steps>div,.budget{border:1px solid #cedcdd;background:#f6f9f9;border-radius:6px;padding:16px}
+.steps>div{border-top:4px solid var(--pine)}
+.steps>div:first-child{border-top-color:var(--amber)}
+.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plots .scroller{max-height:20em}
+.scroller thead th{position:sticky;top:0;z-index:2}
+.scroller thead th:first-child{z-index:3}
+.plots svg{font-size:15px}
+summary{padding:12px 0;cursor:pointer}
+.legend{font-weight:bold;display:flex;gap:20px;flex-wrap:wrap}
+.legend span{border-bottom:3px solid currentColor}
+.legend span.b{border-bottom-style:dashed}
+#app th{white-space:normal;min-width:6rem;max-width:18em}
+#answer{overflow-wrap:anywhere}
+.buttons a{align-self:center}
+@media(max-width:790px){.plots{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){#app th:first-child{max-width:31vw}.scroller{font-size:.9rem}.pair{grid-template-columns:minmax(0,1fr)}}
